@@ -45,22 +45,22 @@
 
 import {
   loadHistoryStats, loadDays, isOwner, ownerLockedMessage, motivoSinImportCompleto,
-} from './history-data.js?v=380';
-import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=380';
-import { showToast } from '../ui/toast.js?v=380';
-import { openModal, closeModal } from '../ui/modal-stack.js?v=380';
+} from './history-data.js?v=381';
+import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=381';
+import { showToast } from '../ui/toast.js?v=381';
+import { openModal, closeModal } from '../ui/modal-stack.js?v=381';
 // v=368 (tanda 131): las listas del día, `fmtMinutes` y `num` viven en `ui/dia-escuchado.js`, que también
 // usa `#lluvia`. El panel de acá es byte a byte el de v=367 (`tests/lluvia-dia-detalle.test.mjs`).
 import {
   fmtMinutes, num, armarDia, temasConVeces as soloLosQueSonaron, listasDelDiaHtml, conectarListasDelDia,
-} from '../ui/dia-escuchado.js?v=380';
-import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=380';
-import { fmtDia } from '../util/fecha.js?v=380';
-import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=380';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=380';
-import { prefKey, migratePrefKey } from '../storage.js?v=380';
-import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=380';
-import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=380';
+} from '../ui/dia-escuchado.js?v=381';
+import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=381';
+import { fmtDia } from '../util/fecha.js?v=381';
+import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=381';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=381';
+import { prefKey, migratePrefKey } from '../storage.js?v=381';
+import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=381';
+import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=381';
 
 const PREF_ANIO = 'fonoteca_calendario_anio_v1';
 

@@ -233,7 +233,10 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   ok(/agruparPorEstilo\(estiloCtx\.nombres, estiloCtx\.registro, estiloCtx\.noContesto\)/.test(rec), 'renderEstilos agrupa con el registro combinado');
   ok(sha(leer('src/js/util/recs-estilo.js')) === sha(deBase('src/js/util/recs-estilo.js')), `util/recs-estilo.js, el mismo sha256 que en ${BASE}`);
   const hojas = readdirSync(join(RAIZ, 'src/css')).filter((f) => f.endsWith('.css')).sort();
-  const distintas = hojas.filter((f) => sha(leer('src/css/' + f)) !== sha(deBase('src/css/' + f)));
+  // T144 (v=381): `components.css` suma UNA regla, el color del motivo del fallo en el pill de error (autorizada por Ian el
+  // 29/11). Se compara sin ese bloque (el comentario y la regla): el resto, byte a byte como en la base.
+  const sinT144 = (f, s) => (f === 'components.css' ? s.replace(/\/\* \(v=381, tanda 144\) El motivo del fallo en el pill de error\.[\s\S]*?\*\/\n\.preview-pill\.preview-pill-error \.preview-pill-main \.preview-pill-provider \{[^}]*\}\n/, '') : s);
+  const distintas = hojas.filter((f) => sha(sinT144(f, leer('src/css/' + f))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

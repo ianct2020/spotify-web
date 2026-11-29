@@ -1,0 +1,234 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco preview-pill-fallo — el fallo a la vista y «cargando…» hasta que suena</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (v=381, tanda 144) ─────────────────────────────────
+//
+// La app ENTERA (`preview-pill-fallo-caso.html`), con la Spotify y el iTunes simulados y un disco INVENTADO de 3 pistas
+// (`preview-pill-fallo-datos.mjs`, con lo esperado escrito antes de correr nada). La ficha se abre desde la tarjeta de `#listened`
+// y se aprietan los ▶ de sus filas. El `<audio>` lo dobla el caso.
+//
+//   A. el fallo a la vista: el `play()` rechaza con NotSupportedError, en los dos órdenes (A1: rechazo y después `error`; A2:
+//      `error` y después rechazo). Pasados 10 s de reloj, el pill a la vista con `.preview-pill-error` y su texto, y UN toast.
+//   B. «cargando…»: con el `playing` retenido, la fuente dice «cargando…»; al soltarlo, «vía iTunes».
+//   C. el rechazo viejo: dos ▶ seguidos; el `play()` del primero rechaza con AbortError cuando el segundo ya suena: el pill sigue con
+//      el segundo, sin error y sin toast.
+//   D. el contraste de la fuente con «cargando…» y del texto del pill de error (la fuente y la etiqueta), con el fondo compuesto, en
+//      los cuatro presets: ≥ 4,5. Se anota el peor por preset.
+//   E. a 1366 × 591 y 390 × 844, `scrollWidth <= clientWidth` del pill y de la página, con el pill de error y con «cargando…».
+//   F. 0 peticiones a hosts sin simular (y 0 a Deezer), y 0 escrituras en la cuenta.
+//
+// ⚠️ Lo que este banco NO puede probar (es «no medido», nunca «0»): en qué orden llegan de verdad el rechazo del `play()` y el `error`
+// en Chrome con una URL que no se puede reproducir (por eso se miran los dos), y un audio real.
+// `?medir=1` vuelca lo que ve sin afirmar (así se mide contra e29048b).
+
+import { esperarReal } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { PRESETS, TEMAS, MOTIVO_4 } from '/banco/preview-pill-fallo-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const MEDIR = q.get('medir') === '1';
+const fallosMedidos = [];
+const afirmar = (c, msg) => { if (c) return; if (MEDIR) { fallosMedidos.push(msg); return; } throw new Error('BANCO: ' + msg); };
+const pasos = [];
+const progreso = (t) => { pasos.push(`${t} @${Math.round(performance.now())}`); document.getElementById('progreso').textContent = pasos.join(' · '); };
+const VUELTAS = 20000;
+const esperarReloj = (ms) => new Promise((r) => setTimeout(r, ms));
+
+function marco(ancho, alto, id) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/preview-pill-fallo-caso.html?marco=${id}`;
+  document.getElementById('marcos').appendChild(f);
+  return f;
+}
+
+// Lo que se mira de un marco.
+function vista(f) {
+  // `contentDocument` se lee cada vez: el de antes de cargar es el `about:blank` del iframe, no el de la app.
+  const w = f.contentWindow;
+  const $ = (s) => f.contentDocument.querySelector(s);
+  return {
+    w, $,
+    get d() { return f.contentDocument; },
+    pill: () => $('.preview-pill'),
+    fuente: () => $('.preview-pill-provider')?.textContent ?? null,
+    etiqueta: () => $('.preview-pill-label')?.textContent ?? null,
+    estado() {
+      const p = $('.preview-pill');
+      return { show: !!p?.classList.contains('show'), error: !!p?.classList.contains('preview-pill-error'), fuente: this.fuente(), etiqueta: this.etiqueta() };
+    },
+    cerrar() { const b = $('.preview-pill.show .preview-pill-close'); if (b) b.click(); },
+    anchos() {
+      const p = $('.preview-pill');
+      const de = f.contentDocument.documentElement;
+      return { pill: [p.scrollWidth, p.clientWidth], pagina: [de.scrollWidth, de.clientWidth] };
+    },
+  };
+}
+const cabe = ({ pill, pagina }) => pill[0] <= pill[1] && pagina[0] <= pagina[1];
+const fmtAnchos = ({ pill, pagina }) => `pill ${pill[0]}/${pill[1]}, página ${pagina[0]}/${pagina[1]}`;
+
+// El contraste (WCAG 2.x), con el alfa compuesto.
+const lum = ([r, g, b]) => { const c = [r, g, b].map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const rgba = (s) => {
+  const m = s.match(/[\d.]+/g).map(Number);
+  if (/^color\(srgb/.test(s)) return [m[0] * 255, m[1] * 255, m[2] * 255, m[3] ?? 1];
+  return [m[0], m[1], m[2], m[3] ?? 1];
+};
+const sobre = (c, fondo) => [0, 1, 2].map((i) => c[i] * c[3] + fondo[i] * (1 - c[3])).concat(1);
+// El peor contraste de los nodos `sels` contra el fondo compuesto del pill, en cada preset.
+async function contrastes(v, sels) {
+  const out = {};
+  for (const p of PRESETS) {
+    await v.w.__ponerTema(p);
+    await esperarReloj(50);
+    v.d.getAnimations().forEach((x) => { try { x.finish(); } catch { /* las infinitas */ } });
+    const cs = (n) => v.w.getComputedStyle(n);
+    const fondoDoc = rgba(cs(v.d.body).backgroundColor);
+    const fondo = sobre(rgba(cs(v.pill()).backgroundColor), sobre(fondoDoc, [0, 0, 0, 1]));
+    let peor = null;
+    for (const s of sels) {
+      const n = v.$(s);
+      if (!n) continue;
+      const c = Math.round(contraste(sobre(rgba(cs(n).color), fondo), fondo) * 100) / 100;
+      if (!peor || c < peor.c) peor = { c, s };
+    }
+    out[p] = peor;
+  }
+  await v.w.__ponerTema('violeta');
+  return out;
+}
+const fmtC = (o) => Object.entries(o).map(([k, x]) => `${k} ${x ? `${x.c} (${x.s})` : '—'}`).join(', ');
+
+const datos = {};
+try {
+  progreso('esperando la app');
+  const fa = marco(1366, 591, 'a');
+  const a = vista(fa);
+  await esperarReal(() => a.w?.__listo, { que: 'que arranque la app', vueltas: VUELTAS });
+  progreso('app');
+  const reg = a.w.__sim.reg;
+  const x0 = reg.externas.length, d0 = a.w.__deezer.length;
+
+  // ── B: «cargando…» hasta el playing ──
+  a.w.__colgarPlaying = true;
+  await a.w.__tocar(0);
+  progreso('B: ▶');
+  try {
+    await esperarReal(() => a.pill()?.classList.contains('show') && !a.pill().classList.contains('loading') && a.w.__audio, { que: 'B: el pill cargando', vueltas: 1500 });
+  } catch (e) {
+    // Si no aparece, que diga qué había (en la tanda 144 se colgaba en silencio hasta agotar el presupuesto).
+    throw new Error(`${e.message} · estado ${JSON.stringify(a.estado())} · clases «${a.pill()?.className}» · audios ${JSON.stringify(a.w.__audios)} · toasts ${JSON.stringify(a.w.__toasts)} · errores ${JSON.stringify(a.w.__errores)} · externas ${JSON.stringify(a.w.__sim.reg.externas)}`);
+  }
+  await esperarReloj(50);
+  datos.bAntes = a.fuente();
+  afirmar(datos.bAntes === 'cargando…', `B: con el playing retenido, la fuente dice «cargando…» (${datos.bAntes})`);
+  datos.eCargando1366 = a.anchos();
+  afirmar(cabe(datos.eCargando1366), `E: a 1366 con «cargando…», nada desborda (${fmtAnchos(datos.eCargando1366)})`);
+  datos.dCargando = await contrastes(a, ['.preview-pill-provider']);
+  a.w.__soltarPlaying();
+  await esperarReal(() => a.pill().classList.contains('is-playing'), { que: 'B: suena', vueltas: VUELTAS });
+  datos.bDespues = a.fuente();
+  afirmar(datos.bDespues === 'vía iTunes', `B: al soltar el playing, «vía iTunes» (${datos.bDespues})`);
+  a.cerrar();
+  progreso('B');
+
+  // ── A: el fallo a la vista, en los dos órdenes ──
+  for (const [puerta, orden] of [['A1', 'rechazo-antes'], ['A2', 'error-antes']]) {
+    const t0 = a.w.__toasts.length;
+    a.w.__modoPlay = { rechazo: 'NotSupportedError', orden };
+    await a.w.__tocar(0);
+    await esperarReloj(10000);
+    const e = a.estado();
+    const toasts = a.w.__toasts.slice(t0);
+    datos[puerta] = `${JSON.stringify(e)} · toasts ${toasts.length}`;
+    afirmar(e.show, `${puerta} (${orden}): pasados 10 s, el pill sigue a la vista (${datos[puerta]})`);
+    afirmar(e.error, `${puerta} (${orden}): con .preview-pill-error (${datos[puerta]})`);
+    afirmar(e.fuente === `no se pudo reproducir — ${MOTIVO_4}`, `${puerta} (${orden}): la fuente dice por qué (${e.fuente})`);
+    afirmar(toasts.length === 1 && /No se pudo reproducir «Uno Fallo Inventado/.test(toasts[0] || ''), `${puerta} (${orden}): un solo toast, con el nombre (${JSON.stringify(toasts)})`);
+    if (puerta === 'A1') {
+      datos.eError1366 = a.anchos();
+      afirmar(cabe(datos.eError1366), `E: a 1366 con el pill de error, nada desborda (${fmtAnchos(datos.eError1366)})`);
+      datos.dError = await contrastes(a, ['.preview-pill-provider', '.preview-pill-label']);
+    }
+    a.cerrar();
+    await esperarReloj(50);
+    afirmar(!a.pill().classList.contains('show'), `${puerta}: el ✕ lo cierra`);
+    progreso(puerta);
+  }
+
+  // ── C: el rechazo viejo no cierra el preview nuevo ──
+  {
+    const t0 = a.w.__toasts.length;
+    a.w.__modoPlay = { colgar: true };
+    await a.w.__tocar(0);
+    await esperarReal(() => a.w.__audios.length && a.pill().classList.contains('show') && !a.pill().classList.contains('loading'), { que: 'C: el primero pidió play()', vueltas: VUELTAS });
+    await a.w.__tocar(1);
+    await esperarReal(() => a.pill().classList.contains('is-playing') && (a.etiqueta() || '').includes(TEMAS[1]), { que: 'C: suena el segundo', vueltas: VUELTAS });
+    a.w.__rechazarPendiente('AbortError');
+    await esperarReloj(200);
+    const e = a.estado();
+    const toasts = a.w.__toasts.slice(t0);
+    datos.C = `${JSON.stringify(e)} · toasts ${toasts.length}`;
+    afirmar(e.show && !e.error && (e.etiqueta || '').includes(TEMAS[1]), `C: el pill sigue con el segundo, sin error (${datos.C})`);
+    afirmar(e.fuente === 'vía iTunes', `C: la fuente del segundo (${e.fuente})`);
+    afirmar(toasts.length === 0, `C: ningún toast (${JSON.stringify(toasts)})`);
+    a.cerrar();
+    progreso('C');
+  }
+
+  // ── D: el contraste ──
+  for (const p of PRESETS) {
+    afirmar(datos.dCargando[p] && datos.dCargando[p].c >= 4.5, `D: ${p}: «cargando…» ≥ 4,5 (${fmtC({ [p]: datos.dCargando[p] })})`);
+    afirmar(datos.dError[p] && datos.dError[p].c >= 4.5, `D: ${p}: el pill de error ≥ 4,5 (${fmtC({ [p]: datos.dError[p] })})`);
+  }
+  progreso('D');
+
+  // ── E a 390 × 844 ──
+  const fb = marco(390, 844, 'b');
+  const b = vista(fb);
+  await esperarReal(() => b.w?.__listo, { que: '390: que arranque la app', vueltas: VUELTAS });
+  b.w.__colgarPlaying = true;
+  await b.w.__tocar(0);
+  await esperarReal(() => b.pill()?.classList.contains('show') && !b.pill().classList.contains('loading') && b.w.__audio, { que: '390: el pill cargando', vueltas: VUELTAS });
+  await esperarReloj(50);
+  datos.eCargando390 = b.anchos();
+  afirmar(b.fuente() === 'cargando…' && cabe(datos.eCargando390), `E: a 390 con «cargando…», nada desborda (${b.fuente()}; ${fmtAnchos(datos.eCargando390)})`);
+  b.w.__colgarPlaying = false;
+  b.cerrar();
+  b.w.__modoPlay = { rechazo: 'NotSupportedError', orden: 'rechazo-antes' };
+  await b.w.__tocar(0);
+  await esperarReloj(500);
+  datos.eError390 = b.anchos();
+  afirmar(b.estado().error && b.estado().show && cabe(datos.eError390), `E: a 390 con el pill de error, nada desborda (${JSON.stringify(b.estado())}; ${fmtAnchos(datos.eError390)})`);
+  progreso('E');
+
+  // ── F: la red ──
+  const ajenas = reg.externas.length - x0 + b.w.__sim.reg.externas.length;
+  const deezer = a.w.__deezer.length - d0 + b.w.__deezer.length;
+  datos.red = `sin simular ${ajenas}, deezer ${deezer}`;
+  afirmar(ajenas === 0 && deezer === 0, `F: 0 peticiones a hosts sin simular y 0 a Deezer (${datos.red})`);
+  const escrituras = [...reg.escrituras, ...b.w.__sim.reg.escrituras];
+  afirmar(escrituras.length === 0, `F: 0 escrituras en la cuenta (${escrituras.map((e) => `${e.metodo} ${e.ruta}`).join(', ')})`);
+  const errores = [...a.w.__errores, ...b.w.__errores];
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+
+  const resumenFinal = (MEDIR ? `medido (fallarían ${fallosMedidos.length}: ${fallosMedidos.join(' | ')})` : 'ok') +
+    ` · B: antes del playing «${datos.bAntes}», después «${datos.bDespues}»` +
+    ` · A1: ${datos.A1} · A2: ${datos.A2} · C: ${datos.C}` +
+    ` · D cargando: ${fmtC(datos.dCargando)} · D error (el peor): ${fmtC(datos.dError)}` +
+    ` · E 1366: cargando ${fmtAnchos(datos.eCargando1366)}; error ${fmtAnchos(datos.eError1366)} · E 390: cargando ${fmtAnchos(datos.eCargando390)}; error ${fmtAnchos(datos.eError390)}` +
+    ` · F: ${datos.red} · errores=${errores.length}` +
+    ` · NO MEDIDO: el orden real del rechazo y del error en Chrome, audio real · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumenFinal);
+  document.getElementById('progreso').textContent = resumenFinal;
+  listo(resumenFinal);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

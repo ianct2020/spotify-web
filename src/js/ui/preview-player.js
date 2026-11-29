@@ -84,6 +84,8 @@ const PROVIDER_LABEL = {
   'deezer': 'vía Deezer',
   'spotify-embed': 'vía Spotify',
 };
+// (v=381, tanda 144) Lo que dice la fuente desde que se asigna el `src` hasta el primer `playing`.
+const TEXTO_CARGANDO = 'cargando…';
 
 function emit() {
   document.dispatchEvent(new CustomEvent('previewchange', {
@@ -294,7 +296,10 @@ function actualizarBarra() {
 function reanudar() {
   pausadoPorUsuario = false;
   pintarBotonPausa();
+  const key = currentKey;   // (v=381) la que estaba sonando al apretar ▶: ver el `catch` de `playAudio`
   audio.play().catch(err => {
+    if (currentKey !== key) return;
+    if (err && err.name === 'NotSupportedError') { fallarPorRechazo(); return; }
     if (err && err.name === 'NotAllowedError') {
       showToast('El navegador bloqueó el audio: haz un click en cualquier lado y prueba de nuevo', 'info');
     }
@@ -445,7 +450,15 @@ audio.addEventListener('ended', () => {
 // Arranque y parada de las barritas, enganchados al audio real.
 // `playing` es el que avisa de que efectivamente está SONANDO (`play` solo
 // dice que se pidió reproducir); `waiting` es que se quedó sin buffer.
-audio.addEventListener('playing', () => { clearStallTimer(); setAudioPlaying(true); });
+audio.addEventListener('playing', () => {
+  clearStallTimer();
+  // (v=381, tanda 144) Recién ahora suena: la fuente pasa de «cargando…» a la del proveedor. Un `waiting` o un
+  // `stalled` después no la vuelven a «cargando…» (queda fuera, a propósito), y una pausa no toca el texto: en
+  // pausa antes del primer `playing` sigue «cargando…»; después, «vía X».
+  const provEl = pill?.querySelector('.preview-pill-provider');
+  if (currentKey && provEl && !pill.classList.contains('preview-pill-error')) provEl.textContent = PROVIDER_LABEL[currentProvider] || '';
+  setAudioPlaying(true);
+});
 audio.addEventListener('play', () => setAudioPlaying(!audio.paused));
 audio.addEventListener('pause', () => setAudioPlaying(false));
 audio.addEventListener('waiting', () => setAudioPlaying(false));
@@ -553,14 +566,32 @@ audio.addEventListener('error', () => {
   fail(motivo);
 });
 
+// (v=381, tanda 144) El `play()` rechazado con NotSupportedError: hasta v=380 su `catch` llamaba a `stopPreview()` y el
+// pill de error no se veía nunca (si el `error` llegaba antes, `fail()` lo pintaba y el `catch` lo escondía; si llegaba
+// después, encontraba el `src` vacío). Ahora es `fail()`, con el motivo del `<audio>` si ya lo trae. Cuál llega primero
+// en Chrome no se sabe: con el `currentKey !== key` del `catch` y el `src` que mira el listener de `error`, los dos
+// órdenes terminan en el pill de error a la vista y UN toast.
+function fallarPorRechazo() {
+  fail(MOTIVO_MEDIA[audio.error?.code] || 'motivo desconocido');
+}
+
 function playAudio(key, { url, label, provider }) {
   clearStallTimer();
   currentKey = key;
   currentProvider = provider || null;
   audio.src = url;
   showPillAudio(label, provider, false);
+  // (v=381, tanda 144) Hasta el primer `playing` no suena nada: la fuente dice «cargando…» y no «vía iTunes». La
+  // pasa a la del proveedor el listener de `playing`.
+  pill.querySelector('.preview-pill-provider').textContent = TEXTO_CARGANDO;
   emit();
   audio.play().catch(err => {
+    // (v=381) Un rechazo de una reproducción que ya no es la de ahora (el AbortError que da el navegador cuando
+    // un `src` nuevo interrumpe al anterior, o el de un `fail()` que ya pasó) no toca nada. Hasta v=380 cerraba
+    // el pill del preview NUEVO. Va antes que todo, también antes del toast de NotAllowedError.
+    if (currentKey !== key) return;
+    // (v=381) El navegador no puede reproducir esta URL: el pill se queda a la vista diciendo por qué.
+    if (err && err.name === 'NotSupportedError') { fallarPorRechazo(); return; }
     // Política de autoplay del browser: audio con sonido necesita al menos un
     // click previo en la página. Pasa solo si entraste directo por URL sin tocar nada.
     if (err && err.name === 'NotAllowedError') {

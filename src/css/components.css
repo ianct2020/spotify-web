@@ -2249,6 +2249,11 @@ body.con-aviso-copia { padding-top: 46px; }
 }
 .preview-pill .preview-pill-main { flex: 1 1 auto; }
 .preview-pill.loading .preview-pill-progress[hidden] { display: flex; visibility: hidden; }
+/* (v=381, tanda 144) El motivo del fallo en el pill de error. `main.css` lo pinta con `--color-error` (#EF4444) y sobre
+   `--color-elevated` daba 4,38 · 4,31 · 4,28 · 3,18 (violeta, ámbar, aguamarina, papel): hasta v=380 no se veía, porque el
+   `catch` del `play()` escondía el pill. Mezclado un 25 % hacia `--color-text` (el mismo arreglo que el foco de la barra, arriba):
+   5,63 · 5,59 · 5,48 · 4,75. Cuatro clases: `main.css` carga DESPUÉS y su regla tiene tres. Ni `main.css` ni `--color-error` cambian. */
+.preview-pill.preview-pill-error .preview-pill-main .preview-pill-provider { color: color-mix(in srgb, var(--color-error) 75%, var(--color-text)); }
 
 /* Las tarjetas `.sc-card` (`#skips`, `#zeroplays`, `#sin-clasificar`, ui/track-card-row.js). Medido en T130.0 sobre v=366: de
    94 a 136 px en la misma grilla, según la tarjeta tuviera la etiqueta de plays (las acciones parten en dos renglones), la

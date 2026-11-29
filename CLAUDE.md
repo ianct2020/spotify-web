@@ -1617,11 +1617,11 @@ El pill (`.preview-pill`) nace en el **primer** preview y vive en el slot `playe
 | estado | etiqueta / fuente | controles |
 |---|---|---|
 | buscando | «Buscando preview…» / «buscando…» | ✕ |
-| cargando o trabado | «nombre — artista» / «vía iTunes» (barritas quietas) | ⏸, barra, ✕ |
+| cargando o trabado | «nombre — artista» / «cargando…» hasta el primer `playing` (desde v=381; antes, «vía iTunes») | ⏸, barra, ✕ |
 | sonando | igual, barritas moviéndose | ⏸, barra, ✕ |
 | en pausa (v=357) | igual, barritas quietas, `.is-paused` | ▶ «Seguir preview», barra donde quedó, ✕ |
 | embed | la nota, el iframe y «Abrir en Spotify ↗» | ✕ |
-| error | se pinta y el `catch` del `play()` lo esconde enseguida: lo que se ve es el toast (ver `PENDIENTES.md`, tanda 115) | — |
+| error | se queda a la vista: «no se pudo reproducir — <motivo>», con el borde y el motivo en rojo, más UN toast, hasta el ✕ o el preview siguiente (v=381) | ✕ |
 
 **Lo que arregló la tanda 115**, todo dentro de `preview-player.js` y `components.css`, sin cambiar ninguna firma ni el
 evento `previewchange` (`{ key, provider, playing }`):
@@ -1821,6 +1821,46 @@ preview de iTunes del de 1366. El `<iframe>` del embed se cuenta con su `src` y 
 dentro de `bwrap --unshare-net` y con `--host-resolver-rules`, y un fallo de carga de un iframe no es un error de la página. ⚠️ El
 «ResizeObserver loop completed with undelivered notifications» que pasa por el crash-guard a 390 px sale también con 6c2f87a: el banco
 lo cuenta aparte y no lo afirma (en `PENDIENTES.md`).
+
+### El fallo a la vista y «cargando…» (v=381)
+
+La tanda 144 cierra dos abiertos de la 115, dentro de `ui/preview-player.js` (ninguna firma, los ocho exports, `previewchange` y cuándo
+se emite, sin cambios):
+
+- **El fallo se queda a la vista.** El `catch` del `play()` de `playAudio` y el de `reanudar()` (el ▶ del pill en pausa, que ahora guarda
+  la clave que sonaba antes del `play()`) empiezan con **`if (currentKey !== key) return;`**, antes del toast de `NotAllowedError` y de todo
+  lo demás. Un rechazo de una reproducción que ya no es la de ahora (el AbortError que da el navegador cuando un `src` nuevo interrumpe al
+  anterior, o el de un `fail()` que ya pasó) no toca nada; hasta v=380 cerraba el pill del preview NUEVO. Con la clave vigente,
+  **`NotSupportedError` → `fail()`** (por `fallarPorRechazo()`, con `MOTIVO_MEDIA[audio.error?.code]` o «motivo desconocido»), no
+  `stopPreview()`. Cualquier otro rechazo, lo de siempre. Los dos órdenes posibles terminan igual, con el pill de error a la vista y UN
+  toast: si el `error` llega antes, `fail()` deja la clave en `null` y el `catch` corta; si llega después, el listener encuentra el `src`
+  vacío. `mostrarFalloEnPill`, `fail`, `MOTIVO_MEDIA` y `STALL_TIMEOUT_MS` no cambiaron. El pill de error se va con ✕, con el preview
+  siguiente (`showPillAudio` saca `.preview-pill-error`), o al cambiar de ruta o cerrar la última ficha; **nunca solo** (ningún temporizador).
+- **«cargando…» hasta que suena.** `playAudio` escribe `TEXTO_CARGANDO` («cargando…») en `.preview-pill-provider` justo después de
+  `showPillAudio` (que es interna y no cambió de firma; el «buscando…» de cuando se busca el preview tampoco). El listener de `playing`
+  la pasa a `PROVIDER_LABEL[currentProvider] || ''` si hay clave y el pill no está en error. Un `waiting` o un `stalled` después de haber
+  sonado no vuelve a «cargando…» (queda FUERA). La pausa no toca el texto: antes del primer `playing` sigue «cargando…» y después, «vía X».
+  Con el embed no cambia nada. El `title` y el texto de la etiqueta tampoco.
+- **El color del motivo** (con el OK de Ian del 29/11): `main.css` lo pinta con `--color-error` (`#EF4444`), que sobre `--color-elevated`
+  daba 4,38 · 4,31 · 4,28 · 3,18 (Violeta, Ámbar, Aguamarina, Papel); hasta v=380 no se veía. Una regla en `components.css`, con cuatro
+  clases (`main.css` carga después y la suya tiene tres): `.preview-pill.preview-pill-error .preview-pill-main .preview-pill-provider { color:
+  color-mix(in srgb, var(--color-error) 75%, var(--color-text)); }` → **5,64 · 5,57 · 5,49 · 4,77**. Ni `main.css` ni `--color-error`
+  cambiaron. «cargando…» va en el color de siempre: 4,54 · 4,50 · 4,52 · 4,51.
+- **Cuesta 0 peticiones**: la tabla de costos no cambia.
+- **Quedó FUERA**: a 390 px el pill tapa el pie de la ficha; el ⏸ de las tarjetas que para; el trabado DESPUÉS de haber sonado; avanzar
+  solo, «anterior», pausar con la tecla de medios; `STALL_TIMEOUT_MS`, `MOTIVO_MEDIA` y el texto del toast; cerrar el pill de error solo.
+  Lo que apareció (un rechazo viejo de la MISMA clave, y las barritas que se mueven con `play` y no con `playing`), en `PENDIENTES.md`,
+  «Tanda 144».
+
+Guardas: **`tests/preview-pill-t144.test.mjs`** (el player REAL con los dobles de la 115, sin tocarlos; el de e29048b por `git show`, en el
+mismo proceso, para la conservación de `NotAllowedError`, un rechazo cualquiera, la pausa del usuario y la secuencia de `previewchange`;
+`RAIZ_T144` para otra raíz; **rojo contra e29048b en 37 de 84, verde 84 de 84**) y el banco **`tests/banco/preview-pill-fallo.html`** (+ `-caso.html`
+y `-datos.mjs`, en `prepush`; la app entera con la Spotify y el iTunes simulados y el `<audio>` doblado: A1/A2 los dos órdenes, B «cargando…»,
+C el rechazo viejo, D el contraste, E 1366×591 y 390×844, F la red; `?medir=1` vuelca sin afirmar). Rojo contra e29048b (B: «vía iTunes» antes
+del `playing`); **verde 10 de 10**, reloj virtual de 22.345 a 22.850 ms (corre con el defecto de 45 s). Candados que cambiaron SOLO por esto:
+el 7i de `skips-pill-t138` (el `sha256` de `preview-player.js`: `1d6c071e…2f29`, el viejo `1c01cd3b…5c57` en un comentario «T144») y, por la
+regla de `components.css`, el `sha256` de esa hoja en `preview-siguiente-t136`, `guardar-tira-biblioteca`, `likes-sin-cargar` y
+`recs-un-artista-corte` (`b99340a5…b0b5`; el viejo `43018fe3…b645`, en un comentario), más `recs-estilo-candado`, que la compara sin ese bloque.
 
 ## 📏 El pill y las tarjetas, siempre del mismo tamaño (v=367)
 

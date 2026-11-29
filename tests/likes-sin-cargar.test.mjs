@@ -35,7 +35,9 @@ const url = (rel) => pathToFileURL(join(SRC, rel)).href;
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const BASE = '1389edd';
 const SHA_MAIN_CSS = '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07';
-const SHA_COMPONENTS_CSS = '43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645';
+// T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
+// El anterior era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
+const SHA_COMPONENTS_CSS = 'b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5';
 
 let bien = 0, mal = 0;
 function ok(c, nombre) { console.log(`  ${c ? '✓' : '✗'} ${nombre}`); c ? bien++ : mal++; }

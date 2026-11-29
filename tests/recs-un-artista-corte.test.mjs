@@ -38,7 +38,9 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const HASH_SIN_ERROR_C627756 = 'f32bf9375684b72765cfc225e7d2c00b15f988545d4b9f41cd75b78352664507';
 // `sha256sum` de las dos hojas en c627756: esta tanda no toca ninguna.
 const SHA_MAIN_CSS = '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07';
-const SHA_COMPONENTS_CSS = '43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645';
+// T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
+// El anterior era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
+const SHA_COMPONENTS_CSS = 'b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5';
 // El `sha256` de `util/resolver-tema.js` sin sus líneas de comentario ni las vacías, en c627756 (lo imprime
 // este test): en esta tanda solo cambió su comentario de cabecera.
 const SHA_RESOLVER_SIN_COMENTARIOS = '1b9ce462c86555eedf1d71431865c3f6c431388a385a523376022b5c2987a4ff';

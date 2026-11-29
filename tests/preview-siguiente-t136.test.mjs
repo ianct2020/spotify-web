@@ -351,7 +351,9 @@ ok(!/button\s*===\s*3/.test(readFileSync(join(JS, 'ui/preview-player.js'), 'utf8
 ok(sha(readFileSync(join(RAIZ, 'src/css/main.css'))) === '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07', '`main.css` byte a byte igual que en 2553389');
 // (tanda 137, con el OK de Ian del 20/11) El hash es el de `components.css` de v=374: la 137 le agregó las reglas de la barra del pill.
 // (tanda 139, con el OK de Ian del 27/11) Ahora el de v=376: la 139 le agregó las reglas de «📚 Por escuchar» a pantalla completa.
-ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === '43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645','`components.css` byte a byte igual que en v=376 (la 139 le sumó «Por escuchar» a pantalla completa)');
+// T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
+// El de v=376 era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
+ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === 'b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5','`components.css` byte a byte igual que en v=381 (la 144 le sumó el color del motivo del fallo)');
 const nExports = Object.keys(player).length;
 ok(nExports === 8, `el player sigue exportando ocho cosas (${nExports})`);
 
