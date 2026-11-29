@@ -10,14 +10,14 @@
 //   - Umbral de likes: 5+ / 10+ / 20+
 //   - Ventana temporal: 3 / 6 / 12 / 24 meses, 5 años y «todo» (default 12)
 
-import { escapeHtml, confirmModal, pageHeader } from '../ui/components.js?v=378';
-import { showToast } from '../ui/toast.js?v=378';
-import { buildAlbumHeardIndex } from '../util/album-heard.js?v=378';
-import { releaseKind } from '../util/release-size.js?v=378';
-import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=378';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=378';
-import { createLazyImages } from '../ui/lazy-img.js?v=378';
-import { prefKey, migratePrefKey } from '../storage.js?v=378';
+import { escapeHtml, confirmModal, pageHeader } from '../ui/components.js?v=379';
+import { showToast } from '../ui/toast.js?v=379';
+import { buildAlbumHeardIndex } from '../util/album-heard.js?v=379';
+import { releaseKind } from '../util/release-size.js?v=379';
+import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=379';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=379';
+import { createLazyImages } from '../ui/lazy-img.js?v=379';
+import { prefKey, migratePrefKey } from '../storage.js?v=379';
 import {
   getArtistIdCached,
   getArtistDiscoCached,
@@ -49,6 +49,7 @@ import {
   migrarClavesDeArtista,
   toggleHiddenAlbum,
   wireLoteOcultos,
+  wireLoteGuardar,
   estadoDiscografia,
   nuevaRondaDeRefresco,
   autorizarEscaneo,
@@ -58,17 +59,17 @@ import {
   avisarRonda,
   botonesBaseHtml,
   conectarBotonesBase,
-} from './discover-common.js?v=378';
-import { compararLanzamientos, ORDENES_LANZAMIENTO } from '../util/release-date.js?v=378';
-import { estadoNativoDiscografia } from '../api.js?v=378';
-import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=378';
-import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=378';
-import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=378';
-import { estadoFrescura } from '../util/frescura-escaneo.js?v=378';
+} from './discover-common.js?v=379';
+import { compararLanzamientos, ORDENES_LANZAMIENTO } from '../util/release-date.js?v=379';
+import { estadoNativoDiscografia } from '../api.js?v=379';
+import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=379';
+import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=379';
+import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=379';
+import { estadoFrescura } from '../util/frescura-escaneo.js?v=379';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=378';
+} from './artistas-ocultos.js?v=379';
 
 const SCAN_KEY = 'new_releases';
 
@@ -478,6 +479,7 @@ function renderShell(content, totalCandidates) {
       <button class="btn btn-secondary btn-sm" id="newrel-sel-clear">Limpiar selección</button>
       <button class="btn btn-secondary btn-sm" id="newrel-sel-addpl">Añadir a playlist…</button>
       <button class="btn btn-primary btn-sm" id="newrel-sel-playlist">Crear playlist con lo seleccionado</button>
+      <button class="btn btn-secondary btn-sm" id="newrel-sel-guardar" title="Guarda los lanzamientos seleccionados en tu biblioteca de Spotify (álbumes y singles). Cuesta 2 peticiones por cada uno.">Guardar</button>
       <button class="btn btn-secondary btn-sm" id="newrel-sel-hide" title="${state.mode === 'hidden' ? 'Los saca de «fonoteca · ocultos (descubrir)» y vuelven a la lista.' : 'Los guarda en «fonoteca · ocultos (descubrir)»: dejan de aparecer aquí y en la otra vista de descubrir.'}">${state.mode === 'hidden' ? 'Devolver a la lista' : 'Ocultar'}</button>
       <div class="disco-lote-fallos" id="newrel-lote-fallos" role="status" hidden></div>
     </div>
@@ -602,6 +604,12 @@ function renderShell(content, totalCandidates) {
     selection: state.selection,
     findEntrada,
     isHiddenMode: () => state.mode === 'hidden',
+    onFin: () => { updateSelectionUi(content); refreshList(content); },
+  });
+  wireLoteGuardar(content, {
+    prefix: 'newrel',
+    selection: state.selection,
+    findEntrada,
     onFin: () => { updateSelectionUi(content); refreshList(content); },
   });
   content.querySelector('#newrel-sel-addpl').onclick = async (e) => {

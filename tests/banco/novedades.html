@@ -33,7 +33,48 @@ const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 
+// (v=379, tanda 142, puerta E) La barra de selección es `position: fixed` y se acomoda al VIEWPORT (`100vw`, `@media`), no a `#caja`:
+// para medirla a 1366×591 y a 390×844 la madre abre este mismo banco en un iframe de ese tamaño con `?marco=t142e`. El marco NO siembra
+// nada (lee la IndexedDB que dejó la madre, mismo origen), abre `#new-releases`, marca una tarjeta y deja la medida en `data-t142e`.
+async function marcoT142e() {
+  const raiz = document.documentElement;
+  try {
+    await hojasLegibles(['/css/main.css', '/css/components.css']);
+    $('#caja').style.width = '';
+    const sim = instalarRedSimulada();
+    const likesM = crearLikes();
+    sim.ruta('GET', /^\/me$/, () => ({ id: 'usuario-banco', display_name: 'Banco' }));
+    sim.ruta('GET', /^\/me\/tracks/, () => ({ items: likesM, total: likesM.length, next: null }));
+    sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [], total: 0, next: null }));
+    sim.ruta('GET', /^\/playlists\/[^/]+\/items/, () => ({ items: [], total: 0, next: null }));
+    sim.ruta('GET', /^\/me\/albums/, () => ({ items: [], limit: 50, offset: 0, total: 0, next: null }));
+    const { render: renderM } = await import('/js/features/new-releases.js');
+    renderM($('#main-content'));
+    await esperarReal(() => $$('#newrel-list .newrel-check').length > 0, { que: 'marco t142e: las tarjetas', vueltas: 20000 });
+    $('#newrel-list .newrel-check').click();
+    await esperarReal(() => $('#newrel-actionbar') && $('#newrel-actionbar').style.display !== 'none', { que: 'marco t142e: la barra', vueltas: 2000 });
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    const bar = $('#newrel-actionbar'), de = document.documentElement, r = bar.getBoundingClientRect();
+    // `c` es el CENTRO vertical: con alturas distintas, dos botones de la misma fila tienen otro `top` (mismo criterio que la barra de arriba).
+    const botones = $$('button', bar).map((b) => { const x = b.getBoundingClientRect(); return { id: b.id, l: Math.round(x.left), r: Math.round(x.right), c: Math.round(x.top + x.height / 2), w: Math.round(x.width) }; });
+    const centrosM = botones.map((x) => x.c).sort((a, b) => a - b);
+    const filasM = centrosM.reduce((n, c, i) => (i === 0 || c - centrosM[i - 1] > 8) ? n + 1 : n, 0);
+    const g = $('#newrel-sel-guardar'), h = $('#newrel-sel-hide');
+    raiz.dataset.t142e = JSON.stringify({
+      ok: true, ancho: innerWidth, alto: innerHeight,
+      barra: { sw: bar.scrollWidth, cw: bar.clientWidth, l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) },
+      pagina: { sw: de.scrollWidth, cw: de.clientWidth },
+      dentro: botones.every((x) => x.l >= Math.floor(r.left) && x.r <= Math.ceil(r.right) && x.r <= innerWidth),
+      guardar: !!g, antesDeOcultar: !!g && !!h && g.nextElementSibling === h,
+      filas: filasM, botones,
+    });
+  } catch (e) {
+    raiz.dataset.t142e = JSON.stringify({ ok: false, error: String(e?.message || e) });
+  }
+}
+
 try {
+  if (q.get('marco') === 't142e') { await marcoT142e(); throw Object.assign(new Error('marco t142e'), { parada: true }); }
   await hojasLegibles(['/css/main.css', '/css/components.css']);
   $('#caja').style.width = ANCHO + 'px';
   const sim = instalarRedSimulada();
@@ -566,9 +607,169 @@ try {
     + ` · volver con me gusta = ${med140.vuelta.length}` + (MEDIR_T140 ? ` · sin afirmar (${sinAfirmarT140.length}): ${sinAfirmarT140.join(' | ')}` : '');
   puertaT140(sim.reg.externas.length === 0, 'T140: nada salió a la red externa');
 
+  // ── (v=379, tanda 142) «Guardar» en la barra de selección ─────────────────────────────────────────────────────────────────────────────
+  //
+  // Hasta v=378, para guardar varios lanzamientos había que ir tarjeta por tarjeta. Desde v=379 la barra tiene «Guardar»
+  // (`wireLoteGuardar`): confirma, guarda de a uno con `guardarLanzamiento()` y se para en el primer 429. Las puertas:
+  //   · D: «Cancelar» = 0 peticiones y la selección igual;
+  //   · A: 3 marcados → exactamente 3 PUT y 3 contains, en orden, las tres tarjetas se van y el toast de resumen;
+  //   · B: el `contains` del segundo en [false] → se queda seleccionado y la caja de fallos lo nombra; F: el contraste de esa caja;
+  //   · C: un 429 PERSISTENTE en el PUT del segundo. `spotifyFetch` hace sus 5 reintentos de siempre (5 s cada uno, ~25 s de reloj
+  //     virtual); cuando el 429 llega al lote, se para: 0 peticiones en los 10 s siguientes y los dos que faltan, seleccionados;
+  //   · E: la barra con el botón nuevo a 1366×591 y a 390×844, en iframes (ver `marcoT142e`).
+  // Los discos son los de siempre del banco (INVENTADOS). `?medir=t142` vuelca sin afirmar (así se mide el «antes», contra 838d963).
+  // `?paso=t142` se queda después de B, con la caja de fallos a la vista, para fotografiarla (`&tema=papel` cambia el preset).
+  const MEDIR_T142 = q.get('medir') === 't142';
+  const sinAfirmarT142 = [];
+  const puertaT142 = (c, msg) => { if (MEDIR_T142) { if (!c) sinAfirmarT142.push(msg); } else afirmar(c, msg); };
+  const falsosT142 = new Set(), cortaT142 = new Set();
+  sim.ruta('GET', /^\/me\/albums/, () => ({ items: [], limit: 50, offset: 0, total: 0, next: null }));
+  sim.ruta('PUT', /^\/me\/library\?/, ({ url }) => (urisT135(url).some((id) => cortaT142.has(id)) ? sim.sinSimular(429) : {}));
+  sim.ruta('GET', /^\/me\/library\/contains\?/, ({ url }) => urisT135(url).map((id) => !falsosT142.has(id)));
+  for (const k of ['saved_albums_v1', 'saved_albums_v2']) await anclar(idbDel(k));
+  invalidateAlbumHeardIndex(); invalidateFilterContext();
+  // El modal de «📚 Por escuchar» del caso T135 sigue abierto y tapa la barra (se vio en las capturas): se cierra antes de empezar.
+  const { closeTop: cerrarModalT142 } = await import('/js/ui/modal-stack.js');
+  for (let i = 0; i < 5 && $('.modal'); i++) { cerrarModalT142(); await vueltasDeRed(5); }
+  afirmar(!$('.modal'), 'T142: ningún modal abierto antes de empezar');
+  await abrirT140(vistaNR, 'T142: abrir #new-releases', () => $$('#newrel-list .dcard').length > 0);
+  const visiblesT142 = tarjetasT133();
+  const botonG = () => $('#newrel-sel-guardar');
+  const checkDe = (id) => $(`#newrel-list .newrel-check[data-id="${id}"]`);
+  const marcarT142 = async (lista) => { for (const id of lista) { const cb = checkDe(id); if (cb && !cb.checked) cb.click(); } await vueltasDeRed(10); };
+  const limpiarT142 = async () => { if ($('#newrel-actionbar')?.style.display !== 'none') $('#newrel-sel-clear')?.click(); await vueltasDeRed(10); };
+  const toastsT142 = () => { const antes = new Set($$('.toast')); const vistos = new Map();
+    return { mirar: () => { for (const el of $$('.toast')) if (!antes.has(el)) vistos.set(el, { clase: el.className, texto: el.textContent.replace(/\s+/g, ' ').trim() }); },
+      lista: () => [...vistos.values()], ver: () => [...vistos.values()].map((t) => `[${t.clase}] ${t.texto}`).join(' || ') || '(ninguno)' }; };
+  const pedirT142 = (id) => [`PUT /me/library?uris=spotify:album:${id}`, `GET /me/library/contains?uris=spotify:album:${id}`];
+  const confirmarT142 = async (que) => {
+    botonG().click();
+    await esperarReal(() => $('#modal-confirm'), { que: `${que}: la confirmación`, vueltas: VUELTAS });
+    // El modal de «📚 Por escuchar» del caso T135 sigue abierto debajo: se lee el que tiene el botón de confirmar.
+    const modal = $('#modal-confirm').closest('.modal');
+    return { titulo: modal?.querySelector('h2')?.textContent.trim(), texto: (modal?.querySelector('.picker-scroll')?.textContent || '').trim() };
+  };
+  const res142 = { visibles: visiblesT142.length };
+  puertaT142(!!botonG(), 'T142 A: la barra tiene el botón «Guardar» (#newrel-sel-guardar)');
+  if (botonG()) {
+    puertaT142(visiblesT142.length >= 9, `T142: hacen falta 9 tarjetas para A, B y C (${visiblesT142.length}: ${visiblesT142.join(' ')})`);
+    const [a1, a2, a3, b1, b2, b3, c1, c2, c3] = visiblesT142;
+    const caja = () => $('#newrel-lote-fallos');
+
+    // D: «Cancelar».
+    await limpiarT142();
+    await marcarT142([a1, a2, a3]);
+    let i0 = sim.reg.llamadas.length;
+    const tD = toastsT142();
+    const mD = await confirmarT142('T142 D');
+    $('#modal-cancel').click();
+    await vueltasDeRed(40); tD.mirar();
+    res142.D = llamadasDesde(i0);
+    puertaT142(mD.titulo === 'Guardar en tu biblioteca' && mD.texto === 'Vas a guardar 3 lanzamientos en tu biblioteca de Spotify. Son 6 peticiones, de una en una.',
+      `T142 D: la confirmación («${mD.titulo}» / «${mD.texto}»)`);
+    puertaT142(res142.D.length === 0, `T142 D: «Cancelar» = 0 peticiones (${res142.D.join(' , ')})`);
+    puertaT142([a1, a2, a3].every((id) => checkDe(id)?.checked) && tD.lista().length === 0, `T142 D: la selección igual y ningún toast (${tD.ver()})`);
+
+    // A: los tres bien.
+    i0 = sim.reg.llamadas.length;
+    const tA = toastsT142();
+    await confirmarT142('T142 A');
+    $('#modal-confirm').click();
+    await esperarReal(() => { tA.mirar(); return tA.lista().some((t) => t.texto.includes('3 guardados en tu biblioteca.')); }, { que: 'T142 A: el toast de resumen', vueltas: VUELTAS });
+    await vueltasDeRed(40); tA.mirar();
+    res142.A = llamadasDesde(i0);
+    puertaT142(JSON.stringify(res142.A) === JSON.stringify([a1, a2, a3].flatMap(pedirT142)), `T142 A: 3 PUT y 3 contains, en orden, y nada más (${res142.A.join(' , ')})`);
+    puertaT142([a1, a2, a3].every((id) => !tarjetasT133().includes(id)), `T142 A: las tres tarjetas se van (${tarjetasT133().join(' ')})`);
+    puertaT142(tA.lista().filter((t) => /\btoast-success\b/.test(t.clase) && t.texto.includes('3 guardados en tu biblioteca.')).length === 1 && tA.lista().length === 1,
+      `T142 A: UN toast de resumen, verde (${tA.ver()})`);
+    puertaT142($('#newrel-actionbar').style.display === 'none' && caja().hidden, 'T142 A: la selección vacía (la barra se esconde) y la caja de fallos sin nada');
+
+    // B: el contains del segundo en [false].
+    falsosT142.add(b2);
+    await marcarT142([b1, b2, b3]);
+    i0 = sim.reg.llamadas.length;
+    const tB = toastsT142();
+    await confirmarT142('T142 B');
+    $('#modal-confirm').click();
+    await esperarReal(() => { tB.mirar(); return tB.lista().some((t) => t.texto.includes('no se ha podido guardar')); }, { que: 'T142 B: el toast de advertencia', vueltas: VUELTAS });
+    await vueltasDeRed(40); tB.mirar();
+    res142.B = llamadasDesde(i0);
+    puertaT142(JSON.stringify(res142.B) === JSON.stringify([b1, b2, b3].flatMap(pedirT142)), `T142 B: sigue con el tercero (${res142.B.join(' , ')})`);
+    puertaT142(!caja().hidden && caja().textContent.includes(nombreT135(b2)) && caja().textContent.includes('todavía no aparece en tu biblioteca de álbumes'),
+      `T142 B: la caja de fallos lo nombra con su motivo («${caja().textContent.replace(/\s+/g, ' ').trim()}»)`);
+    puertaT142(checkDe(b2)?.checked === true && !tarjetasT133().includes(b1) && !tarjetasT133().includes(b3), 'T142 B: el segundo sigue seleccionado; el primero y el tercero se van');
+    puertaT142(tB.lista().some((t) => t.texto.includes('2 guardados en tu biblioteca.')) && tB.lista().some((t) => /\btoast-warning\b/.test(t.clase) && t.texto.includes('1 de 3 no se ha podido guardar.')),
+      `T142 B: el resumen (2) y la advertencia (1 de 3) (${tB.ver()})`);
+
+    // F: el contraste de la caja con un fallo de guardar, en los cuatro presets (fondo compuesto capa por capa).
+    res142.F = [];
+    for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+      applyTheme(PRESETS.find((x) => x.id === id).colors);
+      document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+      const piezas = [['título', caja().querySelector('.disco-lote-fallos-titulo')], ['fila', caja().querySelector('li')], ['nombre', caja().querySelector('li strong')]].filter(([, el]) => el);
+      const medidas = piezas.map(([que, el]) => ({ que, ...medir(el) }));
+      const peor = medidas.reduce((a, b) => (b.r < a.r ? b : a), medidas[0] || { r: 0, que: '—' });
+      res142.F.push(`${id} ${peor.r.toFixed(2)} (${peor.que})`);
+      puertaT142(medidas.length === 3 && medidas.every((m) => m.opaco), `T142 F: en ${id}, las tres piezas de la caja con fondo opaco`);
+      puertaT142(peor.r >= 4.5, `T142 F: el peor contraste de la caja en ${id} es ${peor.r.toFixed(2)}:1 (${peor.que}; tiene que ser ≥ 4,5)`);
+    }
+    applyTheme(PRESETS.find((x) => x.id === (PASO === 't142' && q.get('tema') ? q.get('tema') : 'violeta')).colors);
+    if (PASO === 't142') { document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } }); throw Object.assign(new Error('t142'), { parada: true }); }
+
+    // C: un 429 persistente en el PUT del segundo.
+    await limpiarT142();
+    cortaT142.add(c2);
+    await marcarT142([c1, c2, c3]);
+    i0 = sim.reg.llamadas.length;
+    const tC = toastsT142();
+    await confirmarT142('T142 C');
+    const relojC0 = performance.now();
+    $('#modal-confirm').click();
+    await esperarReal(() => { tC.mirar(); return tC.lista().some((t) => t.texto.includes('2 de 3 no se han podido guardar.')); }, { que: 'T142 C: la advertencia del 429', vueltas: VUELTAS * 2 });
+    const nC = sim.reg.llamadas.length, relojC1 = performance.now();
+    await new Promise((r) => setTimeout(r, 10000));
+    await vueltasDeRed(10); tC.mirar();
+    res142.C = llamadasDesde(i0);
+    res142.Cdespues = sim.reg.llamadas.length - nC;
+    res142.Creloj = Math.round(relojC1 - relojC0);
+    const esperadasC = [...pedirT142(c1), ...Array(6).fill(`PUT /me/library?uris=spotify:album:${c2}`)];
+    puertaT142(JSON.stringify(res142.C) === JSON.stringify(esperadasC),
+      `T142 C: 1 guardado, el PUT del segundo con los 5 reintentos de siempre y nada del tercero (${res142.C.join(' , ')})`);
+    puertaT142(res142.Cdespues === 0, `T142 C: 0 peticiones a la simulada en los 10 s siguientes al 429 (${res142.Cdespues})`);
+    puertaT142(checkDe(c2)?.checked === true && checkDe(c3)?.checked === true && !tarjetasT133().includes(c1), 'T142 C: el segundo y el tercero siguen seleccionados; el primero se va');
+    puertaT142(caja().textContent.includes(nombreT135(c2)) && caja().textContent.includes(`${nombreT135(c3)} · `) && caja().textContent.includes('no lo he intentado: Spotify ha cortado por exceso de peticiones (429). Vuelve a probar en un rato'),
+      `T142 C: los dos con su motivo («${caja().textContent.replace(/\s+/g, ' ').trim()}»)`);
+    puertaT142(tC.lista().some((t) => t.texto.includes('1 guardado en tu biblioteca.')), `T142 C: el resumen (1) (${tC.ver()})`);
+    cortaT142.clear(); falsosT142.clear();
+    await limpiarT142();
+  }
+
+  // E: la barra con el botón nuevo a 1366×591 y a 390×844 (en iframes: la barra es `fixed` y se acomoda al viewport).
+  res142.E = [];
+  for (const [w, h] of [[1366, 591], [390, 844]]) {
+    const marco = document.createElement('iframe');
+    marco.style.cssText = `width:${w}px;height:${h}px;border:0;position:absolute;left:0;top:0;visibility:hidden`;
+    marco.src = `/banco/novedades.html?marco=t142e&ancho=${w}`;
+    document.body.appendChild(marco);
+    await esperarReal(() => marco.contentDocument?.documentElement?.dataset?.t142e, { que: `T142 E: el marco de ${w}×${h}`, vueltas: VUELTAS });
+    const m = JSON.parse(marco.contentDocument.documentElement.dataset.t142e);
+    marco.remove();
+    res142.E.push(m.ok ? `${w}×${h}: barra ${m.barra.sw}/${m.barra.cw} (x ${m.barra.l}-${m.barra.r}), página ${m.pagina.sw}/${m.pagina.cw}, ${m.filas} fila(s), botones dentro ${m.dentro}, «Guardar» ${m.guardar ? (m.antesDeOcultar ? 'antes de «Ocultar»' : 'FUERA DE SITIO') : 'no está'}` : `${w}×${h}: falló (${m.error})`);
+    puertaT142(m.ok, `T142 E: el marco de ${w}×${h} midió (${m.error || ''})`);
+    if (!m.ok) continue;
+    puertaT142(m.ancho === w && m.alto === h, `T142 E: el viewport del marco es ${w}×${h} (${m.ancho}×${m.alto})`);
+    puertaT142(m.barra.sw <= m.barra.cw && m.pagina.sw <= m.pagina.cw && m.dentro, `T142 E: a ${w}×${h} nada desborda (${res142.E.at(-1)})`);
+    puertaT142(m.guardar && m.antesDeOcultar, `T142 E: a ${w}×${h} «Guardar» está, justo antes de «Ocultar»`);
+  }
+  puertaT142(sim.reg.externas.length === 0, 'T142: nada salió a la red externa');
+  const resumenT142 = `T142: ${res142.visibles} tarjetas · D «Cancelar» = ${res142.D?.length ?? '—'} peticiones · A = ${res142.A?.length ?? '—'} [${(res142.A || []).join(' , ')}]`
+    + ` · B = ${res142.B?.length ?? '—'} · C = ${res142.C?.length ?? '—'} [${(res142.C || []).join(' , ')}] (${res142.Creloj ?? '—'} ms de reloj hasta el corte; ${res142.Cdespues ?? '—'} en los 10 s siguientes)`
+    + ` · F contraste de la caja (el peor): ${(res142.F || []).join(', ') || '—'} · E ${res142.E.join(' | ')}`
+    + (MEDIR_T142 ? ` · sin afirmar (${sinAfirmarT142.length}): ${sinAfirmarT142.join(' | ')}` : '');
+
   // (tanda 127) El resumen va también a un `<pre>` y a `data-resumen`: es de donde `scripts/correr-banco.mjs` lo lee (mensaje y reloj virtual).
   const decirResumen = (t) => { document.documentElement.setAttribute('data-resumen', t); const pre = document.createElement('pre'); pre.id = 'progreso'; pre.textContent = t; document.body.prepend(pre); return t; };
-  listo(decirResumen(`12 tarjetas · viejo = reverso exacto de nuevo · ${filas} fila a ${ANCHO} px (${libres} px libres a la derecha) · biblioteca: línea con 500 y el chip encendido (${caidaPedidas} GET), nada con el chip apagado ni con la lectura sana · guardar con contains [false]: toast rojo, «Guardar single» y la tarjeta se queda (${pedidasT128.length} peticiones; ${resumenC135}) · ${resumenT133} · ${resumenT135} · ${resumenT140} · contraste de la línea: ${contrastes.join(', ')} · 0 peticiones reales · reloj virtual=${Math.round(performance.now())} ms`));
+  listo(decirResumen(`12 tarjetas · viejo = reverso exacto de nuevo · ${filas} fila a ${ANCHO} px (${libres} px libres a la derecha) · biblioteca: línea con 500 y el chip encendido (${caidaPedidas} GET), nada con el chip apagado ni con la lectura sana · guardar con contains [false]: toast rojo, «Guardar single» y la tarjeta se queda (${pedidasT128.length} peticiones; ${resumenC135}) · ${resumenT133} · ${resumenT135} · ${resumenT140} · ${resumenT142} · contraste de la línea: ${contrastes.join(', ')} · 0 peticiones reales · reloj virtual=${Math.round(performance.now())} ms`));
 } catch (e) {
   if (e.parada) {
     document.documentElement.dataset.banco = 'ok';

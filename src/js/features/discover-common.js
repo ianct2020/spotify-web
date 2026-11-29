@@ -10,7 +10,8 @@ import { idbGet, idbGetCached, idbSetCached, idbDel, idbEntriesByPrefix, idbAllK
 import { getArtistAlbumsConFuente, buscarDiscografiaPorNombre, searchArtistByName, getAlbumTracks, saveToLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada, createPlaylist, addTracksToPlaylist } from '../api.js';
 import { albumKey } from '../util/album-key.js';
 import { cardKey, cardKeyLegacy, albumCreditName, keyOfPlaylistTrack } from '../util/discover-key.js';
-import { escapeHtml } from '../ui/components.js';
+import { escapeHtml, confirmModal } from '../ui/components.js';
+import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { openModal, closeTop } from '../ui/modal-stack.js';
 import { showToast } from '../ui/toast.js';
 import { openPlaylistPicker } from '../ui/playlist-picker.js';
@@ -1596,6 +1597,133 @@ export function wireLoteOcultos(content, { prefix, selection, findEntrada, isHid
     btn.textContent = texto;
     onFin?.();
   };
+}
+
+// ── «Guardar» de la barra de selección (v=379, tanda 142) ────────────────────
+//
+// Guarda en la biblioteca, de a uno y en orden, los lanzamientos marcados, con
+// `guardarLanzamiento()` (la de siempre, sin el toast por álbum de `ConAviso`).
+// Cada uno cuesta 2 peticiones (PUT + contains) en el camino normal. Ojo: los
+// reintentos de 429/5xx los sigue haciendo `spotifyFetch` por dentro, como en
+// el «Guardar álbum» de cada tarjeta; acá no se suma ninguno. El «primer 429»
+// es el que SALE de `guardarLanzamiento`, con la misma condición que
+// `fijarOcultosDeAlbumes`: ahí se corta y no se pide nada más. Cualquier otro
+// error es de ESE lanzamiento: se anota y se sigue con el próximo.
+//
+// Lo que sale bien se marca resuelto y se saca de la selección; lo demás se
+// queda seleccionado (los que fallaron, con su motivo en la caja; los que
+// pasaron del tope, sin tocar). No se usa `selection.clear()` como en el
+// molde justamente por los del tope.
+
+export const GUARDAR_LOTE_MAX = 50;
+
+const esCorte429 = (e) => e?.status === 429 || /\b429\b|rate limit/i.test(e?.message || '');
+const MOTIVO_NO_INTENTADO = 'no lo he intentado: Spotify ha cortado por exceso de peticiones (429). Vuelve a probar en un rato';
+
+/**
+ * Cablea el botón «Guardar» de la barra de una vista (`#{prefix}-sel-guardar`).
+ * Misma forma que `wireLoteOcultos`: las dos vistas la llaman con su prefijo.
+ */
+export function wireLoteGuardar(content, { prefix, selection, findEntrada, onFin }) {
+  const btn = content.querySelector(`#${prefix}-sel-guardar`);
+  const caja = content.querySelector(`#${prefix}-lote-fallos`);
+  if (!btn) return;
+  const fmt = (n) => n.toLocaleString('es-ES');
+  // Dos clics = un lote: la bandera se pone en el mismo paso del clic, antes
+  // de la confirmación (el `disabled` llega recién después de confirmar).
+  let enCurso = false;
+  btn.onclick = async () => {
+    if (enCurso) return;
+    const ids = [...selection];
+    if (!ids.length) return;
+    enCurso = true;
+    try {
+      await correrLote(ids);
+    } finally {
+      enCurso = false;
+    }
+  };
+
+  async function correrLote(ids) {
+    const ruta = vigilarRuta();
+    const texto = btn.textContent;
+
+    const entradas = [];
+    const perdidas = [];
+    const vistos = new Set();
+    for (const id of ids) {
+      const e = findEntrada(id);
+      if (!e) { perdidas.push({ al: { id, name: id }, artistName: '', motivo: 'ya no está en la discografía escaneada' }); continue; }
+      if (vistos.has(e.al.id)) continue;
+      vistos.add(e.al.id);
+      entradas.push(e);
+    }
+    const lote = entradas.slice(0, GUARDAR_LOTE_MAX);
+    const fuera = entradas.length - lote.length;
+
+    if (lote.length) {
+      const n = lote.length;
+      let mensaje = `Vas a guardar ${fmt(n)} ${n === 1 ? 'lanzamiento' : 'lanzamientos'} en tu biblioteca de Spotify. `
+        + `Son ${fmt(2 * n)} peticiones, de una en una.`;
+      if (fuera) mensaje += fuera === 1 ? ' El otro sigue seleccionado para otra vez.' : ` Los otros ${fmt(fuera)} siguen seleccionados para otra vez.`;
+      const ok = await confirmModal('Guardar en tu biblioteca', mensaje, 'Guardar');
+      // Cancelar (o Escape, o clic afuera) = 0 peticiones y nada cambia.
+      if (!ok || !ruta.vigente()) return;
+    }
+
+    const botones = [...content.querySelectorAll(`#${prefix}-actionbar button`)];
+    botones.forEach(b => { b.disabled = true; });
+    if (caja) { caja.hidden = true; caja.innerHTML = ''; }
+
+    const guardados = [];
+    const fallidas = [];
+    let cortado = false;
+    for (let i = 0; i < lote.length; i++) {
+      const e = lote[i];
+      if (cortado) { fallidas.push({ ...e, motivo: MOTIVO_NO_INTENTADO }); continue; }
+      btn.textContent = `Guardando ${fmt(i + 1)}/${fmt(lote.length)}…`;
+      let bien = false;
+      try {
+        await guardarLanzamiento(e.al);
+        bien = true;
+      } catch (err) {
+        fallidas.push({ ...e, motivo: err?.message || String(err) });
+        if (esCorte429(err)) cortado = true;
+      }
+      if (bien) {
+        // Quedó en Spotify: es estado, no DOM, así que se anota aunque la ruta ya no esté.
+        try { markAlbumResolved(e.al, e.artistName); } catch (err) { console.warn('[guardar] guardado, pero no se pudo marcar como resuelto:', err); }
+        selection.delete(e.al.id);
+        guardados.push(e);
+      }
+      // Si saliste de la vista, el que estaba en vuelo terminó y acá se para:
+      // nada más a Spotify y nada en el DOM de una vista que ya no está.
+      if (!ruta.vigente()) return;
+    }
+
+    const todas = [...fallidas, ...perdidas];
+    const total = lote.length + perdidas.length;
+    const n = guardados.length;
+    if (n) showToast(`${fmt(n)} ${n === 1 ? 'guardado' : 'guardados'} en tu biblioteca.`, 'success');
+    if (todas.length) {
+      const m = todas.length;
+      showToast(
+        `${fmt(m)} de ${fmt(total)} no se ${m === 1 ? 'ha' : 'han'} podido guardar. ` +
+        `Siguen seleccionados y el motivo está en la barra.`,
+        'warning',
+      );
+      if (caja) {
+        caja.innerHTML = `
+          <div class="disco-lote-fallos-titulo">No se ${m === 1 ? 'ha' : 'han'} podido guardar (${fmt(m)}). Vuelve a pulsar «${escapeHtml(texto)}» para reintentarlo:</div>
+          <ul>${todas.map(f => `<li><strong>${escapeHtml(f.al.name || '')}</strong>${f.artistName ? ` · ${escapeHtml(f.artistName)}` : ''} — ${escapeHtml(f.motivo)}</li>`).join('')}</ul>`;
+        caja.hidden = false;
+      }
+    }
+
+    botones.forEach(b => { b.disabled = false; });
+    btn.textContent = texto;
+    onFin?.();
+  }
 }
 
 // Abre el modal multi-selección y añade TODAS las pistas de los álbumes

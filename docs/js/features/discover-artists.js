@@ -10,22 +10,22 @@
 // 100 artistas en lugar de 20. Lógica de fetch/cache/playlist compartida en
 // features/discover-common.js con #new-releases.
 
-import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=378';
-import { showToast } from '../ui/toast.js?v=378';
-import { openArtistCard } from './artist-card.js?v=378';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=378';
-import { createLazyImages } from '../ui/lazy-img.js?v=378';
-import { isJunkTrack } from '../util/junk.js?v=378';
-import { buildAlbumHeardIndex } from '../util/album-heard.js?v=378';
-import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=378';
-import { releaseKind } from '../util/release-size.js?v=378';
-import { masNuevoPrimero } from '../util/release-date.js?v=378';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=378';
-import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=378';
-import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=378';
-import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=378';
-import { estadoFrescura } from '../util/frescura-escaneo.js?v=378';
-import { prefKey, migratePrefKey } from '../storage.js?v=378';
+import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=379';
+import { showToast } from '../ui/toast.js?v=379';
+import { openArtistCard } from './artist-card.js?v=379';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=379';
+import { createLazyImages } from '../ui/lazy-img.js?v=379';
+import { isJunkTrack } from '../util/junk.js?v=379';
+import { buildAlbumHeardIndex } from '../util/album-heard.js?v=379';
+import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=379';
+import { releaseKind } from '../util/release-size.js?v=379';
+import { masNuevoPrimero } from '../util/release-date.js?v=379';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=379';
+import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=379';
+import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=379';
+import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=379';
+import { estadoFrescura } from '../util/frescura-escaneo.js?v=379';
+import { prefKey, migratePrefKey } from '../storage.js?v=379';
 import {
   getArtistIdCached,
   getArtistDiscoCached,
@@ -59,6 +59,7 @@ import {
   toggleHeardAlbum,
   toggleHiddenAlbum,
   wireLoteOcultos,
+  wireLoteGuardar,
   nuevaRondaDeRefresco,
   autorizarEscaneo,
   elegirArtistasAEscanear,
@@ -67,11 +68,11 @@ import {
   avisarRonda,
   botonesBaseHtml,
   conectarBotonesBase,
-} from './discover-common.js?v=378';
+} from './discover-common.js?v=379';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=378';
+} from './artistas-ocultos.js?v=379';
 
 const SCAN_KEY = 'discover_artists';
 
@@ -461,6 +462,7 @@ function renderShell(content, totalCandidates) {
       <button class="btn btn-secondary btn-sm" id="disco-sel-clear">Limpiar selección</button>
       <button class="btn btn-secondary btn-sm" id="disco-sel-addpl">Añadir a playlist…</button>
       <button class="btn btn-primary btn-sm" id="disco-sel-playlist">Crear playlist con lo seleccionado</button>
+      <button class="btn btn-secondary btn-sm" id="disco-sel-guardar" title="Guarda los lanzamientos seleccionados en tu biblioteca de Spotify (álbumes y singles). Cuesta 2 peticiones por cada uno.">Guardar</button>
       <button class="btn btn-secondary btn-sm" id="disco-sel-hide" title="${state.mode === 'hidden' ? 'Los saca de «fonoteca · ocultos (descubrir)» y vuelven a la lista.' : 'Los guarda en «fonoteca · ocultos (descubrir)»: dejan de aparecer aquí y en la otra vista de descubrir.'}">${state.mode === 'hidden' ? 'Devolver a la lista' : 'Ocultar'}</button>
       <div class="disco-lote-fallos" id="disco-lote-fallos" role="status" hidden></div>
     </div>
@@ -551,6 +553,12 @@ function renderShell(content, totalCandidates) {
     selection: state.selection,
     findEntrada,
     isHiddenMode: () => state.mode === 'hidden',
+    onFin: () => { updateSelectionUi(content); refreshList(content); },
+  });
+  wireLoteGuardar(content, {
+    prefix: 'disco',
+    selection: state.selection,
+    findEntrada,
     onFin: () => { updateSelectionUi(content); refreshList(content); },
   });
   content.querySelector('#disco-sel-addpl').onclick = async (e) => {

@@ -49,6 +49,7 @@ import {
   migrarClavesDeArtista,
   toggleHiddenAlbum,
   wireLoteOcultos,
+  wireLoteGuardar,
   estadoDiscografia,
   nuevaRondaDeRefresco,
   autorizarEscaneo,
@@ -478,6 +479,7 @@ function renderShell(content, totalCandidates) {
       <button class="btn btn-secondary btn-sm" id="newrel-sel-clear">Limpiar selección</button>
       <button class="btn btn-secondary btn-sm" id="newrel-sel-addpl">Añadir a playlist…</button>
       <button class="btn btn-primary btn-sm" id="newrel-sel-playlist">Crear playlist con lo seleccionado</button>
+      <button class="btn btn-secondary btn-sm" id="newrel-sel-guardar" title="Guarda los lanzamientos seleccionados en tu biblioteca de Spotify (álbumes y singles). Cuesta 2 peticiones por cada uno.">Guardar</button>
       <button class="btn btn-secondary btn-sm" id="newrel-sel-hide" title="${state.mode === 'hidden' ? 'Los saca de «fonoteca · ocultos (descubrir)» y vuelven a la lista.' : 'Los guarda en «fonoteca · ocultos (descubrir)»: dejan de aparecer aquí y en la otra vista de descubrir.'}">${state.mode === 'hidden' ? 'Devolver a la lista' : 'Ocultar'}</button>
       <div class="disco-lote-fallos" id="newrel-lote-fallos" role="status" hidden></div>
     </div>
@@ -602,6 +604,12 @@ function renderShell(content, totalCandidates) {
     selection: state.selection,
     findEntrada,
     isHiddenMode: () => state.mode === 'hidden',
+    onFin: () => { updateSelectionUi(content); refreshList(content); },
+  });
+  wireLoteGuardar(content, {
+    prefix: 'newrel',
+    selection: state.selection,
+    findEntrada,
     onFin: () => { updateSelectionUi(content); refreshList(content); },
   });
   content.querySelector('#newrel-sel-addpl').onclick = async (e) => {

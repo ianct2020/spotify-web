@@ -24,16 +24,16 @@
 // (memoizado) y 0 de lo demás; «Mostrar 25 más» cuesta 0. Después de cada `await`
 // se pregunta por la vigencia de la ruta (v=195).
 
-import { loadSkipStats, loadHistoryStats, loadArtistTracks, isOwner, ownerLockedMessage, hasLocalHistory } from './history-data.js?v=378';
-import { getBestAvailableLikes } from '../api.js?v=378';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=378';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=378';
-import { coverUrl } from '../util/cover-size.js?v=378';
-import { openTrackCard } from './track-card.js?v=378';
+import { loadSkipStats, loadHistoryStats, loadArtistTracks, isOwner, ownerLockedMessage, hasLocalHistory } from './history-data.js?v=379';
+import { getBestAvailableLikes } from '../api.js?v=379';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=379';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=379';
+import { coverUrl } from '../util/cover-size.js?v=379';
+import { openTrackCard } from './track-card.js?v=379';
 import {
   armarMenosSalteas, POR_PAGINA, indiceDeLikes, indiceDeArtistTracks, nombreDeFila,
   textoPct, textoCuentas, textoIntro,
-} from '../util/menos-salteas.js?v=378';
+} from '../util/menos-salteas.js?v=379';
 
 const TITULO = 'Las que menos te saltas';
 const num = (n) => Number(n || 0).toLocaleString('es-ES');

@@ -1281,6 +1281,55 @@ T140** de `novedades`. Rojos contra 1389edd (L1; N5), verdes 10 de 10 (reloj vir
 `biblioteca-lectura` y `biblioteca-por-id` siguieran probando el memo de la biblioteca sana, su `escenario()` siembra UN me gusta inventado
 (`meGusta: true`, con el OK de Ian del 27/11; los asserts no cambiaron).
 
+## 🗂️ «Guardar» en la barra de selección (v=379)
+
+La tanda 142, pedido 6(c) de Ian: guardar en la biblioteca varios lanzamientos de `#new-releases` y de `#discover-artists` sin ir
+tarjeta por tarjeta.
+
+- **El botón**: `#<prefijo>-sel-guardar` (`newrel` / `disco`), `btn btn-secondary btn-sm`, «Guardar», con el `title` «Guarda los
+  lanzamientos seleccionados en tu biblioteca de Spotify (álbumes y singles). Cuesta 2 peticiones por cada uno.», justo antes de
+  `-sel-hide`, en todos los modos. **Sin CSS nuevo**: la barra ya es `flex-wrap` (a 1366×591 sigue en una fila; a 390×844, cuatro, sin
+  desbordar).
+- **La función, una sola**: `wireLoteGuardar(content, { prefix, selection, findEntrada, onFin })` en `features/discover-common.js`, al
+  lado de `wireLoteOcultos` y con su forma; las dos vistas la llaman con el mismo `onFin` (`updateSelectionUi` + `refreshList`).
+  `GUARDAR_LOTE_MAX = 50` (exportada).
+- **Al apretar**: los ids pasan por `findEntrada` (los que no están van a fallos con «ya no está en la discografía escaneada»), se
+  deduplican por `al.id`, y si hay más de 50 se toman los primeros 50 en el orden de la selección (los demás quedan seleccionados, sin
+  tocar). **Confirmación antes de pedir nada** (`confirmModal`): «Guardar en tu biblioteca» / «Vas a guardar N lanzamientos en tu
+  biblioteca de Spotify. Son 2N peticiones, de una en una.» (singular cuando toca; con tope, «Los otros M siguen seleccionados para otra
+  vez.») / «Guardar». **Cancelar = 0 peticiones.** Si todos son «perdidos», no hay confirmación: va directo a la caja.
+- **De a uno**: `guardarLanzamiento(al)` (la de siempre, **sin** `ConAviso`), sin reintentos ni esperas nuevas. Cada uno bien:
+  `markAlbumResolved()` y sale de la selección. La barra entera deshabilitada y el botón «Guardando i/N…»; dos clics = un lote (una
+  bandera en el mismo paso del clic, antes de la confirmación).
+- 🔴 **El 429**: la condición de `fijarOcultosDeAlbumes` (`e.status === 429 || /\b429\b|rate limit/i`). Ojo: **`spotifyFetch` ya
+  reintenta 5 veces el 429 (5 s cada vez) dentro de `guardarLanzamiento`**, como en el «Guardar álbum» de cada tarjeta; el «primer 429»
+  es el que SALE de ahí. Ahí se para: ese con su error y los que faltan con «no lo he intentado: Spotify ha cortado por exceso de
+  peticiones (429). Vuelve a probar en un rato». Un 429 pasajero no corta (el reintento lo salva). **Cualquier otro error** (403, 500
+  agotado, «todavía no aparece…», «no se ha podido comprobar…») es de ESE lanzamiento: se anota y se sigue.
+- **Al terminar**: los que fallaron siguen seleccionados y la caja `#<prefijo>-lote-fallos` los lista con la estructura del molde
+  (`.disco-lote-fallos-titulo` «No se ha/han podido guardar (M). Vuelve a pulsar «Guardar» para reintentarlo:» y un `<ul>` con nombre,
+  artista y motivo); **un** toast «N guardados en tu biblioteca.» (`success`, solo con N > 0) y, con fallos, «M de T no se han podido
+  guardar. Siguen seleccionados y el motivo está en la barra.» (`warning`; T = los del lote + los perdidos); `onFin()`.
+- **La ruta**: `vigilarRuta()` al apretar. Si deja de estar vigente, el que está en vuelo termina (si salió bien, se marca resuelto y sale
+  de la selección: es estado), no se pide el siguiente y no se toca el DOM (ni barra, ni caja, ni toasts, ni `onFin`). Lo mismo si cambia
+  con la confirmación abierta.
+- **Lo que no cambió** (byte a byte, por `sha256` de su texto contra 838d963): `guardarLanzamiento`, `guardarLanzamientoConAviso`,
+  `wireLoteOcultos`, `fijarOcultosDeAlbumes`; `api.js` entero. `saveAlbum` y `saveAlbumToLibrary` no se tocaron. Ninguna hoja de CSS.
+- **Contraste** de la caja con un fallo de guardar (fondo compuesto; el peor es la fila): Violeta 6,99, Ámbar 6,87, Aguamarina 6,82,
+  Papel 6,51.
+- **Costo**: 2 por lanzamiento (tope 50 = 100) en el camino normal. Ver la tabla de costos.
+- **Lo que quedó FUERA, a propósito**: likear las pistas en lote o cualquier otro botón nuevo; reintentos automáticos, esperas, un
+  «Reintentar los que fallaron»; esperar el `contains` retrasado; la ficha de álbum de `#similar`, `#listened` y «📚 Por escuchar»; el
+  repaso de playlists contra me gusta; el «sin match» de `#similar` y `#rabbit`; diseñar para celular.
+
+Guardas: **`tests/guardar-lote.test.mjs`** (`discover-common.js` y `api.js` REALES con `dobles/loader-t110.mjs`, una barra de mentira
+que registra cada escritura, datos inventados; los diez casos de la tanda más el singular, el 403/500 y la ruta con la confirmación
+abierta; `RAIZ_T142` para otra copia; **rojo contra 838d963 en 21 de 27, verde 71 de 71**) y el **caso T142** del banco
+`tests/banco/novedades.html` (puertas A-F; E en dos iframes del mismo banco con `?marco=t142e`, porque la barra es `fixed` y se
+acomoda al viewport; `?medir=t142` vuelca sin afirmar y `?paso=t142&tema=…` se queda en la caja para fotografiarla). Rojo contra
+838d963 (puerta A: no hay botón); **verde 11 de 11**, reloj virtual de 100.542 a 100.983 ms (presupuesto 120.000; la puerta C gasta
+~25 s en los reintentos del 429 y 10 s de espera; antes de la T142, 62.140 ms).
+
 ## Una fila `<label>` se marca desde cualquier hijo (v=164)
 Las filas de ese modal son un `<label>` que **envuelve** el checkbox, así que un
 click en cualquier descendiente lo tilda aunque el descendiente tenga su propio
@@ -6134,12 +6183,14 @@ fila sobrevivió así desde que se armó la tabla.
 | `#follow-artists` | **1 `/me` + ceil(A/40)** = **10** | **1** | **`artistasOcultos.ready()` está DENTRO de `render()`** (`follow-artists.js:175`, `render` en `:17`) → `getCurrentUserId` · + `/me/library/contains?uris=spotify:artist:…` | **nº de discografías en la base** | 🔴 **corregida el 2026-10-08, leída del código.** Decía **9** y se le olvidaba el `/me` propio |
 | ↳ **+2 desde v=276** (ocultar artistas) → **11** | **2** | **+ la playlist de ocultos («recomendados»)** | ídem que arriba | nº de artistas ocultos | leída del código |
 | ↳ 🫙 **con la caché de me gusta VACÍA** (v=377): cada apertura, **2** `GET /playlists/{W}?fields=snapshot_id` (+ las págs. de `/items` si cambió) | — | **2**, también la segunda vez: el índice ya no se memoiza vacío y se arma dos veces por apertura (la vista y `buildFilterContext()`) | snapshot de «w three» | 0 sin «w three» configurada | **medida en el banco el 2026-11-27** (`novedades`, caso T140, «w three» inventada vacía: 2 snapshots al abrir sin me gusta). Hasta v=376 la segunda era 0 (el vacío memoizado): leído del código |
+| ↳ **al apretar «Guardar» en la barra** (v=379): **2 por lanzamiento** (tope 50 = 100), para en el primer 429. «Cancelar», Escape o clic afuera: **0** | — | ídem | `PUT /me/library?uris=spotify:album:{id}` + `GET /me/library/contains?uris=…`, de a uno y en orden; con 429 o 5xx, los reintentos de siempre de `spotifyFetch` (hasta 6 PUT del que falla) y, tras el 429 que llega al lote, ninguna más | **N** = lanzamientos marcados (tope 50) | la misma función que `#new-releases` (`wireLoteGuardar`): **medida en el banco el 2026-11-28** en `#new-releases` (ver su fila); en esta vista, leída del código |
 | `#new-releases` | **12** `/items` + **5** `/me` | **1** | snapshot + págs. de `/items` de «w three» | pistas de «w three» | **medida en vivo el 2026-09-30** |
 | ↳ lo que predice el código | 1 + ceil(W/100) = **32** **+ 2 + ceil(Hd/100)** | ídem | «w three» + ocultos («descubrir»), el MISMO store que `#discover-artists` | ídem | leída del código |
 | ↳ **+2 desde v=278** (ocultar artistas) → **45** | **45** | ídem | **+ la playlist de ocultos («recomendados»)**: `1 /playlists/{id}` + `ceil(Ha/100)`; el `/me` ya lo pagó `hiddenAlbums` | nº de artistas ocultos (**12** el 06/10) | **medida el 2026-10-07 contra una Spotify simulada** con la forma de Ian (ids de playlist guardados, 12 dentro): 5 → 7 peticiones, **+2 exactos**. En vivo, no |
 | ↳ 🟩 **los ocultos, medidos (v=299)**: frío **13**, caliente **3** (v=298: 13 y **13**) | **3** | **13** | ídem que `#discover-artists`, sin `/me/albums` ni `/me/playlists` (en el banco ya los había pagado otra carga) | ídem | **medida en el banco el 2026-10-13**, igual que la fila de `#discover-artists`. Abierta **después** de `#discover-artists` en la misma carga suma **0**, en v=298 y en v=299 (los almacenes comparten el `ready()`) |
 | ↳ **al apretar «Guardar álbum» / «Guardar single»** (`#new-releases`, `#discover-artists` y la ficha de `#similar`; desde v=365): **2** | — | **2** | `PUT /me/library?uris=spotify:album:{id}` + `GET /me/library/contains?uris=spotify:album:{id}` (hasta v=364, **1**: solo el `PUT`) | fijo (un lanzamiento por clic) | **medida en el banco el 2026-11-12** (`tests/banco/novedades.html`, el caso de la tanda 128: PUT + GET, nada más) |
 | ↳ 🫙 **con la caché de me gusta VACÍA** (v=377): la 1.ª apertura **3** (2 snapshots de «w three» + su página), la 2.ª **2** (los 2 snapshots); con me gusta, lo mismo que en 1389edd | — | **2** (hasta v=376, **0**: el vacío quedaba memoizado y la vista seguía sin artistas al volver) | snapshot (y págs. si cambió) de «w three», dos veces por apertura | 0 sin «w three» configurada | **medida en el banco el 2026-11-27** (`novedades`, caso T140, «w three» inventada vacía; 10 de 10 corridas iguales). Con me gusta: 0 en el banco, igual que contra 1389edd |
+| ↳ **al apretar «Guardar» en la barra** (v=379): **2 por lanzamiento** (tope 50 = 100), para en el primer 429. «Cancelar», Escape o clic afuera: **0** | — | ídem | `PUT /me/library?uris=spotify:album:{id}` + `GET /me/library/contains?uris=…`, de a uno y en orden; con 429 o 5xx, los reintentos de siempre de `spotifyFetch` (hasta 6 PUT del que falla) y, tras el 429 que llega al lote, ninguna más | **N** = lanzamientos marcados (tope 50) | **medida en el banco el 2026-11-28** (`novedades`, caso T142, datos inventados; 11 de 11 corridas iguales): 3 marcados = 6 (PUT + contains ×3, en orden); «Cancelar» = 0; con un 429 persistente en el 2.º PUT, 2 + 6 PUT del segundo y **0 en los 10 s siguientes** |
 | **Limpieza** | | | | | |
 | `#sync` | **~285** | **2** | `ceil(L/50)` + `ceil(P/50)` + 1 `/items?limit=1` + 1 snapshot + `ceil(T/100)` | me gusta **y** pistas de la espejo | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |
 | `#dedupe` | **ceil(P/50) + 1** = **3** | **0–1** | `/me/playlists` + 1 `/me` | nº de playlists | leída del código · **`/me` repasado el 2026-10-08**: el `getCurrentUserId()` de `dedupe.js:22` está en `loadAndShowGrid()`, que cuelga de `render()`. **El 1 `/me` que la fila ya contaba es el propio**, y está bien |
