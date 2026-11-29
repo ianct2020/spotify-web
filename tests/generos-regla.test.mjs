@@ -213,7 +213,10 @@ console.log('6. De conservación: el escaneo, la mezcla y el filtro, byte a byte
     ['src/js/api/lastfm.js', 'getArtistTopTags', 'dcd1c94907c1b9c28549b59f9cdefaeeecff0365e38c63a332610ca8b03dcd90'],
     ['src/js/util/mb-pais.js', 'normalizarNombre', '48e7bdbf9d99e242541676cb63b130b8d51457db47ef33f7a7e3a01ae687ad3a'],
     ['src/js/features/generos.js', 'pedirLastfm', '2ff1f4cd919656c44cdfca74672a69a9df302b1655487cc8a9bc58e0d16fe424'],
-    ['src/js/features/generos.js', 'leerFrescos', '6b4451bc1e0563388b7ca062e487627e82920eb9ec75b245f9505ce4d519116f'],
+    // v=380 (tanda 143, con el OK de Ian del 28/11): `leerFrescos` de `generos.js` pasó a ser una envoltura de
+    // `leerFrescos` de `util/generos-escaneo.js` (la misma lectura, una sola copia, para `#recs` también). Hasta
+    // v=379 era '6b4451bc1e0563388b7ca062e487627e82920eb9ec75b245f9505ce4d519116f'. `arrancar`, que la llama, no cambió.
+    ['src/js/features/generos.js', 'leerFrescos', 'e267d2b42c41e7ab4e18d903f9c347b4e7bb7e94caa78e39c9d28570f4689b33'],
     ['src/js/features/generos.js', 'arrancar', 'ada6021374a98a09ab8a2aaa450e6f113ee11f2aa581ee44dfc5c2473b1e7aae'],
     ['src/js/features/generos.js', 'programarPintado', 'cc7d2994d09d75962ee8cddb6a31beef7b1cf092bca5681b894ceff24d9edf78'],
     ['src/js/features/generos.js', 'htmlEscaneo', '65b2bef4a497bbb76439813b4106c5aece326381cf19a68bbcf6f8cfbc41558a'],

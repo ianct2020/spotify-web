@@ -35,17 +35,16 @@
 // ⚠️ La pestaña oculta NO está verificada (como en `#mapa`): la pantalla pide dejarla a la vista y
 // enseña el ritmo medido.
 
-import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=379';
-import { getCurrentUserId } from '../api.js?v=379';
-import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=379';
-import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js?v=379';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=379';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=379';
-import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=379';
-import { prefijoGeneros } from '../util/generos-artista.js?v=379';
-import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=379';
-import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta } from '../util/generos-escaneo.js?v=379';
-import { armarGeneros } from '../util/generos-regla.js?v=379';
+import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=380';
+import { getCurrentUserId } from '../api.js?v=380';
+import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=380';
+import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js?v=380';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=380';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=380';
+import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=380';
+import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=380';
+import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos } from '../util/generos-escaneo.js?v=380';
+import { armarGeneros } from '../util/generos-regla.js?v=380';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR en las máquinas
 // de Ian) y salen dos formatos en la misma pantalla.
@@ -82,12 +81,11 @@ async function pedirLastfm(url, { signal } = {}) {
 
 // Con el candado en la mano se relee lo guardado: otra pestaña pudo haber buscado artistas
 // mientras ésta miraba, y el `Map` del almacén de esta pestaña no lo sabe.
+// v=380 (tanda 143): el cuerpo vive UNA vez, en `util/generos-escaneo.js` (lo usa también «Agrupar por estilo»
+// de `#recs`). Esto queda como envoltura para que `arrancar` siga byte a byte (su hash lo vigila
+// `tests/generos-regla.test.mjs`).
 async function leerFrescos(uid) {
-  const m = new Map();
-  for (const [, v] of await idbEntriesEnRango(prefijoGeneros(uid))) {
-    if (v && v.uid === uid && typeof v.nombre === 'string' && v.fuentes) m.set(v.nombre, v);
-  }
-  return m;
+  return leerFrescosDe(uid, idbEntriesEnRango);
 }
 
 export async function render(container) {
@@ -148,13 +146,9 @@ export async function render(container) {
     generosModo: null,
     sesion: { peticiones: 0, fallos: 0, otrosFallos: 0, comienzos: [], desdeUltimo: null, noSePudo: new Set() },
   };
-  // El registro de un artista: el del almacén de esta pestaña o, si otra ya lo buscó, el releído.
-  st.registro = (nombre) => {
-    const a = registroEtiquetas(nombre);
-    if (yaBuscado(a)) return a;
-    const b = st.frescos.get(String(nombre).toLowerCase());
-    return yaBuscado(b) ? b : (a ?? b ?? null);
-  };
+  // El registro de un artista: el del almacén de esta pestaña o, si otra ya lo buscó, el releído. Los
+  // frescos se leen en el momento (`() => st.frescos`): `arrancar` los reasigna adentro del candado.
+  st.registro = registroConFrescos(registroEtiquetas, () => st.frescos);
 
   content.innerHTML = `<div class="generos">
     <section class="card generos-cobertura" data-seccion="cobertura"></section>

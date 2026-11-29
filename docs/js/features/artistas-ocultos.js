@@ -44,10 +44,10 @@
 // sacan la pista representativa GRATIS de los me gusta que ya tienen en
 // memoria (ver `uriSugerida`), así que no pasan ni por `/search`.
 
-import { createHiddenStore } from '../util/hidden-sync.js?v=379';
-import { recuperarUriDeArtistaKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=379';
-import { iconoPuntosVertical } from '../ui/icons.js?v=379';
-import { escapeHtml } from '../ui/components.js?v=379';
+import { createHiddenStore } from '../util/hidden-sync.js?v=380';
+import { recuperarUriDeArtistaKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=380';
+import { iconoPuntosVertical } from '../ui/icons.js?v=380';
+import { escapeHtml } from '../ui/components.js?v=380';
 
 /**
  * El almacén. Mudado desde `recommendations.js` sin tocarle ni el `lsKey` ni el

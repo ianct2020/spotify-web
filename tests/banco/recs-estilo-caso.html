@@ -39,13 +39,16 @@ console.error = (...a) => { window.__errores.push('console.error: ' + a.map(Stri
 const avisoOriginal = console.warn.bind(console);
 console.warn = (...a) => { window.__avisos.push(a.map((x) => (x instanceof Error ? x.message : String(x))).join(' ').slice(0, 400)); avisoOriginal(...a); };
 
+// `?owner=1` (tanda 143, la puerta K): el usuario es HISTORY_OWNER_ID, así este marco puede abrir `#generos` (que
+// necesita el historial del owner, sembrado por la madre) y comparte con `#recs` el MISMO almacén de etiquetas.
+const UIDM = q.get('owner') ? (await import('/js/features/history-data.js')).HISTORY_OWNER_ID : UID;
 const sim = instalarRedSimulada();
 window.__sim = sim;
 const LIKES = likes();
 window.__busquedas = 0;
 window.__search429En = 0;
 window.__colgarSearch = false;
-sim.ruta('GET', /^\/me$/, () => ({ id: UID, display_name: 'Banco' }));
+sim.ruta('GET', /^\/me$/, () => ({ id: UIDM, display_name: 'Banco' }));
 sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [], total: 0, limit: 50, offset: 0, next: null }));
 sim.ruta('GET', /^\/me\/tracks/, ({ url }) => {
   const off = +url.searchParams.get('offset') || 0, lim = +url.searchParams.get('limit') || 50;
@@ -63,8 +66,8 @@ sim.ruta('GET', /^\/search\?/, ({ url }) => {
 sim.ruta('POST', /^\/me\/playlists$/, ({ cuerpo }) => ({ id: 'playlistinventadat1320', name: cuerpo?.name, public: true, owner: { id: UID }, snapshot_id: 'snapshot-inventado-1' }));
 sim.ruta('POST', /^\/playlists\/playlistinventadat1320\/items/, () => ({ snapshot_id: 'snapshot-inventado-2' }));
 
-localStorage.setItem('fonoteca_last_user_id', UID);
-localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+localStorage.setItem('fonoteca_last_user_id', UIDM);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UIDM, display_name: 'Banco' }));
 const { prefKey } = await import('/js/storage.js');
 localStorage.setItem(prefKey('lastfm_username'), USUARIO_LASTFM);
 localStorage.setItem(prefKey('fonoteca_anim_v1'), 'siempre');
@@ -110,8 +113,11 @@ if (FOTO) {
     await esperarReal(() => $('#recs-tracks .results-summary'), { que: 'los temas del artista', vueltas: 20000 });
   } else {
     await esperarReal(() => $('#recs-estilo-btn'), { que: 'las recomendaciones', vueltas: 8000 });
+    // `?foto=ocupado` (tanda 143): la página toma el candado de la búsqueda de géneros y no lo suelta, como si otra
+    // pestaña estuviera buscando: «Agrupar por estilo» pinta la tarjeta de «ocupado».
+    if (FOTO === 'ocupado') await new Promise((tomado) => navigator.locks.request('fonoteca-generos-escaneo', () => { tomado(); return new Promise(() => {}); }));
     $('#recs-estilo-btn').click();
-    await esperarReal(() => $('[data-recs-estilo="estilos"]'), { que: 'los estilos', vueltas: 20000 });
+    await esperarReal(() => $(FOTO === 'ocupado' ? '[data-recs-estilo="fallo"]' : '[data-recs-estilo="estilos"]'), { que: 'los estilos', vueltas: 20000 });
   }
   if (FOTO === 'estilos') {
     // Con uno elegido: se ve el anillo y la línea del costo (elegir cuesta 0).

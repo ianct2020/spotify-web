@@ -1912,6 +1912,8 @@ nombre real. Medido después del cambio: Sumo 20/20 con match, bleood 30/30.
 
 La tanda 132, pedido de Ian: «playlist por estilo en Recomendados, 10-15 temas por artista». En `#recs`, con las recomendaciones a la
 vista (modo normal, 2 o más artistas), **«Agrupar por estilo»** → los estilos → un estilo → **«Armar la lista»** → **«Crear playlist»**.
+➜ **Desde v=380 «Agrupar por estilo» toma el candado de `#generos`** y relee lo que otra pestaña guardó: ver «🔒 Un solo escaneo de géneros a
+la vez, también desde Recomendaciones (v=380)».
 
 **En qué se diferencia de `#rabbit`, y por qué no es duplicarlo** (leído en `features/rabbit-hole.js` el 15/11/2026):
 
@@ -2025,6 +2027,52 @@ vista (modo normal, 2 o más artistas), **«Agrupar por estilo»** → los estil
 - `tests/dobles/catch-92b-recs-doble.mjs` ganó los nombres nuevos que importa `recommendations.js` (solo para que el módulo cargue; sus asserts no cambiaron).
 - `util/generos-escaneo.js` solo ganó un `export { etiquetasDe };` al final, aparte. La declaración de la función quedó como en v=313: `tests/generos-regla.test.mjs` hashea su texto, y un `export ` delante de `function` lo ponía rojo (pasó en la primera corrida de `npm test` de la tanda).
 - El comentario nuevo de `components.css` no puede nombrar literalmente la media query de movimiento reducido: `tamano-fijo-t130` y `lluvia-dia-detalle` cuentan esas líneas en la hoja (6) y un comentario suma una (también pasó).
+
+## 🔒 Un solo escaneo de géneros a la vez, también desde Recomendaciones (v=380)
+
+La tanda 143, del registro de pendientes. «Agrupar por estilo» de `#recs` y la búsqueda de `#generos` piden lo mismo a Last.fm
+(`artist.gettoptags`) y guardan en el MISMO almacén (`generos_artista_v1_<uid>_…`), pero hasta v=379 solo `#generos` se cuidaba de la otra:
+con las dos a la vez en dos pestañas se pedía el doble del ritmo de 1 s, y un artista que la otra ya había buscado se volvía a pedir (y su
+respuesta pisaba la anterior), porque el `Map` de `cargarEtiquetas()` está memoizado por uid y no ve lo que otra pestaña escribió después.
+
+- **Dos funciones, una sola vez** (la regla de v=219), nuevas en `util/generos-escaneo.js`, al lado de `conCandado` y en declaraciones aparte
+  (las de antes, byte a byte):
+  - `leerFrescos(uid, entradasEnRango)`: lo guardado para ese uid, releído de IndexedDB (`idbEntriesEnRango` inyectado), en un `Map` por
+    `v.nombre`, solo `v.uid === uid`, con nombre de texto y `fuentes`. Es la de `generos.js` hasta v=379, movida.
+  - `registroConFrescos(registroPropio, frescosDe)`: el registro de un artista; el propio si está buscado, si no el fresco si está buscado,
+    si no `propio ?? fresco ?? null`. 🔴 **`frescosDe` es una FUNCIÓN que devuelve el `Map`**, no el `Map`: `#generos` arma `st.registro` al
+    abrir y reasigna `st.frescos` recién adentro del candado; con el `Map` pasado de una, se quedaría con el vacío.
+- **`#generos` no cambió de comportamiento**: `st.registro = registroConFrescos(registroEtiquetas, () => st.frescos)`, y su `leerFrescos(uid)`
+  quedó como envoltura de una línea de la importada. ⚠️ **No se borró, a propósito**: `tests/generos-regla.test.mjs` fija el `sha256` del texto
+  de `arrancar`, que la llama; así `arrancar` sigue byte a byte. El hash de `leerFrescos` en ese test se actualizó (con el OK de Ian del 28/11;
+  el viejo queda en un comentario). Mismos textos, mismas peticiones, el mismo orden: los bancos `generos-escaneo` y `generos` siguen verdes
+  sin tocarlos.
+- **`#recs`** (`agruparPorEstiloDe`): después de `cargarEtiquetas(uid)` (y su `catch`, igual), lo que pide va dentro de
+  `conCandado(navigator.locks, …)`, importada: el mismo nombre, `fonoteca-generos-escaneo`, con `ifAvailable`. Adentro: `leerFrescos(uid,
+  idbEntriesEnRango)` (si falla, el mismo texto que el fallo de `cargarEtiquetas` y no se pide nada), `registroConFrescos(registroEtiquetas, …)`,
+  y ESE registro va a la barra, a `pedirEtiquetas` y a `estiloCtx.registro`; `renderEstilos()` agrupa con `estiloCtx.registro`, así lo que buscó la
+  otra pestaña cuenta en los estilos. El candado se suelta al terminar `pedirEtiquetas`: no mientras miras los estilos ni mientras armas la lista.
+  `pedir`, `guardar`, el ritmo, `key`, `no-guarda` y `noContesto`, sin cambios; `util/recs-estilo.js` entero, sin cambios (`sha256`).
+- **«Ocupado»**: **0 peticiones a Last.fm** y la tarjeta de `pintarFalloEstilo` (la de los otros fallos, con «← Volver»): «Ya hay una búsqueda de
+  géneros en marcha en otra pestaña de este navegador. Para no pedirle el doble a Last.fm, aquí no se agrupa. Cuando termine allí, vuelve a pulsar
+  «Agrupar por estilo».». Sin `navigator.locks` (`'sin-soporte'`), como antes, pero con el registro combinado. **Y al revés**: con `#recs`
+  agrupando, `#generos` pinta su «Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador.» y no pide nada (ese texto no cambió).
+- **Contraste** de la tarjeta de «ocupado» (fondo compuesto; el peor): Violeta 6,36, Ámbar 6,20, Aguamarina 6,27, Papel 7,08. Ninguna hoja de
+  CSS cambió.
+- **Lo que quedó FUERA, a propósito**: `#genre` y `#rabbit` (también le piden a Last.fm sin candado, pero otras cosas); los demás llamadores de
+  Last.fm (`#similar`, los similares de «Generar recomendaciones», los `gettoptracks` de «Armar la lista»); esperar a que la otra pestaña termine,
+  reintentar solo o un «Esperar y seguir»; un `force` en `cargarEtiquetas` o tocar `util/generos-artista.js`; diseñar para celular (a 390 px no
+  desborda).
+
+Guardas: **`tests/recs-estilo-candado.test.mjs`** (`recommendations.js`, `generos-escaneo.js` y `recs-estilo.js` REALES con `dobles/loader-t132.mjs`;
+`t132-doble.mjs` suma `__T132.lastfm` y `__T132.similares` sin cambiar lo de antes; datos inventados; ocupado, frescos, sin `locks`, la
+conservación contra el `recommendations.js` de 7299dfb cargado con `git show`, las dos funciones y la lectura estática; `RAIZ_T143` para otra copia;
+**rojo contra 7299dfb en 17 de 36, verde 44 de 44**) y la **puerta K del banco `tests/banco/recs-estilo.html`** (marcos `?owner=1` con un historial
+inventado: K1 `#generos` busca con una respuesta retenida y `#recs` agrupa → «ocupado», 0 `artist.gettoptags` en 10 s, y al terminar `#generos` la
+segunda vez pide solo los 7 que `#generos` no buscó, con «niebla pop» en 4; K2 al revés; K3 el contraste; K4 1366×591 y 390×844; `?medir=k` vuelca
+sin afirmar). **Rojo contra 7299dfb** (K1: no hay tarjeta); **verde 10 de 10**, reloj virtual de 104.813 a 105.142 ms (presupuesto 150.000; antes
+de la T143, ~70.700). `catch-92b-recs-doble.mjs` suma las cuatro funciones que `recommendations.js` importa ahora. ⚠️ El «antes» con `?medir=k`
+contra 7299dfb no terminó («ausente» en K1, a los 71 s): no quedó medido entero.
 
 ## Nombres largos en las tarjetas de la grilla (v=167)
 `.smart-card-title` (`#similar`, `#recs`, `#by-artist`, `#by-genre`,
@@ -6172,7 +6220,7 @@ fila sobrevivió así desde que se armó la tabla.
 | `#rabbit` | **0** | **0** | — | — | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |
 | `#recs` | **0** | **0** | — | — | ✅ **confirmada el 2026-10-08**: `hiddenArtists.ready()` está en `run()` (`:265`, declarada en `:187`), que cuelga de `#recs-run-btn` · **re-medida en el banco el 2026-11-15** (`tests/banco/recs-estilo.html`, puerta A): 0 a Spotify y 0 a Last.fm en 5 s de reloj, igual con ce8098a (v=368) que con v=369 |
 | ↳ **«Generar recomendaciones»** | 1 `/me/tracks` + 1 `/me` + 1 `/me/playlists` con 3 me gusta inventados · **Last.fm: 1 `user.gettopartists` + 1 `artist.getsimilar` por top artista** | — | `getAllLikedTracks()` (págs. de `/me/tracks`, `ceil(L/50)` con la caché fría), el `ready()` de los ocultos y los similares de Last.fm | nº de me gusta y de top artistas (30) | **medida en el banco el 2026-11-15** con 3 top artistas: la misma en ce8098a y en v=369 (no cambió) |
-| ↳ **«Agrupar por estilo»** (v=369) | **0 a Spotify** (más el `/me` de `getCurrentUserId()` si nadie lo pagó en esa carga: en el banco ya estaba pagado) · **Last.fm: k `artist.gettoptags`**, de a una y a 1 s como mínimo | **0** la segunda vez (salvo los que Last.fm no contestó, si se vuelve a apretar) | `cargarEtiquetas()` + `artist.gettoptags` de los no buscados | **k** = los de los 50 a la vista que `yaBuscado` no da por buscados | **medida en el banco el 2026-11-15**: 10, después 2 (los dos que dieron 29 y 503) y después 0 |
+| ↳ **«Agrupar por estilo»** (v=369) | **0 a Spotify** (más el `/me` de `getCurrentUserId()` si nadie lo pagó en esa carga: en el banco ya estaba pagado) · **Last.fm: k `artist.gettoptags`**, de a una y a 1 s como mínimo | **0** la segunda vez (salvo los que Last.fm no contestó, si se vuelve a apretar) | `cargarEtiquetas()` + `artist.gettoptags` de los no buscados | **k** = los de los 50 a la vista que `yaBuscado` no da por buscados | **medida en el banco el 2026-11-15**: 10, después 2 (los dos que dieron 29 y 503) y después 0 · con otra pestaña buscando géneros: **0 a Last.fm** (v=380), **medida en el banco el 2026-11-28** (`recs-estilo`, puerta K: 0 `artist.gettoptags` en 10 s de reloj); y con el candado, lo que otra pestaña ya buscó no se pide (k = los que ninguna de las dos buscó) |
 | ↳ elegir un estilo, el selector «Temas por artista», «Volver» y «Volver a los estilos» (v=369) | **0** | **0** | ninguno | — | **medida en el banco el 2026-11-15** |
 | ↳ **«Armar la lista»** (v=369) | **hasta artistas × (temas + 3)** `/search` (**108** con 6 × 15), sin reintentos · **Last.fm: hasta 6 `artist.gettoptracks`** | — | `/search?type=track&limit=5` por tema; para en el primer error | artistas del estilo (tope 6) y temas por artista (10 a 15) | **medida en el banco el 2026-11-15**: 31 `/search` + 4 `gettoptracks` con 4 artistas × 10 (tope 52); con un 429 en la 20.ª, 20 y 0 después |
 | ↳ **«Crear playlist»** de un estilo (v=369) | **1 + ceil(n/100)** POST | — | `POST /me/playlists` + `POST /playlists/{id}/items` de a 100 | **n** = temas tildados | **medida en el banco el 2026-11-15**: 2 con 23 tildados, con exactamente esas 23 uris |

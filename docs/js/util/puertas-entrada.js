@@ -31,9 +31,9 @@
 // esta cuenta. Es una premisa SUYA, no un dato medido (el export no dice cuándo
 // se creó la cuenta). Ver `fonoteca-migracion/PENDIENTES.md`.
 
-import { universo } from './mapa-paises.js?v=379';
-import { songKey } from './song-identity.js?v=379';
-import { fmtDia } from './fecha.js?v=379';
+import { universo } from './mapa-paises.js?v=380';
+import { songKey } from './song-identity.js?v=380';
+import { fmtDia } from './fecha.js?v=380';
 
 export const POR_PAGINA = 100;
 

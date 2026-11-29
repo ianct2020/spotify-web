@@ -41,3 +41,7 @@ export const textoCabecera = () => '', textoCorte = () => '', textoSinBuscar = (
 export const textoSinResolver = () => '';   // tanda 141: lo importa `recommendations.js` desde v=378
 export const nombreSugerido = () => '', descripcionPlaylist = () => '';
 export const TEMAS_MIN = 10, TEMAS_MAX = 15, TEMAS_DEFECTO = 12;
+// Tanda 143 (sumado, sin cambiar lo de antes): lo que `recommendations.js` importa desde v=380 para «Agrupar por estilo».
+export const conCandado = async (locks, fn) => ({ candado: 'sin-soporte', valor: await fn() });
+export const leerFrescos = async () => new Map(), registroConFrescos = (propio) => propio;
+export const idbEntriesEnRango = async () => [];

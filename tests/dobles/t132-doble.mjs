@@ -29,10 +29,16 @@ export const getCurrentUserId = async () => 'uid-inventado-t132';
 export const hasKey = () => true, setKey = () => {}, getKey = () => 'clave-inventada-t132';
 export const hasUsername = () => true, getUsername = () => 'usuario-inventado-t132', setUsername = () => {};
 export const getUserTopArtists = async () => [{ name: 'Fuente Inventada', playcount: 10 }];
-export const getSimilarArtists = async () => [{ name: 'Recomendado Inventado', match: 1 }];
+// Tanda 143 (sumado): `__T132.similares`, si está, es la lista; si no, la de siempre.
+export const getSimilarArtists = async () => s()?.similares ?? [{ name: 'Recomendado Inventado', match: 1 }];
 export const getArtistTopTracks = async (nombre) => s().topTracks(nombre);
-export const pedirLastfmCrudo = async () => { throw Error('doble t132: red prohibida'); };
-export const cargarEtiquetas = async () => {}, registroEtiquetas = () => null, setCachedTags = async () => true;
+// Tanda 143 (sumado, sin cambiar lo de antes): si el test pone `__T132.lastfm = { pedir, registro, guardar }`, las
+// cuatro de abajo van ahí (el Last.fm y el almacén de mentira de `tests/recs-estilo-candado.test.mjs`). Sin
+// `lastfm`, hacen lo de siempre.
+const lf = () => s()?.lastfm;
+export const pedirLastfmCrudo = async (url) => { if (lf()) return lf().pedir(url); throw Error('doble t132: red prohibida'); };
+export const cargarEtiquetas = async () => {}, registroEtiquetas = (n) => (lf() ? lf().registro(n) : null);
+export const setCachedTags = async (...args) => (lf() ? lf().guardar(...args) : true);
 
 export const showProgress = () => {}, hideProgress = () => {}, promptPlaylistName = async () => s().nombrePlaylist ?? null;
 export const escapeHtml = (x) => String(x), pageHeader = () => '';

@@ -1,6 +1,7 @@
 import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js';
 import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js';
-import { urlEtiquetas } from '../util/generos-escaneo.js';
+import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js';
+import { idbEntriesEnRango } from '../idb.js';
 import { resolverTemaEnSpotify } from '../util/resolver-tema.js';
 import {
   pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, planDeLista, textoCoste, TITULO_COSTE,
@@ -737,8 +738,9 @@ async function agruparPorEstiloDe(nombres) {
 
   // Lo ya guardado no se vuelve a pedir: el almacén de `#generos`, cargado una vez por usuario
   // (el `/me` va por el memo: si nadie lo pagó en esta carga, este es el único).
+  let uid;
   try {
-    const uid = await getCurrentUserId();
+    uid = await getCurrentUserId();
     if (!ruta.vigente()) return;
     await cargarEtiquetas(uid);
   } catch (e) {
@@ -748,18 +750,46 @@ async function agruparPorEstiloDe(nombres) {
     return;
   }
   if (!ruta.vigente()) return;
-  pintarProgresoEtiquetas(0, pendientesDeEtiquetas(nombres, registroEtiquetas).length);
 
+  // v=380 (tanda 143): lo que le pide a Last.fm va con EL candado de `#generos` (`conCandado`, importado: el mismo
+  // nombre), así dos pestañas no le piden el doble. Con el candado en la mano se relee lo que otra pestaña guardó
+  // (el `Map` de `cargarEtiquetas` es de la primera carga de ésta y no lo ve) y se usa el registro combinado,
+  // también para agrupar. El candado se suelta al terminar `pedirEtiquetas`, no mientras miras los estilos.
   const key = getKey();
-  const r = await pedirEtiquetas({
-    nombres,
-    registro: registroEtiquetas,
-    pedir: (n) => pedirLastfmCrudo(urlEtiquetas(n, key)),
-    guardar: (n, tags, artista) => setCachedTags(n, tags, 'lastfm', artista === undefined ? null : { artista }),
-    reloj: relojReal,
-    seguir: () => ruta.vigente() && !parar.pedido,
-    onPaso: ({ hechos, total }) => { if (ruta.vigente()) pintarProgresoEtiquetas(hechos, total); },
+  const corrida = await conCandado(typeof navigator !== 'undefined' ? navigator.locks : undefined, async () => {
+    let frescos;
+    try {
+      frescos = await leerFrescos(uid, idbEntriesEnRango);
+    } catch (e) {
+      return { fallo: e };
+    }
+    if (!ruta.vigente()) return null;
+    const registro = registroConFrescos(registroEtiquetas, () => frescos);
+    pintarProgresoEtiquetas(0, pendientesDeEtiquetas(nombres, registro).length);
+    const r = await pedirEtiquetas({
+      nombres,
+      registro,
+      pedir: (n) => pedirLastfmCrudo(urlEtiquetas(n, key)),
+      guardar: (n, tags, artista) => setCachedTags(n, tags, 'lastfm', artista === undefined ? null : { artista }),
+      reloj: relojReal,
+      seguir: () => ruta.vigente() && !parar.pedido,
+      onPaso: ({ hechos, total }) => { if (ruta.vigente()) pintarProgresoEtiquetas(hechos, total); },
+    });
+    return { r, registro };
   });
+  if (!ruta.vigente()) return;
+  if (corrida.candado === 'ocupado') {
+    pintarFalloEstilo('Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador. Para no pedirle el doble a Last.fm, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».');
+    return;
+  }
+  if (!corrida.valor) return;
+  if (corrida.valor.fallo) {
+    const e = corrida.valor.fallo;
+    console.warn('[recs] no se pudieron releer las etiquetas guardadas:', e);
+    pintarFalloEstilo('No se han podido leer las etiquetas de género que ya están guardadas en este navegador, así que no se ha agrupado nada (se volvería a pedir lo que ya está). Recarga la página para volver a intentarlo.', e);
+    return;
+  }
+  const { r, registro } = corrida.valor;
   if (r.noContesto.length) {
     console.warn('[recs] Last.fm no contestó por estos artistas (no se guarda nada de ellos):',
       r.noContesto.map(x => `${x.nombre} (${x.codigo ?? x.status})`).join(' · '));
@@ -775,6 +805,7 @@ async function agruparPorEstiloDe(nombres) {
   }
   estiloCtx = {
     nombres,
+    registro,
     noContesto: new Set(r.noContesto.map(x => x.nombre)),
     parado: r.motivo === 'parado',
     estilos: [],
@@ -787,7 +818,7 @@ async function agruparPorEstiloDe(nombres) {
 function renderEstilos() {
   const panel = document.getElementById('recs-panel');
   if (!panel || !estiloCtx) return;
-  const { estilos, cuentas } = agruparPorEstilo(estiloCtx.nombres, registroEtiquetas, estiloCtx.noContesto);
+  const { estilos, cuentas } = agruparPorEstilo(estiloCtx.nombres, estiloCtx.registro, estiloCtx.noContesto);
   estiloCtx.estilos = estilos;
   if (estiloCtx.estilo && !estilos.some(e => e.estilo === estiloCtx.estilo)) estiloCtx.estilo = null;
   const sin = textoSinEstilo(cuentas);

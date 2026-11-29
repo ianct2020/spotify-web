@@ -30,11 +30,11 @@
 //     again later», 16 «temporarily unavailable, please try again» (temporales); 10 «Invalid API
 //     key» y 26 «API Key Suspended» (la key). Ninguno de esos se vio en la medición.
 
-import { esperaTrasFallo, FALLOS_PARA_PAUSAR, duracionCorta } from './mapa-escaneo.js?v=379';
-import { filtrarEtiquetasLastfm } from './generos-artista.js?v=379';
+import { esperaTrasFallo, FALLOS_PARA_PAUSAR, duracionCorta } from './mapa-escaneo.js?v=380';
+import { filtrarEtiquetasLastfm, prefijoGeneros } from './generos-artista.js?v=380';
 // v=314: «Cuánto se sabe» decide con la regla del género (ver la cabecera de `generos-regla.js`, que importa
 // `yaBuscado` de acá: el import es circular a propósito y ninguno de los dos usa lo del otro al cargarse).
-import { generosDeArtista } from './generos-regla.js?v=379';
+import { generosDeArtista } from './generos-regla.js?v=380';
 
 export const BASE_LASTFM = 'https://ws.audioscrobbler.com/2.0/';
 // Una petición por vez y 1.000 ms como mínimo entre COMIENZOS. Las condiciones de uso de la API
@@ -209,6 +209,39 @@ export async function conCandado(locks, fn) {
     if (!lock) return { candado: 'ocupado', valor: null };
     return { candado: 'propio', valor: await fn() };
   });
+}
+
+// v=380 (tanda 143): lo que relee el que tiene el candado, UNA sola vez para `#generos` y para «Agrupar por
+// estilo» de `#recs` (la regla de v=219). Hasta v=379 vivía adentro de `features/generos.js`; `#recs` no releía
+// nada y su `Map` (memoizado por uid en `crearAlmacenGeneros`) no veía lo que otra pestaña guardó después.
+// Declaraciones aparte: las de arriba no se tocan (`tests/generos-regla.test.mjs` las vigila byte a byte).
+
+/**
+ * Lo guardado en este navegador para `uid`, releído de IndexedDB: otra pestaña pudo haber buscado artistas
+ * mientras ésta miraba. `entradasEnRango` va inyectado (la vista pasa `idbEntriesEnRango`).
+ *
+ * @returns {Promise<Map<string, object>>} por `v.nombre`, solo los de este uid, con nombre de texto y `fuentes`
+ */
+export async function leerFrescos(uid, entradasEnRango) {
+  const m = new Map();
+  for (const [, v] of await entradasEnRango(prefijoGeneros(uid))) {
+    if (v && v.uid === uid && typeof v.nombre === 'string' && v.fuentes) m.set(v.nombre, v);
+  }
+  return m;
+}
+
+/**
+ * El registro de un artista: el del almacén de esta pestaña o, si otra ya lo buscó, el releído. `frescosDe`
+ * es una FUNCIÓN que devuelve el `Map`, no el `Map`: `#generos` arma el registro al abrir y reasigna sus
+ * frescos recién adentro del candado, así que tiene que leerlos en el momento.
+ */
+export function registroConFrescos(registroPropio, frescosDe) {
+  return (nombre) => {
+    const a = registroPropio(nombre);
+    if (yaBuscado(a)) return a;
+    const b = frescosDe().get(String(nombre).toLowerCase());
+    return yaBuscado(b) ? b : (a ?? b ?? null);
+  };
 }
 
 // En décimas de minuto, enteras: así las cinco filas suman EXACTAMENTE el total (la misma cuenta

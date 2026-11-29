@@ -28,6 +28,11 @@
 //      tildado, y «Crear playlist» = 1 + ceil(n/100) POST con esas uris; J4 otro artista sin errores, como antes; J5 el
 //      contraste de los tres renglones en los cuatro presets; J6 nada desborda a 1366×591 ni a 390×844. `?medir=j` vuelca
 //      J sin afirmar (A–I afirman igual);
+//   K. (v=380, tanda 143) un solo escaneo de géneros a la vez, también desde #recs, con marcos `?owner=1`: K1 #generos busca
+//      (una respuesta retenida, el candado tomado) y #recs agrupa: la tarjeta de «ocupado», 0 artist.gettoptags en 10 s, y
+//      al terminar #generos la 2.ª vez pide solo lo que #generos no buscó; K2 al revés: #generos dice «Ya hay una búsqueda…»
+//      y no pide nada; K3 el contraste de la tarjeta en los cuatro presets; K4 1366×591 y 390×844 sin desbordar. `?medir=k`
+//      vuelca K sin afirmar;
 //   y en todos: 0 rutas sin simular, 0 hosts externos fuera de los simulados, 0 errores.
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
@@ -35,15 +40,15 @@ import { fallar, listo } from '/banco/esperar.mjs';
 import { UID, RECOMENDADOS, ESPERADO, crearLastfm, sembrarEtiquetas, idDe } from '/banco/recs-estilo-datos.mjs';
 
 const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
-const progreso = (t) => { document.getElementById('progreso').textContent = t; };
+const progreso = (t) => { document.getElementById('progreso').textContent = `${t} · ${Math.round(performance.now())} ms`; };
 const VUELTAS = 60000;
 const lf = crearLastfm();
 window.__lf = lf;
 
-function abrirMarco(nombre, { ancho = 1351, alto = 900 } = {}) {
+function abrirMarco(nombre, { ancho = 1351, alto = 900, extra = '' } = {}) {
   const f = document.createElement('iframe');
   f.width = ancho; f.height = alto;
-  f.src = `/banco/recs-estilo-caso.html?marco=${nombre}`;
+  f.src = `/banco/recs-estilo-caso.html?marco=${nombre}${extra}`;
   document.getElementById('marcos').appendChild(f);
   return f;
 }
@@ -482,7 +487,123 @@ try {
   limpio(J390, 'J390');
   J390.remove();
 
+  // ── K. Un solo escaneo de géneros a la vez, también desde #recs (v=380, tanda 143) ──
+  // Marcos `?owner=1`: el usuario es HISTORY_OWNER_ID, así `#generos` tiene historial (sembrado acá, INVENTADO: cuatro
+  // de los recomendados) y comparte con `#recs` el mismo almacén. `?medir=k` vuelca K sin afirmar (el «antes»).
+  const MEDIR_K = new URLSearchParams(location.search).get('medir') === 'k';
+  datos.medirK = [];
+  const afirmarK = MEDIR_K ? (c, msg) => { datos.medirK.push(`${c ? 'sí' : 'NO'}: ${msg}`); } : afirmar;
+  const OCUPADO_K = 'Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador. Para no pedirle el doble a Last.fm, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».';
+  const OCUPADO_GENEROS = 'Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador.';
+  const { HISTORY_OWNER_ID: HO } = await import('/js/features/history-data.js');
+  const { OWNER_KEYS } = await import('/js/history-keys.js');
+  const { idbSetCached } = await import('/js/idb.js');
+  const temaK = (titulo, min) => [titulo, 3, min, 'banco-' + titulo.toLowerCase().replace(/\W+/g, '-')];
+  const totalK = (min) => [Math.max(1, Math.round(min / 3)), min, 2021, 2025, [[2025, min, 1]], '2021-03-01'];
+  const HIST_K = [['Niebla Alta', 300], ['Doble Bruma', 200], ['Bruma Corta', 100], ['Niebla Guardada', 50]];
+  await anclar(idbSetCached(OWNER_KEYS.artistTracks, {
+    version: 3, generated_at: '2026-11-28T00:00:00Z',
+    artists: Object.fromEntries(HIST_K.map(([n, min]) => [n, [temaK('Tema de ' + n, min * 0.6), temaK('Otro de ' + n, min * 0.4)]])),
+    totals: Object.fromEntries(HIST_K.map(([n, min]) => [n, totalK(min)])),
+  }, 100 * 365 * 24 * 60));
+  await sembrarEtiquetas(anclar, HO);
+  const borrarK = async () => { for (const n of RECOMENDADOS) if (n !== 'Niebla Guardada') await anclar(idbDel(G.claveGeneros(HO, n.toLowerCase()))); };
+  await borrarK();
+  const OWNER = '&owner=1';
+  const tarjetaFallo = (f) => $(f, '[data-recs-estilo="fallo"]');
+  const etiquetasDe = (m) => delMarco(m, 'artist.gettoptags');
+
+  // K1: #generos busca (con una respuesta retenida: el candado queda tomado) y #recs agrupa.
+  progreso('K1: #generos busca y #recs agrupa');
+  lf.congelado = false;
+  const KG = abrirMarco('KG1', { extra: OWNER });
+  const KR = abrirMarco('KR1', { ancho: 1366, alto: 591, extra: OWNER });
+  await arrancado(KG, 'el marco KG1');
+  await arrancado(KR, 'el marco KR1');
+  await generar(KR, 'KR1');
+  await irA(KG, '#generos', '#generos en KG1', () => $(KG, '[data-generos-accion="buscar"]'));
+  lf.congelado = true;
+  $(KG, '[data-generos-accion="buscar"]').click();
+  await esperarReal(() => lf.colgadas.length === 1 && etiquetasDe('KG1').length === 1, { que: 'que KG1 tome el candado y espere una etiqueta', vueltas: VUELTAS });
+  $(KR, '#recs-estilo-btn').click();
+  await reloj(10000, '10 s de reloj con #recs agrupando y #generos buscando');
+  datos.K1 = { tarjeta: !!tarjetaFallo(KR), nota: texto($(KR, '[data-recs-estilo="fallo"] .recs-estilo-nota')), pedidasR: etiquetasDe('KR1').length };
+  afirmarK(datos.K1.tarjeta && datos.K1.nota === OCUPADO_K, `K1: #recs pinta «ocupado» («${datos.K1.nota}»)`);
+  afirmarK(datos.K1.pedidasR === 0, `K1: 0 artist.gettoptags de #recs en 10 s de reloj (${datos.K1.pedidasR})`);
+  // K3: el contraste de la tarjeta de «ocupado», con el fondo compuesto, en los cuatro presets.
+  datos.K3 = {};
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    await win(KR).__preset(id);
+    KR.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinitas */ } });
+    let peor = Infinity;
+    for (const el of $$(KR, '[data-recs-estilo="fallo"] .recs-estilo-nota')) {
+      const m = medirContraste(KR, el);
+      peor = Math.min(peor, m.r);
+      afirmarK(m.opaco && m.r >= 4.5, `K3: el contraste de la tarjeta de «ocupado» en ${id} es ${m.r.toFixed(2)}:1 (≥ 4,5)`);
+    }
+    datos.K3[id] = Number.isFinite(peor) ? +peor.toFixed(2) : null;
+  }
+  await win(KR).__preset('violeta');
+  // K4 (1366×591): ni la tarjeta ni la página desbordan.
+  const desbordaTarjeta = (f) => { const t = tarjetaFallo(f); return t ? t.scrollWidth - t.clientWidth : null; };
+  datos.K4 = { p1366: desborda(KR), t1366: desbordaTarjeta(KR) };
+  afirmarK(datos.K4.t1366 !== null && datos.K4.t1366 <= 0 && datos.K4.p1366 <= 0, `K4: a 1366×591 nada desborda (tarjeta ${datos.K4.t1366}, página ${datos.K4.p1366})`);
+  // K4 (390×844): el mismo marco, achicado (la tarjeta sigue ahí, con el candado todavía tomado por #generos).
+  KR.width = 390; KR.height = 844;
+  await reloj(1000, 'que KR1 se acomode a 390');
+  datos.K4.p390 = desborda(KR);
+  datos.K4.t390 = desbordaTarjeta(KR);
+  afirmarK(datos.K4.t390 !== null && datos.K4.t390 <= 0 && datos.K4.p390 <= 0, `K4: a 390×844 la tarjeta de «ocupado» no desborda (tarjeta ${datos.K4.t390}, página ${datos.K4.p390})`);
+  datos.K1.pedidasR390 = etiquetasDe('KR1').length;
+  afirmarK(datos.K1.pedidasR390 === 0, `K1: y #recs sigue sin pedir nada (${datos.K1.pedidasR390})`);
+  KR.width = 1366; KR.height = 591;
+  await reloj(500, 'que KR1 vuelva a 1366');
+  // Se suelta la respuesta: #generos termina y suelta el candado.
+  lf.soltar();
+  await esperarReal(() => etiquetasDe('KG1').length === 3 && etiquetasDe('KG1').every((e) => e.status !== null && e.status !== 'colgada')
+    && /Búsqueda terminada\./.test(texto($(KG, '[data-seccion="escaneo"]'))), { que: 'que #generos termine en KG1', vueltas: VUELTAS });
+  datos.K1.pedidasG = etiquetasDe('KG1').map((e) => e.artista);
+  afirmarK(JSON.stringify(datos.K1.pedidasG) === JSON.stringify(['Niebla Alta', 'Doble Bruma', 'Bruma Corta']), `K1: #generos pidió sus tres (${datos.K1.pedidasG.join(', ')})`);
+  await reloj(1500, 'que #generos suelte el candado');
+  // «Agrupar por estilo» otra vez: solo los que #generos no buscó (lo suyo se relee con el candado).
+  $(KR, '#recs-estilo-volver')?.click();
+  await esperarReal(() => $(KR, '#recs-estilo-btn'), { que: 'volver a las recomendaciones en KR1', vueltas: VUELTAS });
+  const antesR = etiquetasDe('KR1').length;
+  await agrupar(KR, 'KR1');
+  datos.K1.pedidasR2 = etiquetasDe('KR1').slice(antesR).map((e) => e.artista);
+  const ESPERADO_K = RECOMENDADOS.filter((n) => !['Niebla Guardada', 'Niebla Alta', 'Doble Bruma', 'Bruma Corta'].includes(n));
+  afirmarK(JSON.stringify(datos.K1.pedidasR2) === JSON.stringify(ESPERADO_K), `K1: la segunda vez #recs pide solo los que #generos no buscó (${datos.K1.pedidasR2.join(', ')})`);
+  datos.K1.estilos = estilosEnPantalla(KR);
+  afirmarK(datos.K1.estilos.some(([e, n]) => e === 'niebla pop' && n === 4), `K1: lo que buscó #generos cuenta en los estilos (${JSON.stringify(datos.K1.estilos)})`);
+  sinErrores(KG, 'KG1'); limpio(KG, 'KG1'); sinErrores(KR, 'KR1'); limpio(KR, 'KR1');
+  KG.remove(); KR.remove();
+
+  // K2: al revés. #recs agrupa (con una respuesta retenida) y #generos se entera.
+  progreso('K2: #recs agrupa y #generos busca');
+  await borrarK();
+  const KR2 = abrirMarco('KR2', { extra: OWNER });
+  const KG2 = abrirMarco('KG2', { extra: OWNER });
+  await arrancado(KR2, 'el marco KR2');
+  await arrancado(KG2, 'el marco KG2');
+  await generar(KR2, 'KR2');
+  lf.congelado = true;
+  $(KR2, '#recs-estilo-btn').click();
+  await esperarReal(() => lf.colgadas.length === 1 && etiquetasDe('KR2').length === 1, { que: 'que KR2 tome el candado y espere una etiqueta', vueltas: VUELTAS });
+  await irA(KG2, '#generos', '#generos en KG2', () => $(KG2, '[data-generos-accion="buscar"]'));
+  $(KG2, '[data-generos-accion="buscar"]').click();
+  await reloj(3000, '3 s de reloj con #generos apretado');
+  datos.K2 = { texto: texto($(KG2, '[data-seccion="escaneo"]')), pedidasG: etiquetasDe('KG2').length };
+  afirmarK(datos.K2.texto.includes(OCUPADO_GENEROS), `K2: #generos dice que hay otra búsqueda («${datos.K2.texto.slice(0, 120)}»)`);
+  afirmarK(datos.K2.pedidasG === 0, `K2: #generos no pide nada (${datos.K2.pedidasG})`);
+  lf.soltar();
+  await esperarReal(() => enEstilos(KR2), { que: 'que #recs termine en KR2', vueltas: VUELTAS });
+  sinErrores(KR2, 'KR2'); limpio(KR2, 'KR2'); sinErrores(KG2, 'KG2'); limpio(KG2, 'KG2');
+  KR2.remove(); KG2.remove();
+
   const resumen =
+    `K: ${MEDIR_K ? `MEDIR [${datos.medirK.join(' | ')}] ` : ''}K1 tarjeta ${datos.K1.tarjeta}, #recs pidió ${datos.K1.pedidasR} en 10 s, #generos [${datos.K1.pedidasG.join(', ')}], ` +
+    `la 2.ª [${datos.K1.pedidasR2.join(', ')}], estilos ${JSON.stringify(datos.K1.estilos)}; K2 #generos pidió ${datos.K2.pedidasG}; ` +
+    `K3 peor ${Object.entries(datos.K3).map(([k, v]) => `${k} ${v}`).join(', ')}; K4 1366 ${datos.K4.t1366}/${datos.K4.p1366}, 390 ${datos.K4.t390}/${datos.K4.p390} · ` +
     `J: ${MEDIR_J ? `MEDIR [${datos.medirJ.join(' | ')}] ` : ''}429 en la ${datos.J2.hasta429}.ª, ${datos.J2.despues} después en 10 s; stats ${JSON.stringify(datos.J1.stats)}; tarjeta ${datos.J1.tarjeta}; ` +
     `J3 ${datos.J3.escrituras.join(' + ')} con ${datos.J3.uris} uris; J4 ${JSON.stringify(datos.J4.stats)} sin tarjeta ${!datos.J4.tarjeta}; ` +
     `J5 peor ${Object.entries(datos.J5).map(([k, v]) => `${k} ${v}`).join(', ')}; J6 1366 ${datos.J6.j1366}, 390 ${datos.J6.j390} · ` +
