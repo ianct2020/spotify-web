@@ -1,5 +1,19 @@
 # spotify-web — Notas técnicas
 
+## El banco `escrituras` espera lo que usa (tanda 145)
+
+Solo el banco, sin cambiar `src/` ni v=381. En `b87436de`, `escrituras.html:213` esperaba el toast del álbum, pero la acción todavía
+podía tener pendiente su `cerrar()` (`similar-artists.js:399-400`). El banco quitaba la ficha a mano (:223) y abría el single; aquel
+`closeTop()` pendiente cerraba la ficha nueva, y :234 pasaba una raíz nula a `botonConTexto`. Las esperas de :190 y :230 ya existían.
+Ahora espera que la pila quede vacía tras guardar el álbum, antes de abrir el single, y limpia mediante `closeAll()`, sin quitar nodos
+por fuera de la pila. `$$` y `botonConTexto` informan el selector de la raíz y el paso; el banco deja su reloj virtual al terminar.
+
+Antes: **4 de 20 rojas** sobre la base intacta. Causa forzada: **10 de 10 rojas**, mismo error, y **10 de 10 verdes** con el arreglo.
+Después: **30 de 30 verdes**, 425–2404 ms virtuales, con el presupuesto de siempre (45000 ms). Con 0 rojas en 30, la tasa puede ser
+hasta **3/30 = 10 %**, por la regla del tres: no es «tasa cero». Ninguna afirmación de escrituras cambió; la tabla de costos tampoco.
+Regla para los bancos: **«nunca una raíz que puede ser `null`: esperar el elemento y, si no aparece, decir cuál»**; también esperar
+que termine el cierre anterior antes de abrir otra ficha. No se añadieron esperas por tiempo, reintentos ni presupuesto.
+
 ## Stack
 - HTML + CSS + JS vanilla, sin frameworks
 - Auth: Spotify Authorization Code Flow con PKCE
