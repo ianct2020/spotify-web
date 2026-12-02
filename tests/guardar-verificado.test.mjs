@@ -164,7 +164,8 @@ const sinComentarios = (s) => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:
 const comun = readFileSync(join(SRC, 'features', 'discover-common.js'), 'utf8');
 const iGL = comun.indexOf('export async function guardarLanzamiento(');
 const cuerpoGL = iGL >= 0 ? comun.slice(iGL, comun.indexOf('\n}\n', iGL)) : '';
-ok(/albumsInLibrary\(\[al\.id\]\)/.test(cuerpoGL), 'guardarLanzamiento llama a albumsInLibrary([al.id])');
+// (v=382, tanda 146) con `opciones` detrás: el lote pasa `{ _max429: 0 }`, una tarjeta nada.
+ok(/albumsInLibrary\(\[al\.id\](, opciones)?\)/.test(cuerpoGL), 'guardarLanzamiento llama a albumsInLibrary([al.id])');
 ok(/import \{[^}]*\balbumsInLibrary\b[^}]*\} from '\.\.\/api\.js'/.test(comun), 'y la importa de api.js (la que ya existía)');
 const archivos = [];
 (function recorrer(d) { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) recorrer(p); else if (n.endsWith('.js')) archivos.push(p); } })(SRC);

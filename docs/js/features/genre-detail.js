@@ -23,10 +23,10 @@
 //    Hip-Hop/Rap son 3.762 filas y pintarlas de una es el mismo error que
 //    costó 21,5 s en el mosaico de tapas.
 
-import { escapeHtml } from '../ui/components.js?v=381';
-import { openModal } from '../ui/modal-stack.js?v=381';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=381';
-import { reasonsFor, tallyReasons } from '../util/genre-reason.js?v=381';
+import { escapeHtml } from '../ui/components.js?v=382';
+import { openModal } from '../ui/modal-stack.js?v=382';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=382';
+import { reasonsFor, tallyReasons } from '../util/genre-reason.js?v=382';
 
 const BATCH = 60;
 

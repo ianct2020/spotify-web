@@ -2,13 +2,13 @@
 // maratones de un artista, temas en loop, rachas e hitos. Todo sale de
 // history-records.json (gen-stats.py) ya calculado, acá es solo UI.
 
-import { loadRecords, isOwner, ownerLockedMessage } from './history-data.js?v=381';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=381';
-import { getPreview } from '../api/preview-providers.js?v=381';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=381';
-import { attachHover } from '../ui/preview-player.js?v=381';
-import { openArtistCard } from './artist-card.js?v=381';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=381';
+import { loadRecords, isOwner, ownerLockedMessage } from './history-data.js?v=382';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=382';
+import { getPreview } from '../api/preview-providers.js?v=382';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=382';
+import { attachHover } from '../ui/preview-player.js?v=382';
+import { openArtistCard } from './artist-card.js?v=382';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=382';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 const DIAS = ['lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado', 'domingo'];

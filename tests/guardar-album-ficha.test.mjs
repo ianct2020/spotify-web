@@ -47,8 +47,9 @@ ok(!/addUrisToPlaylists\(/.test(cuerpoGL), 'guardarLanzamiento no llama a addUri
 ok(!/getAlbumTracks\(/.test(cuerpoGL), 'ni a getAlbumTracks (desde v=365 guardar cuesta el PUT y el GET contains, nada más)');
 // (v=365, tanda 128) Ya no devuelve con el solo 200 del PUT: pregunta con `albumsInLibrary([al.id])` y recién ahí devuelve.
 // El detalle de qué tira y cuándo lo mira `tests/guardar-verificado.test.mjs`.
-const iPut = cuerpoGL.indexOf('await saveAlbumsToLibrary([al.id]);');
-const iPregunta = cuerpoGL.indexOf('albumsInLibrary([al.id])');
+// (v=382, tanda 146) Las dos llamadas pasan `opciones` (el lote manda `{ _max429: 0 }`); una tarjeta no pasa nada y es lo de siempre.
+const iPut = cuerpoGL.indexOf('await saveAlbumsToLibrary([al.id], opciones);');
+const iPregunta = cuerpoGL.indexOf('albumsInLibrary([al.id], opciones)');
 const iDevuelve = cuerpoGL.lastIndexOf("return { destino: 'biblioteca' };");
 ok(iPut > 0 && iPregunta > iPut && iDevuelve > iPregunta, 'siempre saveAlbumsToLibrary([al.id]), después albumsInLibrary([al.id]) y recién ahí { destino: \'biblioteca\' }');
 ok(!/es un single: /.test(codigoCommon), 'se fue el toast de «es un single: … en la playlist»');

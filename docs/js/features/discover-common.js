@@ -6,36 +6,36 @@
 //     (util/album-heard.js: historial completo + likes + listened + w-three)
 //   - permiten "+ Biblioteca" y "Crear playlist con lo elegido"
 
-import { idbGet, idbGetCached, idbSetCached, idbDel, idbEntriesByPrefix, idbAllKeys } from '../idb.js?v=381';
-import { getArtistAlbumsConFuente, buscarDiscografiaPorNombre, searchArtistByName, getAlbumTracks, saveToLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada, createPlaylist, addTracksToPlaylist } from '../api.js?v=381';
-import { albumKey } from '../util/album-key.js?v=381';
-import { cardKey, cardKeyLegacy, albumCreditName, keyOfPlaylistTrack } from '../util/discover-key.js?v=381';
-import { escapeHtml, confirmModal } from '../ui/components.js?v=381';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=381';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=381';
-import { showToast } from '../ui/toast.js?v=381';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=381';
-import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=381';
-import { openArtistCard } from './artist-card.js?v=381';
-import { openAlbumCard } from './album-card.js?v=381';
-import { createHiddenStore, createLocalStore } from '../util/hidden-sync.js?v=381';
-import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=381';
-import { getPreview } from '../api/preview-providers.js?v=381';
-import { togglePreview, playingKey, attachHover } from '../ui/preview-player.js?v=381';
-import { coverUrl } from '../util/cover-size.js?v=381';
-import { fechaDelFallo } from '../util/escaneo-fallos.js?v=381';
-import { SCAN_TTL_MS, escaneoVencido, textoFrescura, crearMarcasDeFrescura } from '../util/frescura-escaneo.js?v=381';
-import { FILTROS as FILTROS_DEF, saveFiltros } from '../util/discover-filters.js?v=381';
-import { esEPoAlbum } from '../util/release-size.js?v=381';
-import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=381';
+import { idbGet, idbGetCached, idbSetCached, idbDel, idbEntriesByPrefix, idbAllKeys } from '../idb.js?v=382';
+import { getArtistAlbumsConFuente, buscarDiscografiaPorNombre, searchArtistByName, getAlbumTracks, saveToLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada, createPlaylist, addTracksToPlaylist } from '../api.js?v=382';
+import { albumKey } from '../util/album-key.js?v=382';
+import { cardKey, cardKeyLegacy, albumCreditName, keyOfPlaylistTrack } from '../util/discover-key.js?v=382';
+import { escapeHtml, confirmModal } from '../ui/components.js?v=382';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=382';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=382';
+import { showToast } from '../ui/toast.js?v=382';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=382';
+import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=382';
+import { openArtistCard } from './artist-card.js?v=382';
+import { openAlbumCard } from './album-card.js?v=382';
+import { createHiddenStore, createLocalStore } from '../util/hidden-sync.js?v=382';
+import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=382';
+import { getPreview } from '../api/preview-providers.js?v=382';
+import { togglePreview, playingKey, attachHover } from '../ui/preview-player.js?v=382';
+import { coverUrl } from '../util/cover-size.js?v=382';
+import { fechaDelFallo } from '../util/escaneo-fallos.js?v=382';
+import { SCAN_TTL_MS, escaneoVencido, textoFrescura, crearMarcasDeFrescura } from '../util/frescura-escaneo.js?v=382';
+import { FILTROS as FILTROS_DEF, saveFiltros } from '../util/discover-filters.js?v=382';
+import { esEPoAlbum } from '../util/release-size.js?v=382';
+import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=382';
 import {
   DISCO_BASE_PREFIX, PRESUPUESTO_REFRESCO, RECIENTE_MAX_PAGINAS,
   crearBase, sumarCompleta, sumarReciente, tocaReciente, rangoReciente,
   fusionarBases, armarExportacion, leerImportacion,
-} from '../util/disco-base.js?v=381';
+} from '../util/disco-base.js?v=382';
 import {
   estimarCostoDeEscaneo, clasificarArtistas, totalizarCosto, costoDeUno, superaUmbral, PAGINAS_POR_ARTISTA,
-} from '../util/costo-escaneo.js?v=381';
+} from '../util/costo-escaneo.js?v=382';
 
 const DISCO_TTL_MIN = 30 * 24 * 60;       // 30 días
 const ARTIST_ID_TTL_MIN = 60 * 24 * 60;   // 60 días — los ids no cambian
@@ -959,7 +959,7 @@ export function yearOf(release) {
 // `releaseTs` vive ahora en `util/release-date.js` (v=246), junto al comparador
 // «más nuevo primero» de `#discover-artists`; se re-exporta acá para que
 // `#new-releases` siga importándolo de este archivo.
-export { releaseTs } from '../util/release-date.js?v=381';
+export { releaseTs } from '../util/release-date.js?v=382';
 
 // Deduplica ediciones del mismo álbum (deluxe, remaster, etc). Nos quedamos
 // con la primera edición (release date más antiguo).
@@ -1603,12 +1603,14 @@ export function wireLoteOcultos(content, { prefix, selection, findEntrada, isHid
 //
 // Guarda en la biblioteca, de a uno y en orden, los lanzamientos marcados, con
 // `guardarLanzamiento()` (la de siempre, sin el toast por álbum de `ConAviso`).
-// Cada uno cuesta 2 peticiones (PUT + contains) en el camino normal. Ojo: los
-// reintentos de 429/5xx los sigue haciendo `spotifyFetch` por dentro, como en
-// el «Guardar álbum» de cada tarjeta; acá no se suma ninguno. El «primer 429»
-// es el que SALE de `guardarLanzamiento`, con la misma condición que
-// `fijarOcultosDeAlbumes`: ahí se corta y no se pide nada más. Cualquier otro
-// error es de ESE lanzamiento: se anota y se sigue con el próximo.
+// Cada uno cuesta 2 peticiones (PUT + contains) en el camino normal. Desde
+// v=382 (tanda 146) el lote pasa `{ _max429: 0 }`: un 429 NO se reintenta (sin
+// los ~25 s de espera de `spotifyFetch`) y sale al primero; los 5xx y los
+// cortes de red siguen con sus reintentos de siempre. El «Guardar álbum» de
+// cada tarjeta no pasa nada y conserva los 5 reintentos del 429. El 429 que
+// sale corta el lote con la misma condición que `fijarOcultosDeAlbumes`: no se
+// pide nada más. Cualquier otro error es de ESE lanzamiento: se anota y se
+// sigue con el próximo.
 //
 // Lo que sale bien se marca resuelto y se saca de la selección; lo demás se
 // queda seleccionado (los que fallaron, con su motivo en la caja; los que
@@ -1684,7 +1686,9 @@ export function wireLoteGuardar(content, { prefix, selection, findEntrada, onFin
       btn.textContent = `Guardando ${fmt(i + 1)}/${fmt(lote.length)}…`;
       let bien = false;
       try {
-        await guardarLanzamiento(e.al);
+        // (tanda 146) `_max429: 0`: el primer 429 corta el lote en el acto, sin los ~25 s de
+        // reintentos de `spotifyFetch`. Los 5xx y el corte de red se reintentan como siempre.
+        await guardarLanzamiento(e.al, { _max429: 0 });
         bien = true;
       } catch (err) {
         fallidas.push({ ...e, motivo: err?.message || String(err) });
@@ -1826,18 +1830,18 @@ export async function saveAlbumToLibrary(albumId) {
  * comprueba con Spotify que quedó. Tira si no lo puede confirmar.
  * @returns {Promise<{destino:'biblioteca'}>}
  */
-export async function guardarLanzamiento(al) {
+export async function guardarLanzamiento(al, opciones = {}) {
   if (!al?.id) throw new Error('lanzamiento sin id');
   const nombre = al.name || 'el lanzamiento';
   try {
-    await saveAlbumsToLibrary([al.id]);
+    await saveAlbumsToLibrary([al.id], opciones);
   } catch (e) {
     console.warn('[guardar] el PUT /me/library falló:', e);
     throw e;
   }
   let enBiblioteca;
   try {
-    enBiblioteca = (await albumsInLibrary([al.id])).get(al.id);
+    enBiblioteca = (await albumsInLibrary([al.id], opciones)).get(al.id);
   } catch (e) {
     console.warn('[guardar] no se pudo preguntar a Spotify si quedó guardado:', e);
     throw new Error(`No se ha podido comprobar si «${nombre}» ha quedado guardado en tu biblioteca: ${e?.message || e}`);

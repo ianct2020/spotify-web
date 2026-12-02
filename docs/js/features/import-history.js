@@ -2,14 +2,14 @@
 // Acepta ZIP del export de Spotify o los Streaming_History_Audio_*.json sueltos.
 // Extrae + procesa + guarda todo en el IDB del user (nada sale de su compu).
 
-import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=381';
+import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=382';
 import {
   saveMyHistory, clearMyHistory, hasLocalHistory, guardarSoloDias,
   motivoSinImportCompleto, identityLockedMessage, falloDeLecturaDelHistorial,
-} from './history-data.js?v=381';
-import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=381';
-import { showToast } from '../ui/toast.js?v=381';
-import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=381';
+} from './history-data.js?v=382';
+import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=382';
+import { showToast } from '../ui/toast.js?v=382';
+import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=382';
 
 const OVERLAY_ID = 'import-history-overlay';
 let overlay = null;

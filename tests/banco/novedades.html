@@ -614,8 +614,9 @@ try {
   //   · D: «Cancelar» = 0 peticiones y la selección igual;
   //   · A: 3 marcados → exactamente 3 PUT y 3 contains, en orden, las tres tarjetas se van y el toast de resumen;
   //   · B: el `contains` del segundo en [false] → se queda seleccionado y la caja de fallos lo nombra; F: el contraste de esa caja;
-  //   · C: un 429 PERSISTENTE en el PUT del segundo. `spotifyFetch` hace sus 5 reintentos de siempre (5 s cada uno, ~25 s de reloj
-  //     virtual); cuando el 429 llega al lote, se para: 0 peticiones en los 10 s siguientes y los dos que faltan, seleccionados;
+  //   · C: un 429 PERSISTENTE en el PUT del segundo. Desde v=382 (tanda 146) el lote pasa `{ _max429: 0 }`: el PUT del segundo sale
+  //     UNA vez, sin los 5 reintentos de 5 s (hasta v=381, 6 PUT y ~25 s de reloj virtual); el lote se para ahí: 0 peticiones en los
+  //     10 s siguientes y los dos que faltan, seleccionados;
   //   · E: la barra con el botón nuevo a 1366×591 y a 390×844, en iframes (ver `marcoT142e`).
   // Los discos son los de siempre del banco (INVENTADOS). `?medir=t142` vuelca sin afirmar (así se mide el «antes», contra 838d963).
   // `?paso=t142` se queda después de B, con la caja de fallos a la vista, para fotografiarla (`&tema=papel` cambia el preset).
@@ -732,9 +733,11 @@ try {
     res142.C = llamadasDesde(i0);
     res142.Cdespues = sim.reg.llamadas.length - nC;
     res142.Creloj = Math.round(relojC1 - relojC0);
-    const esperadasC = [...pedirT142(c1), ...Array(6).fill(`PUT /me/library?uris=spotify:album:${c2}`)];
+    // T146: el PUT del segundo sale una sola vez (hasta v=381, seis: los 5 reintentos de `spotifyFetch`).
+    const esperadasC = [...pedirT142(c1), `PUT /me/library?uris=spotify:album:${c2}`];
     puertaT142(JSON.stringify(res142.C) === JSON.stringify(esperadasC),
-      `T142 C: 1 guardado, el PUT del segundo con los 5 reintentos de siempre y nada del tercero (${res142.C.join(' , ')})`);
+      `T142 C: 1 guardado, el PUT del segundo una sola vez y nada del tercero (${res142.C.join(' , ')})`);
+    puertaT142(res142.Creloj < 5000, `T142 C: del clic a la advertencia, menos de 5 s de reloj (${res142.Creloj} ms)`);
     puertaT142(res142.Cdespues === 0, `T142 C: 0 peticiones a la simulada en los 10 s siguientes al 429 (${res142.Cdespues})`);
     puertaT142(checkDe(c2)?.checked === true && checkDe(c3)?.checked === true && !tarjetasT133().includes(c1), 'T142 C: el segundo y el tercero siguen seleccionados; el primero se va');
     puertaT142(caja().textContent.includes(nombreT135(c2)) && caja().textContent.includes(`${nombreT135(c3)} · `) && caja().textContent.includes('no lo he intentado: Spotify ha cortado por exceso de peticiones (429). Vuelve a probar en un rato'),

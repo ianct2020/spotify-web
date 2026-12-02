@@ -8,9 +8,9 @@
 // terminar, la caja de fallos, los toasts, el tope de 50, el doble clic, la ruta que deja de estar vigente, que las funciones
 // de siempre no cambiaron (sha256 de su texto contra 838d963) y que las dos vistas tienen el botón y llaman a la función.
 //
-// ⚠️ El 429: `guardarLanzamiento()` llama a `spotifyFetch` con sus reintentos de siempre (5, esperando 5 s; acá `setTimeout`
-// va a 0). El «primer 429» del lote es el que SALE de `guardarLanzamiento`, después de esos reintentos: el caso 4 simula un
-// 429 persistente en el PUT del segundo y afirma que después no se pide nada más.
+// ⚠️ El 429: desde v=382 (tanda 146) el lote llama a `guardarLanzamiento(al, { _max429: 0 })`, así que un 429 NO se
+// reintenta: el caso 4 simula un 429 persistente en el PUT del segundo y afirma UN PUT y nada más después. (Hasta v=381
+// eran el PUT + los 5 reintentos de `spotifyFetch`, ~25 s.) Lo que espera de verdad lo mide `lote-429-sin-espera.test.mjs`.
 //
 // 🔴 Todo INVENTADO (el repo es público). `discover-common.js` y `api.js` REALES en Node; el resto de `src/js/` lo dobla
 // `dobles/loader-t110.mjs` (sin tocar). `fetch` hace de Spotify. `RAIZ_T142` corre la suite contra otra raíz (una copia de
@@ -230,11 +230,11 @@ if (!W) sin('4'); else {
   const i2 = red.pedidas.indexOf(PUT(2));
   const despues = red.pedidas.slice(i2);
   ok(JSON.stringify(red.pedidas.slice(0, 2)) === JSON.stringify([PUT(1), GET(1)]), '1 guardado antes (PUT + contains del primero)');
-  ok(i2 === 2 && despues.length === 6 && despues.every((p) => p === PUT(2)),
-    `el PUT del segundo: 1 + los 5 reintentos de siempre de spotifyFetch, ni uno más (${despues.length})`);
+  ok(i2 === 2 && despues.length === 1 && despues.every((p) => p === PUT(2)),
+    `el PUT del segundo, UNA vez: el lote no reintenta el 429 (T146; hasta v=381, 6) (${despues.length})`);
   ok(!red.pedidas.some((p) => p.includes(ID(3))), '0 peticiones después del 429 que llega al lote: nada del tercero');
   ok(JSON.stringify([...e.selection]) === JSON.stringify([ID(2), ID(3)]), `el segundo y el tercero siguen seleccionados ([${[...e.selection].join(' ')}])`);
-  ok(e.caja.innerHTML.includes(`${AL(2).name}</strong> · ${ARTISTA} — Rate limited después de 5 reintentos.`), 'el segundo, con su error (el 429 de spotifyFetch)');
+  ok(e.caja.innerHTML.includes(`${AL(2).name}</strong> · ${ARTISTA} — Spotify ha cortado por exceso de peticiones (429).`), 'el segundo, con su error (el 429 sin reintentos, T146)');
   ok(e.caja.innerHTML.includes(`${AL(3).name}</strong> · ${ARTISTA} — ${NO_INTENTADO}`), 'el tercero, con «no lo he intentado: …(429)…»');
   ok(toasts.length === 2 && toasts[0].message === '1 guardado en tu biblioteca.' && toasts[1].message.startsWith('2 de 3 no se han podido guardar.'), `toasts (${verToasts()})`);
 }
@@ -319,6 +319,9 @@ if (!W) sin('8'); else {
 }
 
 // 9) Conservación: el texto de las funciones de siempre, el mismo sha256 que en 838d963.
+// T146 (v=382): `guardarLanzamiento` (acepta `opciones` y se las pasa a las dos peticiones) y `api.js` (`_max429`) cambiaron
+// a propósito: se fijan a su sha256 nuevo. Los de 838d963 eran guardarLanzamiento c0e30506aa22… y api.js el de ese commit; el de
+// 79152ba, igual al de 838d963. Las otras tres funciones siguen byte a byte las de 838d963.
 decir('\n9. conservación');
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 const texto = (fuente, nombre) => {
@@ -330,13 +333,17 @@ const texto = (fuente, nombre) => {
 const comun = readFileSync(join(SRC, 'features', 'discover-common.js'), 'utf8');
 let comunBase = '';
 try { comunBase = execFileSync('git', ['-C', REPO, 'show', `${BASE}:src/js/features/discover-common.js`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
-for (const nombre of ['guardarLanzamiento', 'guardarLanzamientoConAviso', 'wireLoteOcultos', 'fijarOcultosDeAlbumes']) {
+for (const nombre of ['guardarLanzamientoConAviso', 'wireLoteOcultos', 'fijarOcultosDeAlbumes']) {
   const hoy = texto(comun, nombre), antes = texto(comunBase, nombre);
   ok(!!hoy && !!antes && sha(hoy) === sha(antes), `${nombre}: el mismo sha256 de texto que en ${BASE} (${hoy ? sha(hoy).slice(0, 12) : 'no está'}…)`);
 }
 let apiBase = '';
 try { apiBase = execFileSync('git', ['-C', REPO, 'show', `${BASE}:src/js/api.js`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
-ok(!!apiBase && sha(readFileSync(join(SRC, 'api.js'), 'utf8')) === sha(apiBase), `api.js byte a byte el de ${BASE}`);
+ok(!!apiBase, `api.js de ${BASE} legible`);
+const SHA_GL_T146 = '04c194f5a96b7c932bc1fc9944f8a4e7c38d2a6de9a5ddb26ddddbf7d917f0e0';
+const SHA_API_T146 = '4ea01665114bfb037a8d847a746b6b5d672a8249740865cf48b150d598caf902';
+{ const gl = texto(comun, 'guardarLanzamiento'); ok(!!gl && sha(gl) === SHA_GL_T146, `guardarLanzamiento: el sha256 de T146 (${gl ? sha(gl).slice(0, 12) : 'no está'}…)`); }
+ok(sha(readFileSync(join(SRC, 'api.js'), 'utf8')) === SHA_API_T146, 'api.js: el sha256 de T146');
 
 // 10) Lectura estática de las dos vistas y de la función.
 decir('\n10. lectura estática');
@@ -352,7 +359,7 @@ for (const [archivo, prefix] of [['new-releases.js', 'newrel'], ['discover-artis
   ok(/^\s*wireLoteGuardar,$/m.test(v) && !/function wireLoteGuardar/.test(v), `${archivo}: la importa de discover-common.js (no tiene una copia)`);
 }
 const cuerpo = texto(comun, 'wireLoteGuardar') || '';
-ok(/await guardarLanzamiento\(e\.al\)/.test(cuerpo) && !/ConAviso/.test(cuerpo), 'wireLoteGuardar usa guardarLanzamiento, sin ConAviso');
+ok(/await guardarLanzamiento\(e\.al, \{ _max429: 0 \}\)/.test(cuerpo) && !/ConAviso/.test(cuerpo), 'wireLoteGuardar usa guardarLanzamiento, sin ConAviso');
 ok(/await confirmModal\(/.test(cuerpo) && cuerpo.indexOf('await confirmModal(') < cuerpo.indexOf('await guardarLanzamiento('), 'la confirmación va antes de pedir nada');
 ok(!/setTimeout|sleep\(/.test(cuerpo), 'sin esperas nuevas');
 

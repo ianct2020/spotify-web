@@ -1603,12 +1603,14 @@ export function wireLoteOcultos(content, { prefix, selection, findEntrada, isHid
 //
 // Guarda en la biblioteca, de a uno y en orden, los lanzamientos marcados, con
 // `guardarLanzamiento()` (la de siempre, sin el toast por álbum de `ConAviso`).
-// Cada uno cuesta 2 peticiones (PUT + contains) en el camino normal. Ojo: los
-// reintentos de 429/5xx los sigue haciendo `spotifyFetch` por dentro, como en
-// el «Guardar álbum» de cada tarjeta; acá no se suma ninguno. El «primer 429»
-// es el que SALE de `guardarLanzamiento`, con la misma condición que
-// `fijarOcultosDeAlbumes`: ahí se corta y no se pide nada más. Cualquier otro
-// error es de ESE lanzamiento: se anota y se sigue con el próximo.
+// Cada uno cuesta 2 peticiones (PUT + contains) en el camino normal. Desde
+// v=382 (tanda 146) el lote pasa `{ _max429: 0 }`: un 429 NO se reintenta (sin
+// los ~25 s de espera de `spotifyFetch`) y sale al primero; los 5xx y los
+// cortes de red siguen con sus reintentos de siempre. El «Guardar álbum» de
+// cada tarjeta no pasa nada y conserva los 5 reintentos del 429. El 429 que
+// sale corta el lote con la misma condición que `fijarOcultosDeAlbumes`: no se
+// pide nada más. Cualquier otro error es de ESE lanzamiento: se anota y se
+// sigue con el próximo.
 //
 // Lo que sale bien se marca resuelto y se saca de la selección; lo demás se
 // queda seleccionado (los que fallaron, con su motivo en la caja; los que
@@ -1684,7 +1686,9 @@ export function wireLoteGuardar(content, { prefix, selection, findEntrada, onFin
       btn.textContent = `Guardando ${fmt(i + 1)}/${fmt(lote.length)}…`;
       let bien = false;
       try {
-        await guardarLanzamiento(e.al);
+        // (tanda 146) `_max429: 0`: el primer 429 corta el lote en el acto, sin los ~25 s de
+        // reintentos de `spotifyFetch`. Los 5xx y el corte de red se reintentan como siempre.
+        await guardarLanzamiento(e.al, { _max429: 0 });
         bien = true;
       } catch (err) {
         fallidas.push({ ...e, motivo: err?.message || String(err) });
@@ -1826,18 +1830,18 @@ export async function saveAlbumToLibrary(albumId) {
  * comprueba con Spotify que quedó. Tira si no lo puede confirmar.
  * @returns {Promise<{destino:'biblioteca'}>}
  */
-export async function guardarLanzamiento(al) {
+export async function guardarLanzamiento(al, opciones = {}) {
   if (!al?.id) throw new Error('lanzamiento sin id');
   const nombre = al.name || 'el lanzamiento';
   try {
-    await saveAlbumsToLibrary([al.id]);
+    await saveAlbumsToLibrary([al.id], opciones);
   } catch (e) {
     console.warn('[guardar] el PUT /me/library falló:', e);
     throw e;
   }
   let enBiblioteca;
   try {
-    enBiblioteca = (await albumsInLibrary([al.id])).get(al.id);
+    enBiblioteca = (await albumsInLibrary([al.id], opciones)).get(al.id);
   } catch (e) {
     console.warn('[guardar] no se pudo preguntar a Spotify si quedó guardado:', e);
     throw new Error(`No se ha podido comprobar si «${nombre}» ha quedado guardado en tu biblioteca: ${e?.message || e}`);

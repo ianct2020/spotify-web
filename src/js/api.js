@@ -65,6 +65,10 @@ async function spotifyFetch(endpoint, options = {}) {
   const url = endpoint.startsWith('http') ? endpoint : `${BASE}${endpoint}`;
   const method = (options.method || 'GET').toUpperCase();
   const maxRetries = options._maxRetries ?? DEFAULT_MAX_RETRIES;
+  // (tanda 146) Tope propio para el 429 (no `/search`). Por defecto, el de siempre. Con `_max429: 0`, el
+  // primer 429 tira en el acto: sin espera, sin `avisarRateLimit` y con `err.status = 429`. Los 5xx y el
+  // corte de red siguen con `maxRetries`. Solo lo pasa el «Guardar» en lote (`wireLoteGuardar`).
+  const max429 = options._max429 ?? maxRetries;
   const esSearch = endpoint.startsWith('/search') || endpoint.includes('/v1/search');
   // La cuota a la vista (v=310, `util/cuota.js`): de cuál de las dos cuotas es este
   // pedido, si es de alguna. Contar no cambia ninguna espera ni ningún reintento.
@@ -145,8 +149,10 @@ async function spotifyFetch(endpoint, options = {}) {
         throw err;
       }
       rateLimitRetries++;
-      if (rateLimitRetries > maxRetries) {
-        const err = new Error(`Rate limited después de ${maxRetries} reintentos. Espera unos minutos y recarga.`);
+      if (rateLimitRetries > max429) {
+        const err = new Error(max429 === 0
+          ? 'Spotify ha cortado por exceso de peticiones (429).'
+          : `Rate limited después de ${max429} reintentos. Espera unos minutos y recarga.`);
         err.status = 429;
         throw err;
       }
@@ -1820,13 +1826,13 @@ async function anadirLikes(tracks, opciones = {}) {
 // LEER (`GET /me/albums` → 200); su variante `contains` no (`GET
 // /me/albums/contains?ids=` → 403, hay que preguntar por
 // `/me/library/contains?uris=spotify:album:…`).
-async function saveAlbumsToLibrary(albumIds) {
+async function saveAlbumsToLibrary(albumIds, opciones = {}) {
   if (!Array.isArray(albumIds) || albumIds.length === 0) return;
   const uniq = [...new Set(albumIds.filter(Boolean))];
   for (let i = 0; i < uniq.length; i += LIBRARY_URIS_POR_REQUEST) {
     const chunk = uniq.slice(i, i + LIBRARY_URIS_POR_REQUEST);
     const uris = chunk.map(id => encodeURIComponent(`spotify:album:${id}`)).join(',');
-    await spotifyFetch(`/me/library?uris=${uris}`, { method: 'PUT' });
+    await spotifyFetch(`/me/library?uris=${uris}`, { ...opciones, method: 'PUT' });
   }
 }
 
@@ -1896,13 +1902,13 @@ async function olvidarBibliotecaGuardada() {
  * Mismo tope de 40 que el `contains` de pistas: `LIBRARY_URIS_POR_REQUEST`.
  * Iba de a 50 y fallaba siempre; corregido el 2026-08-28.
  */
-async function albumsInLibrary(albumIds) {
+async function albumsInLibrary(albumIds, opciones = {}) {
   const out = new Map();
   const uniq = [...new Set((albumIds || []).filter(Boolean))];
   for (let i = 0; i < uniq.length; i += LIBRARY_URIS_POR_REQUEST) {
     const chunk = uniq.slice(i, i + LIBRARY_URIS_POR_REQUEST);
     const uris = chunk.map(id => encodeURIComponent(`spotify:album:${id}`)).join(',');
-    const r = await spotifyFetch(`/me/library/contains?uris=${uris}`);
+    const r = await spotifyFetch(`/me/library/contains?uris=${uris}`, opciones);
     if (!Array.isArray(r) || r.length !== chunk.length) {
       throw new Error(`/me/library/contains (álbumes) devolvió algo inesperado (esperaba ${chunk.length} booleanos)`);
     }
