@@ -167,11 +167,11 @@ document.addEventListener('previewchange', (e) => {
 //
 // ⚠️ La clave es `acf:…` y NUNCA puede empezar con `ac:`: el listener de arriba vuelve `#ac-preview` a
 // «▶ Preview» solo si la clave no empieza con `ac:`, así que con otra forma el botón del artista se
-// quedaría diciendo «⏹ Parar» con una fila sonando. La clase es propia por la regla de `.wt-play-btn`
+// quedaría diciendo «⏸ Pausar» con una fila sonando. La clase es propia por la regla de `.wt-play-btn`
 // (v=219). Sin `spotifyId` a propósito: con él, un tema sin preview abriría el embed de Spotify, y este
 // botón no le pide nada a Spotify. Sale de la ficha el único artista que sabemos del tema: el índice del
-// historial no guarda los demás. ⚠️ El ⏸ PARA, como el de las demás vistas: `togglePreview` no sabe pausar. Desde
-// v=361 el texto lo dice («Parar preview de…», el mismo «Parar» de `#recs` y `#similar`); el ícono sigue siendo el de pausa.
+// historial no guarda los demás. Desde v=383 (tanda 147) el ⏸ PAUSA, como el del pill y el de las demás vistas
+// (hasta v=382 paraba y cerraba el pill), y el texto lo dice: «Pausar preview de…», el mismo «Pausar» de `#recs` y `#similar`.
 const TITLE_FILA_REPOSO = 'Preview de 30 s — no suma reproducciones';
 
 function botonPlayFila(nombre, i) {
@@ -182,8 +182,8 @@ function pintarPlayFila(btn, suena) {
   if (btn.disabled) return;
   btn.innerHTML = suena ? iconoPausa(12) : iconoPlay(12);
   btn.dataset.sonando = suena ? '1' : '0';
-  btn.title = suena ? 'Parar el preview' : TITLE_FILA_REPOSO;
-  btn.setAttribute('aria-label', `${suena ? 'Parar' : 'Escuchar'} preview de ${btn.dataset.tema}`);
+  btn.title = suena ? 'Pausar el preview' : TITLE_FILA_REPOSO;
+  btn.setAttribute('aria-label', `${suena ? 'Pausar' : 'Escuchar'} preview de ${btn.dataset.tema}`);
 }
 
 function conectarPlayFilas(holder, temas, artista) {
@@ -294,10 +294,12 @@ async function openArtistCard(entrada) {
     const res = await togglePreview(`ac:${a.name}`, async () => {
       return await getArtistLikePreview(a.name);
     });
-    previewBtn.textContent = res === true ? '⏹ Parar' : '▶ Preview';
+    // (v=383, tanda 147) `false` es pausa (o parada): «▶ Preview», y un clic la sigue.
+    previewBtn.textContent = res === true ? '⏸ Pausar' : '▶ Preview';
     if (res === null) previewBtn.textContent = 'Sin preview';
   };
-  if (playingKey() === `ac:${a.name}`) previewBtn.textContent = '⏹ Parar';
+  // Al abrir con su preview ya cargado: «⏸ Pausar» solo si suena; en pausa, «▶ Preview».
+  if (playingKey() === `ac:${a.name}` && isPlayingAudio()) previewBtn.textContent = '⏸ Pausar';
 
   const body = overlay.querySelector('#ac-body');
   const owner = await isOwner();

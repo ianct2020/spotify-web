@@ -209,10 +209,14 @@ async function tocar(grid, id) {
   comprobar('7f skips.js no arma ninguna URL de open.spotify.com/embed', !fuente.includes('open.spotify.com/embed'));
   comprobar('7g skips.js pasa spotifyId a getPreview', /getPreview\(\{[^}]*spotifyId:\s*r\.id/.test(fuente));
   const sha = (rel) => createHash('sha256').update(readFileSync(join(RAIZ, rel))).digest('hex');
-  igual('7h track-card-row.js byte a byte (6c2f87a)', sha('src/js/ui/track-card-row.js'), '260329f63e9fe32e6754b8123d39f6e794ad48f7a21910403899c6ad7490b402');
+  // T147 (v=383): «Pausar» en vez de «Parar» en el ⏸ de la tarjeta cambió track-card-row.js. El de 6c2f87a era
+  // 260329f63e9fe32e6754b8123d39f6e794ad48f7a21910403899c6ad7490b402.
+  igual('7h track-card-row.js byte a byte (T147)', sha('src/js/ui/track-card-row.js'), '586c90e18497562b6a4579a9b157c1fc6e599f8c6cafd84c05644ed942c0fdec');
   // T144 (v=381): el fallo a la vista y «cargando…» cambiaron preview-player.js. El de 6c2f87a era
   // 1c01cd3b9375f2720fa5f8c36c91b7272c4ec56dcb5b26dbb5b7d70115b95c57.
-  igual('7i preview-player.js byte a byte (T144)', sha('src/js/ui/preview-player.js'), '1d6c071ea11df79f108dac98d82c435e053deb89a0f2ee4d3c91b2f985592f29');
+  // T147 (v=383): el ⏸ de la tarjeta fijada pausa (una sola `pausar()`). El de T144 era
+  // 1d6c071ea11df79f108dac98d82c435e053deb89a0f2ee4d3c91b2f985592f29.
+  igual('7i preview-player.js byte a byte (T147)', sha('src/js/ui/preview-player.js'), 'b3e2d1cf787b9cd33e1b6c7122c3130c946535c3da1acfb8491adeeb8c7a58c4');
   igual('7j preview-providers.js byte a byte (6c2f87a)', sha('src/js/api/preview-providers.js'), '685a323e9673f6d73250d850f83ac8b3bfab57264fa41a2ef72eae1a1bd59634');
   igual('7k main.css byte a byte (6c2f87a)', sha('src/css/main.css'), '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07');
 }

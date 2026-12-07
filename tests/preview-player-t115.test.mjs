@@ -146,9 +146,11 @@ comprobar('B14 el ▶ de la tarjeta, en pausa, sigue (sin recargar) y devuelve t
   enPausaAntes && r === true && !audio.paused && playingKey() === 't115:a' && !audio.llamadas.slice(llamadasB14).some(l => l.startsWith('src=')),
   JSON.stringify({ enPausaAntes, r, paused: audio.paused, key: playingKey() }));
 audio.emitir('playing');
-// Con el preview sonando y fijado, el ▶ de la tarjeta para, como siempre.
+// T147 (v=383): con el preview sonando y fijado, el ⏸ de la tarjeta PAUSA como el del pill. Antes A10 afirmaba
+// «sonando y fijado, el ▶ de la tarjeta para (false)»: `[false, null]` (sin clave y el pill cerrado).
 const r2 = await togglePreview('t115:a', async () => RES(1));
-igual('A10 sonando y fijado, el ▶ de la tarjeta para (false)', [r2, playingKey()], [false, null]);
+igual('A10 sonando y fijado, el ⏸ de la tarjeta pausa (false, la misma clave, en pausa, el pill a la vista)',
+  [r2, playingKey(), audio.paused, pill.classList.contains('show')], [false, 't115:a', true, true]);
 // Una pausa en medio de la carga: el `play()` rechazado (AbortError) no cierra el pill.
 // (rehecho tras el primer verde: el doble rechazaba el `play()` antes del clic; ahora queda pendiente y se
 // rechaza con AbortError al llegar el `pause()`, como en el navegador)

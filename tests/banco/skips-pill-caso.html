@@ -78,10 +78,28 @@ window.fetch = (entrada, opciones = {}) => {
 window.Chart = class { destroy() {} resize() {} };
 
 window.__audios = [];
-HTMLMediaElement.prototype.play = function () {
+// (T147, v=383) Además de `play`, se doblan `pause`, `paused` y `currentTime`, como en `preview-adelantar-caso.html`: con el
+// `play()` doblado el <audio> de verdad nunca suena, y su `pause()` no avisaría nada. `play()` marca sonando y avisa
+// `playing` en el próximo turno (como antes); `pause()` marca en pausa y avisa `pause` si estaba sonando; `currentTime` se
+// lee y se escribe en una propiedad propia. `window.__audio` es el <audio> del player (para la puerta E).
+const P = HTMLMediaElement.prototype;
+Object.defineProperty(P, 'currentTime', { configurable: true, get() { return this.__ct ?? 0; }, set(v) { this.__ct = Number(v); } });
+Object.defineProperty(P, 'paused', { configurable: true, get() { return this.__pausado ?? true; } });
+// Cada asignación de `src` (un preview nuevo la hace; seguir de la pausa, no), anotada sin cambiar lo que hace.
+window.__srcs = [];
+const srcNativo = Object.getOwnPropertyDescriptor(P, 'src');
+Object.defineProperty(P, 'src', { configurable: true, get() { return srcNativo.get.call(this); }, set(v) { window.__srcs.push(String(v)); this.__ct = 0; srcNativo.set.call(this, v); } });   // un `src` nuevo vuelve a 0, como en el navegador
+P.play = function () {
+  window.__audio = this;
   window.__audios.push(this.getAttribute('src'));
+  this.__pausado = false;
   setTimeout(() => this.dispatchEvent(new Event('playing')), 0);
   return Promise.resolve();
+};
+P.pause = function () {
+  const antes = this.__pausado ?? true;
+  this.__pausado = true;
+  if (!antes) this.dispatchEvent(new Event('pause'));
 };
 
 // Cada <script> de Deezer y cada <iframe> que la app agregue, con dónde nació.
@@ -165,6 +183,27 @@ if (FOTO) {
     pill: pill(), iframesLista: $$('#skips-list iframe').length, boton: boton(CON_PREVIEW.id),
     llamadas: llamadasDesde(n0), deezer: window.__deezer.length - d0, audios: [...window.__audios],
   };
+
+  // E (T147, v=383): con A sonando, el ⏸ de la MISMA tarjeta pausa (el pill se queda, `.is-paused`, la tarjeta en ▶, el
+  // `currentTime` igual) y el ▶ lo sigue sin una URL nueva. Contra 626e839 el pill se cierra: se espera cualquiera de las dos.
+  window.__audio.currentTime = 12;
+  window.__audio.dispatchEvent(new Event('timeupdate'));
+  const nE = sim.reg.llamadas.length;
+  const aE = window.__audios.length;
+  const sE = window.__srcs.length;
+  const srcA = window.__audio.getAttribute('src');
+  const enPausa = () => ({
+    pill: pill(), isPaused: !!$('.preview-pill.is-paused'), boton: boton(CON_PREVIEW.id), ct: window.__audio.currentTime,
+    clave: pp.playingKey(), va: $('.preview-pill .preview-pill-time-va')?.textContent || '',
+  });
+  tarjeta(CON_PREVIEW.id).querySelector('.sc-play').click();
+  await esperarReal(() => $('.preview-pill.show.is-paused') || !$('.preview-pill.show'), { que: 'la pausa o el cierre (E)', vueltas: 20000 });
+  await vueltas(6);
+  res.E = { pausa: enPausa() };
+  tarjeta(CON_PREVIEW.id).querySelector('.sc-play').click();
+  await esperarReal(() => $('.preview-pill.show.is-playing'), { que: 'que siga (E)', vueltas: 20000 });
+  await vueltas(6);
+  res.E.sigue = { ...enPausa(), srcA, playsNuevos: window.__audios.slice(aE), srcsNuevos: window.__srcs.slice(sE), llamadas: llamadasDesde(nE) };
 
   // B: el ▶ del tema sin match. Se espera al primer <iframe>, nazca donde nazca (en v=374 nacía en la tarjeta).
   const n1 = sim.reg.llamadas.length;

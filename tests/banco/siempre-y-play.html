@@ -13,7 +13,7 @@
 //   B. la ficha de un artista con 5 temas: el ▶ de la fila 2 suena (el pill dice su nombre), la fila 2 en ⏸ y `#ac-preview`
 //      en «▶ Preview»; la ficha de canción no se abrió; 0 peticiones a Spotify por el botón; el ▶ del artista después: ninguna
 //      fila en ⏸. Un tema que no está en ningún proveedor: su fila deshabilitada, con «Sin preview», y ningún toast.
-//   C. un artista con 2 temas, dos botones; uno con 1, un botón, que suena, dice «Parar preview de…» y vuelve a ▶ al pararlo;
+//   C. un artista con 2 temas, dos botones; uno con 1, un botón, que suena, dice «Pausar preview de…» y vuelve a ▶ al pausarlo (T147);
 //      uno con 0, ninguno y la vista sin errores.
 //   D. a 1366×591 y 390×844, ningún desborde en `#ac-top-tracks` ni en la barra de años.
 //   E. (v=361, tanda 120) el chip elegido de la barra, un año y «Siempre», en los cuatro presets: el texto ≥ 4,5:1 contra su fondo
@@ -122,15 +122,16 @@ try {
     const fichasAntes = $$(f, '.tc-modal, .track-card-modal').length;
     const modales0 = $$(f, '.modal').length;
     const l0 = llamadas(f).length;
-    win(f).document.getElementById('ac-preview').textContent = '⏹ Parar';
+    win(f).document.getElementById('ac-preview').textContent = '⏸ Pausar';   // T147: el texto de sonando; antes «⏹ Parar»
     botones()[1].click();
     await esperarReal(() => $(f, '.preview-pill.is-playing'), { que: 'B: la fila 2 suena', vueltas: VUELTAS });
     const label = $(f, '.preview-pill-label')?.textContent || '';
     afirmar(label.includes(TEMAS_CINCO[1]), `B: el pill dice el nombre del tema («${label}»)`);
     afirmar(botones()[1].dataset.sonando === '1' && enPausa(botones()[1]), 'B: la fila 2 en ⏸');
     afirmar(botones().filter((b) => b.dataset.sonando === '1').length === 1, 'B: las demás en ▶');
-    afirmar(botones()[1].getAttribute('aria-label') === `Parar preview de ${TEMAS_CINCO[1]}`, `B: aria-label «Parar preview de…» (dice «${botones()[1].getAttribute('aria-label')}»)`);
-    afirmar(botones()[1].title === 'Parar el preview', `B: title «Parar el preview» (dice «${botones()[1].title}»)`);
+    // T147 (v=383): el ⏸ de la fila pausa y lo dice. Antes: «Parar preview de…» y «Parar el preview».
+    afirmar(botones()[1].getAttribute('aria-label') === `Pausar preview de ${TEMAS_CINCO[1]}`, `B: aria-label «Pausar preview de…» (dice «${botones()[1].getAttribute('aria-label')}»)`);
+    afirmar(botones()[1].title === 'Pausar el preview', `B: title «Pausar el preview» (dice «${botones()[1].title}»)`);
     const pv = win(f).document.getElementById('ac-preview').textContent;
     afirmar(pv === '▶ Preview', `B: #ac-preview en «▶ Preview» (dice «${pv}»)`);
     afirmar($$(f, '.modal').length === modales0 && $$(f, '.tc-modal, .track-card-modal').length === fichasAntes, 'B: la ficha de canción no se abrió');
@@ -169,11 +170,12 @@ try {
     solos[0].click();
     await esperarReal(() => $(f, '.preview-pill.is-playing'), { que: 'C: el único tema suena', vueltas: VUELTAS });
     afirmar(solos[0].dataset.sonando === '1' && enPausa(solos[0]), 'C: con 1 tema, la fila en ⏸');
-    afirmar(solos[0].getAttribute('aria-label') === `Parar preview de ${TEMA_UNO}`, `C: con 1 tema, aria-label «Parar preview de…» (dice «${solos[0].getAttribute('aria-label')}»)`);
+    // T147 (v=383): antes «Parar preview de…», «se para» y «al pararlo»: el segundo clic ahora pausa.
+    afirmar(solos[0].getAttribute('aria-label') === `Pausar preview de ${TEMA_UNO}`, `C: con 1 tema, aria-label «Pausar preview de…» (dice «${solos[0].getAttribute('aria-label')}»)`);
     solos[0].click();
-    await esperarReal(() => solos[0].dataset.sonando === '0', { que: 'C: el único tema se para', vueltas: VUELTAS });
-    afirmar(solos[0].getAttribute('aria-label') === `Escuchar preview de ${TEMA_UNO}`, 'C: al pararlo, vuelve a «Escuchar preview de…»');
-    afirmar(!$(f, '.preview-pill.is-playing'), 'C: al pararlo, el pill deja de sonar');
+    await esperarReal(() => solos[0].dataset.sonando === '0', { que: 'C: el único tema se pausa', vueltas: VUELTAS });
+    afirmar(solos[0].getAttribute('aria-label') === `Escuchar preview de ${TEMA_UNO}`, 'C: al pausarlo, vuelve a «Escuchar preview de…»');
+    afirmar(!$(f, '.preview-pill.is-playing'), 'C: al pausarlo, el pill deja de sonar');
     await abrirFicha(f, 'Artista Sin Temas Inventado', 0);
     afirmar($$(f, '.ac-track-play').length === 0, 'C: con 0, ninguno');
     progreso('C');

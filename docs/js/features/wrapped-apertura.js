@@ -83,9 +83,9 @@
 // `montarRecorrido()`, abajo, es el MISMO montaje del de un año. Cuáles son y por
 // qué no entran los demás está encima de `pasosDeSiempre()`.
 
-import { animationsEnabled } from '../ui/reveal.js?v=382';
-import { calendarioAnual, aMs, isoDesde, diaSemanaLunes } from '../ui/calendario-anual.js?v=382';
-import { anioSinCampoSkipped, esElAnioDelCorte, AVISO_MEZCLA, lineaBaseSaltos } from '../util/corte-saltos.js?v=382';
+import { animationsEnabled } from '../ui/reveal.js?v=383';
+import { calendarioAnual, aMs, isoDesde, diaSemanaLunes } from '../ui/calendario-anual.js?v=383';
+import { anioSinCampoSkipped, esElAnioDelCorte, AVISO_MEZCLA, lineaBaseSaltos } from '../util/corte-saltos.js?v=383';
 
 // ── un solo recorrido vivo por vez ──────────────────────────────────────────
 //

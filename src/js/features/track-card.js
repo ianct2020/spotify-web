@@ -11,7 +11,7 @@
 import { loadTrackPlays, loadTrackDetail, loadHistoryStats, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js';
 import { escapeHtml } from '../ui/components.js';
 import { getPreview } from '../api/preview-providers.js';
-import { togglePreview, playingKey } from '../ui/preview-player.js';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js';
 import { hasUsername, findTrackId, getTrackCurrentStats, loadTopLifetime } from '../api/statsfm.js';
 import { openAlbumCard } from './album-card.js';
 import { openArtistCard, knownArtist } from './artist-card.js';
@@ -211,10 +211,12 @@ async function openTrackCard(t) {
       // La lista ya normalizada: el matcher acepta si coincide CUALQUIERA.
       return await getPreview({ name: t.name || '', artists: artistas, spotifyId: t.id });
     });
-    previewBtn.textContent = res === true ? '⏹ Parar' : '▶ Preview';
+    // (v=383, tanda 147) `false` es pausa (o parada): «▶ Preview», y un clic la sigue.
+    previewBtn.textContent = res === true ? '⏸ Pausar' : '▶ Preview';
     if (res === null) previewBtn.textContent = 'Sin preview';
   };
-  if (playingKey() === `tc:${t.id}`) previewBtn.textContent = '⏹ Parar';
+  // Al abrir con su preview ya cargado: «⏸ Pausar» solo si suena; en pausa, «▶ Preview».
+  if (playingKey() === `tc:${t.id}` && isPlayingAudio()) previewBtn.textContent = '⏸ Pausar';
 
   const body = overlay.querySelector('#tc-body');
   const owner = await isOwner();

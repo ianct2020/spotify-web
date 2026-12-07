@@ -8,20 +8,20 @@
 // acá y no se propaga: ver `util/artist-name.js`. Los nombres se pintan como
 // **enlaces separados** y cada uno abre SU ficha de artista.
 
-import { loadTrackPlays, loadTrackDetail, loadHistoryStats, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=382';
-import { escapeHtml } from '../ui/components.js?v=382';
-import { getPreview } from '../api/preview-providers.js?v=382';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=382';
-import { hasUsername, findTrackId, getTrackCurrentStats, loadTopLifetime } from '../api/statsfm.js?v=382';
-import { openAlbumCard } from './album-card.js?v=382';
-import { openArtistCard, knownArtist } from './artist-card.js?v=382';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=382';
-import { getBestAvailableLikes } from '../api.js?v=382';
-import { showToast } from '../ui/toast.js?v=382';
-import { skelCardBody, skelBox } from '../ui/skeleton.js?v=382';
-import { resolveArtistList } from '../util/artist-name.js?v=382';
-import { coverUrl } from '../util/cover-size.js?v=382';
-import { botonLetraHtml, bloqueLetraHtml, conectarLetra } from '../ui/letra-ficha.js?v=382';
+import { loadTrackPlays, loadTrackDetail, loadHistoryStats, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=383';
+import { escapeHtml } from '../ui/components.js?v=383';
+import { getPreview } from '../api/preview-providers.js?v=383';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=383';
+import { hasUsername, findTrackId, getTrackCurrentStats, loadTopLifetime } from '../api/statsfm.js?v=383';
+import { openAlbumCard } from './album-card.js?v=383';
+import { openArtistCard, knownArtist } from './artist-card.js?v=383';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=383';
+import { getBestAvailableLikes } from '../api.js?v=383';
+import { showToast } from '../ui/toast.js?v=383';
+import { skelCardBody, skelBox } from '../ui/skeleton.js?v=383';
+import { resolveArtistList } from '../util/artist-name.js?v=383';
+import { coverUrl } from '../util/cover-size.js?v=383';
+import { botonLetraHtml, bloqueLetraHtml, conectarLetra } from '../ui/letra-ficha.js?v=383';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 
@@ -211,10 +211,12 @@ async function openTrackCard(t) {
       // La lista ya normalizada: el matcher acepta si coincide CUALQUIERA.
       return await getPreview({ name: t.name || '', artists: artistas, spotifyId: t.id });
     });
-    previewBtn.textContent = res === true ? '⏹ Parar' : '▶ Preview';
+    // (v=383, tanda 147) `false` es pausa (o parada): «▶ Preview», y un clic la sigue.
+    previewBtn.textContent = res === true ? '⏸ Pausar' : '▶ Preview';
     if (res === null) previewBtn.textContent = 'Sin preview';
   };
-  if (playingKey() === `tc:${t.id}`) previewBtn.textContent = '⏹ Parar';
+  // Al abrir con su preview ya cargado: «⏸ Pausar» solo si suena; en pausa, «▶ Preview».
+  if (playingKey() === `tc:${t.id}` && isPlayingAudio()) previewBtn.textContent = '⏸ Pausar';
 
   const body = overlay.querySelector('#tc-body');
   const owner = await isOwner();

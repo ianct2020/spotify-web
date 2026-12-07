@@ -11,7 +11,7 @@
 //   D. `previewchange` con esa clave: la fila en ⏸, las demás en ▶ y `#ac-preview` en «▶ Preview» (la trampa: el listener
 //      de `#ac-preview` mira que la clave no empiece con `ac:`); con `playing: false`, ▶; con `ac:<artista>`, ninguna en ⏸;
 //   E. sin preview (`togglePreview` da `null`): esa fila deshabilitada, con `title` y `aria-label` «Sin preview»;
-//   F. con 2 temas, dos botones; con 1 (v=361), un botón, que suena, dice «Parar preview de…» y vuelve a ▶ al pararlo; con 0,
+//   F. con 2 temas, dos botones; con 1 (v=361), un botón, que suena, dice «Pausar preview de…» (T147; antes «Parar») y vuelve a ▶ al pausarlo; con 0,
 //      ninguno y el texto de siempre; las filas de stats.fm, también con ▶;
 //   G. una ficha que se abre con su preview sonando nace en ⏸; dos fichas apiladas (dos `#ac-top-tracks`) se pintan las dos;
 //   H. el CSS: en `components.css` con dos clases, nunca el atenuado, y `main.css` byte a byte.
@@ -132,12 +132,13 @@ const clave0 = (botones()[0]?.click(), await tick(), toggles.at(-1));
 ok(clave0 !== clave, 'cada fila tiene su clave');
 
 console.log('D. el estado');
-previewBtn().textContent = '⏹ Parar';
+previewBtn().textContent = '⏸ Pausar';   // T147 (v=383): el texto de sonando del botón del artista; antes «⏹ Parar»
 evento({ key: clave, provider: 'itunes', playing: true });
 ok(enPausa(botones()[1] || { innerHTML: '' }), 'la fila que suena, en ⏸');
 ok(botones().filter(enPausa).length === 1, 'las demás, en ▶');
-ok(botones()[1]?.getAttribute('aria-label') === 'Parar preview de Dos', `sonando, aria-label «Parar preview de <tema>» (dice «${botones()[1]?.getAttribute('aria-label')}»)`);
-ok(botones()[1]?.getAttribute('title') === 'Parar el preview', 'sonando, title «Parar el preview»');
+// T147 (v=383): el ⏸ de la fila pausa y lo dice. Antes: «Parar preview de Dos» y «Parar el preview».
+ok(botones()[1]?.getAttribute('aria-label') === 'Pausar preview de Dos', `sonando, aria-label «Pausar preview de <tema>» (dice «${botones()[1]?.getAttribute('aria-label')}»)`);
+ok(botones()[1]?.getAttribute('title') === 'Pausar el preview', 'sonando, title «Pausar el preview»');
 ok(enPausa(botones()[1] || { innerHTML: '' }), 'y el ícono sigue siendo iconoPausa, el de todas las vistas que paran');
 ok(previewBtn().textContent === '▶ Preview', '#ac-preview vuelve a «▶ Preview» al sonar una fila');
 evento({ key: clave, provider: 'itunes', playing: false });
@@ -176,10 +177,11 @@ const claveUnica = toggles.at(-1);
 ok(previews.at(-1)?.name === 'Tema Único', 'con 1 tema, suena ese tema');
 evento({ key: claveUnica, provider: 'itunes', playing: true });
 ok(enPausa(botones()[0] || { innerHTML: '' }), 'con 1 tema, la fila en ⏸');
-ok(botones()[0]?.getAttribute('aria-label') === 'Parar preview de Tema Único', `con 1 tema, aria-label «Parar preview de…» (dice «${botones()[0]?.getAttribute('aria-label')}»)`);
+// T147 (v=383): antes «Parar preview de Tema Único» y «al pararlo»; el ▶ en reposo es el mismo.
+ok(botones()[0]?.getAttribute('aria-label') === 'Pausar preview de Tema Único', `con 1 tema, aria-label «Pausar preview de…» (dice «${botones()[0]?.getAttribute('aria-label')}»)`);
 evento({ key: claveUnica, provider: 'itunes', playing: false });
-ok(!enPausa(botones()[0] || { innerHTML: '<svg data-icono="pausa">' }), 'con 1 tema, al pararlo vuelve a ▶');
-ok(botones()[0]?.getAttribute('aria-label') === 'Escuchar preview de Tema Único', 'con 1 tema, al pararlo vuelve el «Escuchar preview de…»');
+ok(!enPausa(botones()[0] || { innerHTML: '<svg data-icono="pausa">' }), 'con 1 tema, al pausarlo vuelve a ▶');
+ok(botones()[0]?.getAttribute('aria-label') === 'Escuchar preview de Tema Único', 'con 1 tema, al pausarlo vuelve el «Escuchar preview de…»');
 await abrir('Sin Temas');
 ok(botones().length === 0, 'con 0, ningún botón');
 ok(doc.querySelector('#ac-top-tracks')?.textContent.includes('Sin tracks puntuales'), 'y el texto de siempre');

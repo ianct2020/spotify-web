@@ -18,12 +18,12 @@
 // Todas las claves pasan por `albumKey()` (util/album-key.js) — normalizado
 // con strip diacríticos + sufijos de edición.
 
-import { albumKey } from './album-key.js?v=382';
-import { baseDeEdicion } from './edition-suffix.js?v=382';
-import { loadTrackPlays, isOwner } from '../features/history-data.js?v=382';
-import { getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=382';
-import { coverUrl } from './cover-size.js?v=382';
-import { prefKey, migratePrefKey } from '../storage.js?v=382';
+import { albumKey } from './album-key.js?v=383';
+import { baseDeEdicion } from './edition-suffix.js?v=383';
+import { loadTrackPlays, isOwner } from '../features/history-data.js?v=383';
+import { getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=383';
+import { coverUrl } from './cover-size.js?v=383';
+import { prefKey, migratePrefKey } from '../storage.js?v=383';
 
 const LS_WTHREE_ID = 'wthree_playlist_id';
 

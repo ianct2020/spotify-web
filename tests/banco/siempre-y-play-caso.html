@@ -79,8 +79,16 @@ window.Chart = class { destroy() {} resize() {} };
 window.__audios = [];
 HTMLMediaElement.prototype.play = function () {
   window.__audios.push(this.getAttribute('src'));
+  this.__sonandoDoble = true;   // (T147) para que el `pause()` de abajo sepa que hay algo que pausar
   setTimeout(() => this.dispatchEvent(new Event('playing')), 0);
   return Promise.resolve();
+};
+// (T147, v=383) El ⏸ de una fila ahora PAUSA. Con el `play()` doblado, el <audio> de verdad nunca sonó y su `pause()` no
+// avisa nada: este doble avisa `pause` si el doble de `play()` lo dejó sonando, como el navegador. Nada más.
+HTMLMediaElement.prototype.pause = function () {
+  if (!this.__sonandoDoble) return;
+  this.__sonandoDoble = false;
+  this.dispatchEvent(new Event('pause'));
 };
 
 const { OWNER_KEYS } = await import('/js/history-keys.js');

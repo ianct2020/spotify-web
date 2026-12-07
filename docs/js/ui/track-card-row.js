@@ -21,15 +21,15 @@
 //   - Cada tarjeta se resuelve por `data-id` contra un Map, nunca por índice.
 //   - La selección vive en un Set del feature, no en el DOM.
 
-import { escapeHtml } from './components.js?v=382';
+import { escapeHtml } from './components.js?v=383';
 // (v=367, tanda 130) El título se mueve EN HOVER con `ui/hover-marquee.js`, no con
 // `ui/marquee.js`: aquella arranca sola en loop (una grilla de decenas de
 // tarjetas moviéndose a la vez marea), corta a mitad de letra sin «…» y la apaga
 // `prefers-reduced-motion`, o sea que para Ian no se movía nunca. Esta la decide
 // `animationsEnabled()`, tiene «…» en reposo y, sin animaciones, el `title`.
-import { hoverMarqueeSpan, wireHoverMarquee } from './hover-marquee.js?v=382';
-import { isPlayingAudio, playingProvider } from './preview-player.js?v=382';
-import { iconoPlay, iconoPausa, iconoOjo, iconoOjoTachado, iconoFicha } from './icons.js?v=382';
+import { hoverMarqueeSpan, wireHoverMarquee } from './hover-marquee.js?v=383';
+import { isPlayingAudio, playingProvider } from './preview-player.js?v=383';
+import { iconoPlay, iconoPausa, iconoOjo, iconoOjoTachado, iconoFicha } from './icons.js?v=383';
 
 const CHECK = `<svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`;
 // Corazón tachado: sacar de tus me gusta. Es la ÚNICA acción de la tarjeta que
@@ -108,7 +108,7 @@ export function renderTrackCardRow(r, opts = {}) {
         </div>
         <div class="sc-actions">
           ${badge}
-          <button type="button" class="sc-btn sc-play${playing ? ' playing' : ''}" title="${sonando ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY)}" aria-label="${sonando ? 'Parar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview')}">${sonando ? iconoPausa(14) : iconoPlay(14)}</button>
+          <button type="button" class="sc-btn sc-play${playing ? ' playing' : ''}" title="${sonando ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY)}" aria-label="${sonando ? 'Pausar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview')}">${sonando ? iconoPausa(14) : iconoPlay(14)}</button>
           ${showCard && r.trackId
             ? `<button type="button" class="sc-btn sc-card-btn" title="Ver la ficha del tema" aria-label="Ver ficha">${iconoFicha(14)}</button>`
             : ''}
@@ -197,7 +197,8 @@ export function wireTrackCardGrid(grid, { rowById, onToggle, onPlay, onCard, onA
 // ── Estado de reproducción ───────────────────────────────────────────────────
 
 const TITULO_PLAY = 'Preview de 30 s — no suma reproducciones';
-const TITULO_PAUSA = 'Parar el preview';
+// (v=383, tanda 147) «Pausar»: el ⏸ de la tarjeta pausa como el del pill (hasta v=382 paraba y cerraba el pill).
+const TITULO_PAUSA = 'Pausar el preview';
 // Sin preview propio (ni iTunes ni Deezer lo tienen): lo que se abrió es el
 // reproductor de Spotify, no nuestro <audio>. Sin este título el botón se ve
 // activo pero mudo y no dice por qué.
@@ -209,7 +210,7 @@ function pintarBoton(btn, actual, sonando, provider) {
   const pausa = !!actual && !!sonando;
   btn.innerHTML = pausa ? iconoPausa(14) : iconoPlay(14);
   btn.title = pausa ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY);
-  btn.setAttribute('aria-label', pausa ? 'Parar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview'));
+  btn.setAttribute('aria-label', pausa ? 'Pausar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview'));
 }
 
 /**

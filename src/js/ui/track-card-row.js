@@ -108,7 +108,7 @@ export function renderTrackCardRow(r, opts = {}) {
         </div>
         <div class="sc-actions">
           ${badge}
-          <button type="button" class="sc-btn sc-play${playing ? ' playing' : ''}" title="${sonando ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY)}" aria-label="${sonando ? 'Parar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview')}">${sonando ? iconoPausa(14) : iconoPlay(14)}</button>
+          <button type="button" class="sc-btn sc-play${playing ? ' playing' : ''}" title="${sonando ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY)}" aria-label="${sonando ? 'Pausar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview')}">${sonando ? iconoPausa(14) : iconoPlay(14)}</button>
           ${showCard && r.trackId
             ? `<button type="button" class="sc-btn sc-card-btn" title="Ver la ficha del tema" aria-label="Ver ficha">${iconoFicha(14)}</button>`
             : ''}
@@ -197,7 +197,8 @@ export function wireTrackCardGrid(grid, { rowById, onToggle, onPlay, onCard, onA
 // ── Estado de reproducción ───────────────────────────────────────────────────
 
 const TITULO_PLAY = 'Preview de 30 s — no suma reproducciones';
-const TITULO_PAUSA = 'Parar el preview';
+// (v=383, tanda 147) «Pausar»: el ⏸ de la tarjeta pausa como el del pill (hasta v=382 paraba y cerraba el pill).
+const TITULO_PAUSA = 'Pausar el preview';
 // Sin preview propio (ni iTunes ni Deezer lo tienen): lo que se abrió es el
 // reproductor de Spotify, no nuestro <audio>. Sin este título el botón se ve
 // activo pero mudo y no dice por qué.
@@ -209,7 +210,7 @@ function pintarBoton(btn, actual, sonando, provider) {
   const pausa = !!actual && !!sonando;
   btn.innerHTML = pausa ? iconoPausa(14) : iconoPlay(14);
   btn.title = pausa ? TITULO_PAUSA : (esEmbed ? TITULO_EMBED : TITULO_PLAY);
-  btn.setAttribute('aria-label', pausa ? 'Parar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview'));
+  btn.setAttribute('aria-label', pausa ? 'Pausar preview' : (esEmbed ? 'Reproductor de Spotify abierto abajo' : 'Preview'));
 }
 
 /**

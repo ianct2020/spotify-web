@@ -1,5 +1,29 @@
 # spotify-web — Notas técnicas
 
+## El ⏸ de las tarjetas pausa (tanda 147, v=383)
+
+Con un preview SONANDO y fijado, el ⏸ de la tarjeta, fila o ficha que lo lanzó (`togglePreview`, rama `lockedKey === key`) lo **pausa**
+como el ⏸ del pill: la misma clave, el pill a la vista con `.is-paused`, la barra donde quedó, y el ▶ de la misma tarjeta lo sigue desde
+ahí (la rama de v=357) sin volver a buscar. Devuelve `false`, que los 11 llamadores ya pintaban como ▶. Hasta v=382 llamaba a
+`stopPreview()`: cerraba el pill y el ▶ arrancaba de cero. **Con el embed, o todavía buscando, para como antes.** «Buscando» es el
+`.loading` del pill y no «sin `src`»: mientras busca, el `<audio>` conserva el `src` del preview anterior y, con solo la condición de
+`alternarPausa()`, el ⏸ de una tarjeta que busca pausaría el audio viejo. La pausa vive en UNA función interna, `pausar()` (más
+`hayAudioPausable()`, la condición de siempre), que usan `alternarPausa()` y `togglePreview`; ninguna firma, ni los ocho exports, ni
+`previewchange` (una pausa sigue siendo «misma clave, `playing: false`»), ni la cola de «siguiente» (una pausa no emite `key: null`).
+
+Los textos de sonando dicen «Pausar»: `TITULO_PAUSA` y el aria-label de `track-card-row.js`, `#recs`, `#similar`, las filas de la ficha
+de artista («Pausar preview de <tema>»), y `tc:` / `ac:` («⏸ Pausar»; al abrir la ficha, solo si `playingKey()` es la suya **y**
+`isPlayingAudio()`; en pausa, o cargando, «▶ Preview»). El ✕ del pill sigue siendo «Parar preview» y para. Ningún ícono ni CSS cambió.
+**Pausar cuesta 0 peticiones: la tabla de costos no cambia.**
+
+Guardas: `tests/preview-pausa-tarjeta-t147.test.mjs` (`RAIZ_T147`; rojo contra `626e839` en 10 de 34, verde 34 de 34) y la puerta E del
+banco `skips-pill` (⏸ y ▶ en la misma tarjeta: pausa en 0:12 y sigue desde 12 sin un `src` nuevo; el caso ahora dobla también `pause`,
+`paused`, `currentTime` y cuenta las asignaciones de `src`): **3 de 3 rojas contra `626e839`, 10 de 10 verdes**, 2.674-2.929 ms de reloj
+virtual. Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Lo que cambió a propósito, con su comentario «T147»: A10 de
+`preview-player-t115`, el [13] de `preview-siguiente-t136` («el mismo ▶ otra vez: pausa»), los textos de `ficha-artista-play` y de los
+bancos `siempre-y-play` (cuyo caso ganó un `pause` doblado: con el `play()` doblado el `<audio>` real nunca suena y no avisaba la pausa) y
+`skips-pill`, y los `sha256` 7h (`track-card-row.js`) y 7i (`preview-player.js`) de `skips-pill-t138`.
+
 ## El lote «Guardar» corta al primer 429 (tanda 146, v=382)
 
 `spotifyFetch` (`api.js`) suma la opción **`_max429`**: el tope de reintentos del 429 que no es de `/search` (`options._max429 ??
@@ -1649,7 +1673,7 @@ El pill (`.preview-pill`) nace en el **primer** preview y vive en el slot `playe
 | buscando | «Buscando preview…» / «buscando…» | ✕ |
 | cargando o trabado | «nombre — artista» / «cargando…» hasta el primer `playing` (desde v=381; antes, «vía iTunes») | ⏸, barra, ✕ |
 | sonando | igual, barritas moviéndose | ⏸, barra, ✕ |
-| en pausa (v=357) | igual, barritas quietas, `.is-paused` | ▶ «Seguir preview», barra donde quedó, ✕ |
+| en pausa (v=357; desde v=383 también por el ⏸ de la tarjeta) | igual, barritas quietas, `.is-paused` | ▶ «Seguir preview», barra donde quedó, ✕ |
 | embed | la nota, el iframe y «Abrir en Spotify ↗» | ✕ |
 | error | se queda a la vista: «no se pudo reproducir — <motivo>», con el borde y el motivo en rojo, más UN toast, hasta el ✕ o el preview siguiente (v=381) | ✕ |
 
@@ -1660,7 +1684,8 @@ evento `previewchange` (`{ key, provider, playing }`):
   `playing: false` (el camino que las tarjetas ya pintaban). `pausadoPorUsuario` la separa de un `pause`/`waiting` del
   navegador: con él, el ▶ de una tarjeta con su preview en pausa **sigue** en vez de parar (`togglePreview` devuelve
   `true`), un `stalled` en pausa no arma el corte de 8 s y el AbortError del `play()` que pausaste mientras cargaba no
-  cierra el pill. El ✕ sigue parando y cerrando.
+  cierra el pill. El ✕ sigue parando y cerrando. **Desde v=383 (tanda 147) el ⏸ de la tarjeta fijada y sonando también
+  PAUSA** (la misma `pausar()` del pill, devuelve `false`), salvo con el embed o buscando, que paran como antes.
 - **La barra de los 30 s**: `.preview-pill-progress` (`role="progressbar"`, `aria-valuetext` «0:12 de 0:30, faltan
   0:18») con lo que va a la izquierda y lo que falta a la derecha («0:12 ━━── −0:18»), movida por `timeupdate`. La
   transición del relleno solo existe con `.preview-pill-anim`, que pone el JS según **`animationsEnabled()`**, no el
@@ -1690,8 +1715,9 @@ historial, del fallback o de stats.fm) lleva un `.ac-track-play`, armado por `bo
 - **Sin `spotifyId`, a propósito**: con él, un tema sin preview abriría el embed de Spotify, y este botón no le pide nada a Spotify. Así
   `togglePreview` da `null` y la fila queda deshabilitada, con «Sin preview». Va con `artists: [artista]`: el índice del historial solo
   sabe el artista de la ficha, no los demás del tema (la regla de v=142 se cumple con lo que hay).
-- ⚠️ **El ⏸ de la fila PARA y cierra el pill, no pausa** (como el de `#skips` o `#zeroplays`): `togglePreview` no pausa, y
-  `preview-player.js` no se tocó. La pausa de verdad es la del pill. **Desde v=361 (tanda 120) el texto lo dice**: sonando, `aria-label`
+- ~~⚠️ **El ⏸ de la fila PARA y cierra el pill, no pausa** (como el de `#skips` o `#zeroplays`): `togglePreview` no pausa, y
+  `preview-player.js` no se tocó.~~ 🟩 **Desde v=383 (tanda 147) el ⏸ de la fila PAUSA** y el texto dice «Pausar preview de <tema>» /
+  «Pausar el preview»: ver «El ⏸ de las tarjetas pausa» arriba de todo. Lo que sigue es la historia de v=360/361. La pausa de verdad es la del pill. **Desde v=361 (tanda 120) el texto lo dice**: sonando, `aria-label`
   «Parar preview de <tema>» y `title` «Parar el preview», lo mismo que `#recs` y `#similar`; en reposo, «Escuchar preview de <tema>» y el
   `title` de `#recs` («Preview de 30 s — no suma reproducciones»). **No se agregó una pausa**: pide una función que `preview-player.js` no
   exporta. El ícono sigue siendo `iconoPausa`, el de todas las vistas que paran; cambiarlo en una sola las haría distintas entre sí. Medido
@@ -1833,7 +1859,7 @@ tarjeta (`toggleEmbed()`).
   cuesta lo mismo que en `#zeroplays`, un `getPreview` y 0 a Spotify. El `<iframe>` del embed pide `open.spotify.com`, como pedía el de
   la tarjeta.
 - **Lo que quedó FUERA, a propósito**: «📚 Por escuchar» a pantalla completa; el repaso de playlists contra me gusta; el aviso «no
-  tengo tus me gusta cargados»; el «sin match» de `#recs`; el ⏸ de las tarjetas que para en vez de pausar (en `#skips` y en todas);
+  tengo tus me gusta cargados»; el «sin match» de `#recs`; el ⏸ de las tarjetas que para en vez de pausar (en `#skips` y en todas; 🟩 hecho en v=383);
   los otros abiertos de `preview-player.js` que ya estaban en `PENDIENTES.md`; que «siguiente» se salte las pistas que caerían al embed
   (y `#skips` no tiene cola); sacar `paintEmbedCard`; cualquier otra vista.
 - 🔴 **Lo que el banco NO puede probar** (es «no medido», nunca «0»): que el embed cargue y suene de verdad dentro del pill; si el
@@ -1877,7 +1903,7 @@ se emite, sin cambios):
   color-mix(in srgb, var(--color-error) 75%, var(--color-text)); }` → **5,64 · 5,57 · 5,49 · 4,77**. Ni `main.css` ni `--color-error`
   cambiaron. «cargando…» va en el color de siempre: 4,54 · 4,50 · 4,52 · 4,51.
 - **Cuesta 0 peticiones**: la tabla de costos no cambia.
-- **Quedó FUERA**: a 390 px el pill tapa el pie de la ficha; el ⏸ de las tarjetas que para; el trabado DESPUÉS de haber sonado; avanzar
+- **Quedó FUERA**: a 390 px el pill tapa el pie de la ficha; el ⏸ de las tarjetas que para (🟩 hecho en v=383); el trabado DESPUÉS de haber sonado; avanzar
   solo, «anterior», pausar con la tecla de medios; `STALL_TIMEOUT_MS`, `MOTIVO_MEDIA` y el texto del toast; cerrar el pill de error solo.
   Lo que apareció (un rechazo viejo de la MISMA clave, y las barritas que se mueven con `play` y no con `playing`), en `PENDIENTES.md`,
   «Tanda 144».

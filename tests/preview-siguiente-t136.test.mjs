@@ -321,7 +321,8 @@ await abrirFicha();
 await tocar(1);
 ok(player.playingKey() === clave(1) && etiqueta() === TEMAS[1] && enPausaSolo(1), 'un click en el ▶: suena, el pill dice el nombre, ⏸ en esa fila');
 await tocar(1);
-ok(player.playingKey() === null && botones().every((b) => !conPausa(b)), 'el mismo ▶ otra vez: para (todas en ▶)');
+// T147 (v=383): el ⏸ de la fila sonando PAUSA (la clave sigue). Antes afirmaba `playingKey() === null`, «el mismo ▶ otra vez: para».
+ok(player.playingKey() === clave(1) && botones().every((b) => !conPausa(b)), 'el mismo ▶ otra vez: pausa (sigue la clave, todas en ▶)');
 await tocar(2);
 ok(botones()[2].disabled === true && botones()[2].innerHTML.includes('Sin preview') && player.playingKey() === null, 'el ▶ de una sin preview: «Sin preview» y deshabilitada');
 cerrarFicha();

@@ -11,7 +11,11 @@
 // (`skips-pill-datos.mjs`), a 1366×591 y a 390×844. Lo esperado, escrito ANTES de correr nada:
 //
 //   A. ▶ en la tarjeta del tema CON match en iTunes → el pill a la vista (abajo a la derecha) con su barra y sin <iframe>;
-//      0 <iframe> dentro de `#skips-list`; el ▶ de esa tarjeta pintado como sonando (`.playing`, «Parar preview»);
+//      0 <iframe> dentro de `#skips-list`; el ▶ de esa tarjeta pintado como sonando (`.playing`, «Pausar preview»; hasta
+//      v=382, «Parar preview»);
+//   E. (T147, v=383) con A sonando y el `currentTime` en 12, el ⏸ de la MISMA tarjeta → el pill sigue a la vista con
+//      `.is-paused`, la misma clave, la barra en 0:12 y la tarjeta en ▶ («Preview»); el ▶ otra vez → sigue desde 12, sin una
+//      URL nueva ni ninguna búsqueda, y la tarjeta vuelve a ⏸ («Pausar preview»). Contra 626e839, el pill se cerraba;
 //   B. ▶ en la tarjeta del tema SIN match → UN <iframe> dentro del pill, con `src` que contiene `embed/track/<id de esa
 //      tarjeta>`; 0 dentro de `#skips-list`; el ▶ de esa tarjeta pintado como el embed del pill (`.playing`, «Reproductor de
 //      Spotify abierto abajo»: el `esEmbed` de `paintPlayingCard`) y el de la otra, apagado;
@@ -66,7 +70,17 @@ try {
       exigir(m.A.pill.barra, `${nombre} A: el pill sin su barra`);
       exigir(m.A.pill.iframes === 0, `${nombre} A: ${m.A.pill.iframes} <iframe> en el pill`);
       exigir(m.A.iframesLista === 0, `${nombre} A: ${m.A.iframesLista} <iframe> en #skips-list`);
-      exigir(m.A.boton?.playing && m.A.boton?.aria === 'Parar preview', `${nombre} A: el ▶ de la tarjeta ${JSON.stringify(m.A.boton)}`);
+      // T147 (v=383): sonando, el ⏸ de la tarjeta dice «Pausar preview»; antes «Parar preview».
+      exigir(m.A.boton?.playing && m.A.boton?.aria === 'Pausar preview', `${nombre} A: el ▶ de la tarjeta ${JSON.stringify(m.A.boton)}`);
+      // E (T147): el ⏸ de la misma tarjeta pausa y el ▶ lo sigue.
+      const clave = `sk:${CON_PREVIEW.id}`;
+      exigir(m.E.pausa.pill.show && m.E.pausa.isPaused, `${nombre} E: en pausa, el pill no sigue a la vista con .is-paused ${JSON.stringify({ show: m.E.pausa.pill.show, isPaused: m.E.pausa.isPaused })}`);
+      exigir(m.E.pausa.clave === clave && m.E.pausa.ct === 12 && m.E.pausa.va === '0:12', `${nombre} E: en pausa, clave/tiempo ${JSON.stringify({ clave: m.E.pausa.clave, ct: m.E.pausa.ct, va: m.E.pausa.va })}`);
+      exigir(m.E.pausa.boton?.aria === 'Preview', `${nombre} E: en pausa, la tarjeta no está en ▶ ${JSON.stringify(m.E.pausa.boton)}`);
+      exigir(m.E.sigue.pill.show && !m.E.sigue.isPaused && m.E.sigue.clave === clave && m.E.sigue.ct === 12, `${nombre} E: no siguió desde ahí ${JSON.stringify({ show: m.E.sigue.pill.show, isPaused: m.E.sigue.isPaused, clave: m.E.sigue.clave, ct: m.E.sigue.ct })}`);
+      exigir(m.E.sigue.srcsNuevos.length === 0 && m.E.sigue.playsNuevos.length === 1 && m.E.sigue.playsNuevos[0] === m.E.sigue.srcA && m.E.sigue.llamadas.itunes === 0 && m.E.sigue.llamadas.spotify.length === 0,
+        `${nombre} E: al seguir pidió algo (src nuevos ${JSON.stringify(m.E.sigue.srcsNuevos)}, play() ${JSON.stringify(m.E.sigue.playsNuevos)} con ${m.E.sigue.srcA}, iTunes ${m.E.sigue.llamadas.itunes}, Spotify ${m.E.sigue.llamadas.spotify.length})`);
+      exigir(m.E.sigue.boton?.aria === 'Pausar preview', `${nombre} E: al seguir, la tarjeta no volvió a ⏸ ${JSON.stringify(m.E.sigue.boton)}`);
       exigir(m.A.llamadas.spotify.length === 0, `${nombre} A: ${m.A.llamadas.spotify.length} peticiones a Spotify (${m.A.llamadas.spotify.join(', ')})`);
       exigir(m.A.llamadas.itunes >= 1, `${nombre} A: ninguna búsqueda en iTunes`);
       exigir(m.A.audios.length > 0 && m.A.audios.every((u) => u && u.startsWith('/banco/')), `${nombre} A: audios ${JSON.stringify(m.A.audios)}`);

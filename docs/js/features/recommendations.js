@@ -1,30 +1,30 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js?v=382';
-import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=382';
-import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js?v=382';
-import { idbEntriesEnRango } from '../idb.js?v=382';
-import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=382';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js?v=383';
+import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=383';
+import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js?v=383';
+import { idbEntriesEnRango } from '../idb.js?v=383';
+import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=383';
 import {
   pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, planDeLista, textoCoste, TITULO_COSTE,
   armarLista, textoCabecera, textoCorte, textoSinBuscar, textoSinResolver, nombreSugerido, descripcionPlaylist,
   TEMAS_MIN, TEMAS_MAX, TEMAS_DEFECTO,
-} from '../util/recs-estilo.js?v=382';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=382';
-import { showToast } from '../ui/toast.js?v=382';
-import { getPreview } from '../api/preview-providers.js?v=382';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=382';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=382';
-import { openTrackCard } from './track-card.js?v=382';
-import { openAlbumCard } from './album-card.js?v=382';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=382';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=382';
-import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=382';
+} from '../util/recs-estilo.js?v=383';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=383';
+import { showToast } from '../ui/toast.js?v=383';
+import { getPreview } from '../api/preview-providers.js?v=383';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=383';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=383';
+import { openTrackCard } from './track-card.js?v=383';
+import { openAlbumCard } from './album-card.js?v=383';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=383';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=383';
+import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=383';
 import {
   artistasOcultos as hiddenArtists,
   alternarArtistaOculto,
   artistaEstaOculto,
-} from './artistas-ocultos.js?v=382';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=382';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=382';
+} from './artistas-ocultos.js?v=383';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=383';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=383';
 
 // Iconos de las dos fichas. Los mismos trazos que usa la tarjeta compartida.
 // Mismos trazos que el ojo de discover-common.js (v=165), acá con 14px para
@@ -561,8 +561,8 @@ function filaHtml(t) {
       </div>
       <div class="recs-row-actions">
         <button type="button" class="sc-btn sc-play${sonando ? ' playing' : ''}" data-accion="play"
-                title="${pausa ? 'Parar el preview' : 'Preview de 30 s — no suma reproducciones'}"
-                aria-label="${pausa ? 'Parar preview' : 'Preview'}">${pausa ? iconoPausa(14) : iconoPlay(14)}</button>
+                title="${pausa ? 'Pausar el preview' : 'Preview de 30 s — no suma reproducciones'}"
+                aria-label="${pausa ? 'Pausar preview' : 'Preview'}">${pausa ? iconoPausa(14) : iconoPlay(14)}</button>
         <button type="button" class="sc-btn" data-accion="ficha" title="Ver la ficha del tema" aria-label="Ficha del tema">${iconoFicha(14)}</button>
         ${t.album ? `<button type="button" class="sc-btn" data-accion="album" title="Ver la ficha del álbum" aria-label="Ficha del álbum">${iconoDisco(14)}</button>` : ''}
       </div>

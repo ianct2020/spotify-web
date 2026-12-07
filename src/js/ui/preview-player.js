@@ -63,8 +63,9 @@ let currentProvider = null;    // 'itunes' | 'deezer' | 'spotify-embed' | null
 // suena nada miente igual que el que se queda en ▶.
 let audioPlaying = false;
 let pill = null;
-// La pausa la pidió el usuario con el botón del pill (o la retomó con el ▶ de
-// la tarjeta). Distinto de un `pause`/`waiting` del navegador.
+// La pausa la pidió el usuario con el botón del pill o, desde v=383, con el ⏸ de
+// la tarjeta fijada (y la retoma el ▶ de cualquiera de los dos). Distinto de un
+// `pause`/`waiting` del navegador.
 let pausadoPorUsuario = false;
 
 // --- estado de hover (para hover-play con debounce) ---
@@ -308,9 +309,20 @@ function reanudar() {
   });
 }
 
+// ¿Hay un audio nuestro que se pueda pausar? (No el embed, que es un iframe ajeno, ni sin `src`.)
+function hayAudioPausable() {
+  return !!currentKey && currentProvider !== 'spotify-embed' && !!audio.getAttribute('src');
+}
+
 function alternarPausa() {
-  if (!currentKey || currentProvider === 'spotify-embed' || !audio.getAttribute('src')) return;
+  if (!hayAudioPausable()) return;
   if (pausadoPorUsuario) { reanudar(); return; }
+  pausar();
+}
+
+// (v=383, tanda 147) La pausa del usuario, en un solo lugar: la usan el ⏸ del pill (`alternarPausa`) y el ⏸ de la
+// tarjeta fijada (`togglePreview`). Emite lo de siempre por el listener de `pause`: la misma clave y `playing: false`.
+function pausar() {
   pausadoPorUsuario = true;
   // Pausar es un gesto explícito, como el clic en el ▶: fija el preview, así
   // que sacar el mouse de la tarjeta ya no lo corta.
@@ -654,8 +666,8 @@ function isPlayingAudio() {
 
 // Toggle por click. `getter` es async y devuelve { url, label, provider, type }
 // o null (compatible con la firma vieja { url, label } — asume type='audio').
-// Devuelve: true = arrancó (o quedó fijado), false = lo paró (ya estaba), null
-// = no hay preview.
+// Devuelve: true = arrancó (o quedó fijado, o siguió de la pausa), false = lo
+// pausó o lo paró (ya estaba; desde v=383 pausa si puede), null = no hay preview.
 //
 // Si lo que está sonando es ESTE mismo `key` pero todavía no está fijado
 // —llegó por hover, no por un click anterior—, el click no lo para: lo fija.
@@ -669,7 +681,15 @@ async function togglePreview(key, getter) {
     // porque `playing` es false) SIGUE: parar ahí sería hacer lo contrario de
     // lo que dice el botón. Devuelve true, que ya significa «arrancó».
     if (pausadoPorUsuario) { lockedKey = key; hoverStartedKey = null; reanudar(); return true; }
-    if (lockedKey === key) { stopPreview(); return false; }
+    // (v=383, tanda 147) Sonando y fijado, el ⏸ de la tarjeta PAUSA como el del pill: el pill se queda, la barra
+    // también, y el ▶ de la rama de arriba lo sigue desde ahí. Devuelve false, que las tarjetas pintan como ▶.
+    // Con el embed (no hay nada nuestro que pausar) o todavía buscando, para como hasta v=382. «Buscando» es el
+    // `.loading` del pill y no «sin `src`»: mientras busca, el `<audio>` conserva el `src` del preview anterior.
+    if (lockedKey === key) {
+      if (hayAudioPausable() && !pill?.classList.contains('loading')) pausar();
+      else stopPreview();
+      return false;
+    }
     lockedKey = key;
     hoverStartedKey = null;
     return true;
