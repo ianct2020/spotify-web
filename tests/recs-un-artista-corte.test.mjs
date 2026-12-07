@@ -37,7 +37,8 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 // sacado corriendo ESTE test con `RAIZ_T141` apuntando a un `git worktree` de c627756 (tanda 141).
 const HASH_SIN_ERROR_C627756 = 'f32bf9375684b72765cfc225e7d2c00b15f988545d4b9f41cd75b78352664507';
 // `sha256sum` de las dos hojas en c627756: esta tanda no toca ninguna.
-const SHA_MAIN_CSS = '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07';
+// T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
+const SHA_MAIN_CSS = '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976';
 // T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
 // El anterior era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
 const SHA_COMPONENTS_CSS = 'b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5';

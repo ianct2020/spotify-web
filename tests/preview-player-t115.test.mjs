@@ -192,7 +192,9 @@ comprobar('E4 la transición de la barra cuelga de .preview-pill-anim (la decide
 comprobar('E5 ninguna regla nueva usa prefers-reduced-motion para la barra', !/prefers-reduced-motion[^{]*\{[^}]*preview-pill-progress/.test(comp));
 const shaMain = createHash('sha256').update(readFileSync(join(RAIZ, 'src/css/main.css'))).digest('hex');
 // De v=356 a v=360 fue 409e0503…; la tanda 120 (v=361) cambió las reglas del chip elegido de `#wrapped`, y nada del pill.
-igual('E6 main.css no se tocó (sha256 de v=363)', shaMain, '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07');
+// T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de W-Three).
+// El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
+igual('E6 main.css no se tocó (sha256 de v=385)', shaMain, '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976');
 
 console.log(`preview-player-t115: ${ok} asserts OK · ${fallos} fallos (de ${ok + fallos})`);
 process.exit(fallos ? 1 : 0);

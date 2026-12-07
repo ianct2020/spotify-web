@@ -309,7 +309,10 @@ for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.cs
     comprobar('8 la regla mezcla --color-error con --color-text y nada más', /\{ color: color-mix\(in srgb, var\(--color-error\) 75%, var\(--color-text\)\); \}/.test(reglas[0] || ''));
     hoy = hoy.replace(BLOQUE_T144, '');
   }
-  igual(`8 src/css/${f} como en ${BASE}${f === 'components.css' ? ' (sin la regla de la T144)' : ' byte a byte'}`, sha(hoy), sha(deBase(`src/css/${f}`)));
+  // T149 (v=385): main.css suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de
+  // W-Three). Se compara sin ese bloque: lo demás, byte a byte.
+  if (f === 'main.css') hoy = hoy.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '');
+  igual(`8 src/css/${f} como en ${BASE}${f === 'components.css' ? ' (sin la regla de la T144)' : f === 'main.css' ? ' (sin el bloque de la T149)' : ' byte a byte'}`, sha(hoy), sha(deBase(`src/css/${f}`)));
 }
 igual(`8 api/preview-providers.js byte a byte como en ${BASE}`, sha(readFileSync(join(RAIZ, 'src/js/api/preview-providers.js'))), sha(deBase('src/js/api/preview-providers.js')));
 const textoHoy = readFileSync(join(RAIZ, 'src/js/ui/preview-player.js'), 'utf8');

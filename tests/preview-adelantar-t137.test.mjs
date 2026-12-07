@@ -275,7 +275,9 @@ comprobar('11i la pista tiene cursor de mano', /\.preview-pill \.preview-pill-pr
 comprobar('11j foco visible: contorno de 2 px del acento en la barra', /\.preview-pill \.preview-pill-progress:focus-visible[^{]*\{[^}]*outline:\s*2px solid (var\(--color-accent\)|color-mix\(in srgb, var\(--color-accent\))/.test(comp));
 comprobar('11k ninguna regla de la barra usa prefers-reduced-motion', !/prefers-reduced-motion[^{]*\{[^}]*preview-pill-progress/.test(comp));
 const shaMain = createHash('sha256').update(readFileSync(join(RAIZ, 'src/css/main.css'))).digest('hex');
-igual('11l main.css byte a byte (sha256 de e1a10cb)', shaMain, '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07');
+// T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de W-Three).
+// El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
+igual('11l main.css byte a byte (sha256 de v=385)', shaMain, '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976');
 
 console.log(`preview-adelantar-t137: ${ok} asserts OK · ${fallos} fallos (de ${ok + fallos})`);
 process.exit(fallos ? 1 : 0);

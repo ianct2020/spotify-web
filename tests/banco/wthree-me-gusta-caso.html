@@ -1,0 +1,81 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco wthree-me-gusta — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `wthree-me-gusta.html` (tanda 149, v=385) ────────────
+//
+// Parte de `historial-caido-caso.html?vista=wthree` (v=354, sin tocarlo): la app ENTERA como el owner, contra la Spotify simulada, con una
+// playlist «w three» INVENTADA configurada y el historial del owner sembrado en su caché (vacío e inventado: la app no pide ningún JSON
+// de `/data/`, y si lo pidiera se contesta 404 y queda anotado). Los me gusta inventados (`wthree-me-gusta-datos.mjs`) van sembrados en
+// la caché. Lo nuevo frente a aquel caso: `/albums/<id>/tracks` (el tracklist del modal, con una pista SIN like) y `PUT /me/library`
+// (contesta 200 vacío, como Spotify; la anota el simulador en `escrituras`). Arranca en `#home`; el banco madre lo lleva a `#wthree`.
+
+import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { PLAYLIST_ID, PLAYLIST_NOMBRE, PISTAS_PLAYLIST, itemPlaylist, LIKES, tracklistDe } from '/banco/wthree-me-gusta-datos.mjs';
+
+window.__errores = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const UID = HISTORY_OWNER_ID;
+const sim = instalarRedSimulada();
+window.__sim = sim;
+sim.ruta('GET', /^\/me$/, () => ({ id: UID, display_name: 'Banco' }));
+localStorage.setItem('fonoteca_last_user_id', UID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+sim.ruta('GET', new RegExp(`^/playlists/${PLAYLIST_ID}\\?`), () => ({ id: PLAYLIST_ID, name: PLAYLIST_NOMBRE, owner: { id: UID }, snapshot_id: 't149s1', tracks: { total: PISTAS_PLAYLIST.length } }));
+sim.ruta('GET', new RegExp(`^/playlists/${PLAYLIST_ID}/items`), () => ({ items: PISTAS_PLAYLIST.map(itemPlaylist), total: PISTAS_PLAYLIST.length, limit: 100, offset: 0, next: null }));
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [], total: 0, limit: 50, offset: 0, next: null }));
+sim.ruta('GET', /^\/me\/tracks/, () => ({ items: [], next: null, total: 0 }));
+sim.ruta('GET', /^\/albums\/[A-Za-z0-9]+\/tracks/, ({ ruta }) => {
+  const items = tracklistDe(ruta.split('/')[2].split('?')[0]);
+  return { items, next: null, total: items.length };
+});
+sim.ruta('PUT', /^\/me\/library\?uris=/, () => ({}));
+
+// `/data/*`: 404 y anotado. El historial va sembrado; ningún JSON del repo.
+window.__datosAjenos = [];
+const debajo = window.fetch;
+window.fetch = async (entrada, opciones = {}) => {
+  const url = typeof entrada === 'string' ? entrada : (entrada instanceof URL ? entrada.href : entrada.url);
+  const abs = new URL(url, location.href);
+  if (abs.origin === location.origin && /\/data\//.test(abs.pathname)) {
+    window.__datosAjenos.push(abs.pathname);
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  }
+  return debajo(url === entrada ? entrada : url, opciones);
+};
+window.Chart = class { destroy() {} resize() {} update() {} };
+
+const { prefKey } = await import('/js/storage.js');
+localStorage.setItem(prefKey('fonoteca_anim_v1'), 'nunca');
+localStorage.setItem(prefKey('wthree_playlist_id'), PLAYLIST_ID);
+localStorage.setItem(prefKey('wthree_playlist_name'), PLAYLIST_NOMBRE);
+const { idbDel, idbSetCached } = await import('/js/idb.js');
+await anclar(idbDel(`playlist_items_${PLAYLIST_ID}`));
+await anclar(idbSetCached('all_liked_tracks', LIKES, null));
+const { OWNER_KEYS } = await import('/js/history-keys.js');
+const SIEMPRE = 100 * 365 * 24 * 60;
+await anclar(idbSetCached(OWNER_KEYS.stats, { version: 1, years: [{ year: 2024 }], top_albums_all_time: [] }, SIEMPRE));
+await anclar(idbSetCached(OWNER_KEYS.listened, { version: 1, criteria: 't149', years: [] }, SIEMPRE));
+await anclar(idbSetCached(OWNER_KEYS.plays, { tracks: {}, albums: [] }, SIEMPRE));
+await anclar(idbSetCached(OWNER_KEYS.detail, { tracks: {} }, SIEMPRE));
+
+// `?ruta=%23wthree` arranca directo en esa ruta (para volcar el DOM a mano); sin él, `#home`.
+const q = new URLSearchParams(location.search);
+location.hash = q.get('ruta') || '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && (q.get('ruta') || document.querySelector('.home-card')), { que: 'que la app arranque', vueltas: 4000 });
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+window.__listo = true;
+</script>
+</body></html>

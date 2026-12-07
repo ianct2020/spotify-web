@@ -215,7 +215,8 @@ let apiVieja = '';
 try { apiVieja = execFileSync('git', ['-C', repo, 'show', '6b1087b:src/js/api.js'], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
 ok(!!textoDe(apiVieja, 'getSavedAlbums') && textoDe(apiTexto, 'getSavedAlbums') === textoDe(apiVieja, 'getSavedAlbums'), '7: getSavedAlbums, su paginado, su tope y su TTL, iguales que en 6b1087b (texto)');
 const sha = (p) => createHash('sha256').update(readFileSync(p)).digest('hex');
-ok(sha(join(raiz, 'src', 'css', 'main.css')) === '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07', '7: main.css igual byte a byte');
+// T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
+ok(sha(join(raiz, 'src', 'css', 'main.css')) === '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976', '7: main.css igual byte a byte');
 // (tanda 137, con el OK de Ian del 20/11) El hash es el de `components.css` de v=374: la 137 le agregó las reglas de la barra del pill.
 // (tanda 139, con el OK de Ian del 27/11) Ahora el de v=376: la 139 le agregó las reglas de «📚 Por escuchar» a pantalla completa.
 // T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).

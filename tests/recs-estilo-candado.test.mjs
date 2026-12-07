@@ -236,7 +236,10 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   // T144 (v=381): `components.css` suma UNA regla, el color del motivo del fallo en el pill de error (autorizada por Ian el
   // 29/11). Se compara sin ese bloque (el comentario y la regla): el resto, byte a byte como en la base.
   const sinT144 = (f, s) => (f === 'components.css' ? s.replace(/\/\* \(v=381, tanda 144\) El motivo del fallo en el pill de error\.[\s\S]*?\*\/\n\.preview-pill\.preview-pill-error \.preview-pill-main \.preview-pill-provider \{[^}]*\}\n/, '') : s);
-  const distintas = hojas.filter((f) => sha(sinT144(f, leer('src/css/' + f))) !== sha(deBase('src/css/' + f)));
+  // T149 (v=385): `main.css` suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de
+  // W-Three). Se compara sin ese bloque: el resto, byte a byte.
+  const sinT149 = (f, s) => (f === 'main.css' ? s.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '') : s);
+  const distintas = hojas.filter((f) => sha(sinT149(f, sinT144(f, leer('src/css/' + f)))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

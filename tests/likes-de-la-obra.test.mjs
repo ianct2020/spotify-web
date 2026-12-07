@@ -301,7 +301,10 @@ const trozoRemix = (t) => (t.match(/const REMIX_TAIL =[\s\S]*?;\n/) || [''])[0];
 const si = fuente('js/util/song-identity.js'), siBase = deBase('js/util/song-identity.js');
 ok(trozoSongKey(si) && sha(trozoSongKey(si)) === sha(trozoSongKey(siBase)), `songKey: el mismo sha256 que en ${BASE} (${sha(trozoSongKey(si)).slice(0, 12)}…)`);
 ok(trozoRemix(si) && sha(trozoRemix(si)) === sha(trozoRemix(siBase)), `REMIX_TAIL: el mismo sha256 que en ${BASE} (${sha(trozoRemix(si)).slice(0, 12)}…)`);
-ok(sha(fuente('css/main.css')) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE}`);
+// T149 (v=385): main.css suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de W-Three).
+// Se compara sin ese bloque: lo demás, byte a byte.
+const sinT149 = (t) => t.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '');
+ok(sha(sinT149(fuente('css/main.css'))) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE} (sin el bloque de la T149)`);
 
 console.log(`\n${bien} asserts OK · ${mal} fallos`);
 process.exit(mal ? 1 : 0);

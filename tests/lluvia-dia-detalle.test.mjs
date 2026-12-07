@@ -61,7 +61,8 @@ const SHA = {
     'e35bc9c84c0197f90dbb2c6a227281b186878e5334359c4183bba623cef32018',
     '818a7f2d4b40b4e04e1be59e76d367d2fa3ccc6b470314fadba89af5ce328382',
   ],
-  mainCss: '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07',
+  // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a878…5693849fecf07.
+  mainCss: '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976',
 };
 
 console.log(`raíz bajo prueba: ${RAIZ}`);

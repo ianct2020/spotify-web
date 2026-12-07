@@ -1,5 +1,51 @@
 # spotify-web — Notas técnicas
 
+## Añadir a me gusta desde el modal de W-Three (tanda 149, v=385)
+
+En el modal de un álbum de `#wthree`, la celda ♥ de una pista **sin like y con id** es ahora un botón,
+`<button class="wthree-track-like wt-like-btn" data-like-id aria-pressed>`, con el corazón **hueco**. Lo pinta `celdaCorazon(t)` en
+su tercera salida. Marcarla deja el corazón hueco en el acento (mezclado un 20 % hacia `--color-text`) y le pone a la fila
+`.wthree-track-sumar` (un `outline` del acento por dentro: no gasta alto ni pisa el `box-shadow` de las sugeridas). El pie suma
+`#wt-like` («Añadir 1 a me gusta» / «Añadir N a me gusta», `btn btn-secondary`, `hidden` sin marcas), entre `#wt-unlike` y `#wt-save`.
+Al apretarlo: `confirmModal('Añadir a tus me gusta', …)` («Esto NO guarda el álbum…»), y `anadirLikes(entradas, { origen: '#wthree' })`
+de `api.js`, con las entradas en la forma de la caché y `album: { id, name, images }`. El id es `a.albumId`, y si falta (los «Sin
+picks»), `idLocalDelAlbum()` sobre el índice de me gusta, 0 peticiones. Al terminar bien: toast verde, la fila pasa a `liked =
+likedById = true` y su celda al **mismo** botón de quitar que pinta `celdaCorazon`, el «♥ N en me gusta» del meta se reescribe (también
+desde 0, detrás de «en w-three») y se rehacen `likedIndex` y `renderBuckets`. Si tira: toast rojo «No se pudieron añadir a me gusta: …»,
+las marcas se quedan.
+
+- **Sin id**: el `<span>` vacío de siempre. **La «otra versión»** (`liked` sin `likedById`): el `<span>` con su título, sin «añadir»
+  (sería un duplicado de otra edición, la regla de v=371). **El like propio**: el botón de quitar de siempre.
+- **Por qué no se reusó `wireAnadirLikes`** (`album-card.js`): es otra UI (otra fila, otra barra, otro contador). Lo que se reusa es
+  la REGLA, `anadirLikes()` (la ruta, el lote de 40, la caché con la marca y la época de v=345/v=348). `wthree.js` sigue importando
+  de `album-card.js` solo `openAlbumCard`, y no usa `.album-modal-like-add` (la regla de v=219: el look se copió en `main.css`).
+- **El botón de quitar de una fila recién añadida se RECONECTA**, no hay delegación: `wireQuitarLikes` devuelve `{ pintarBoton,
+  conectar }` y la función nueva, `wireAnadirLikesWthree`, llama a `conectar(nuevo)`. Así los botones de siempre se conectan
+  exactamente como en v=384.
+- **Las dos marcas conviven** y cada botón escribe solo las suyas. Comparten un objeto `escritura = { activa, repintar }`: mientras uno
+  escribe, el otro queda `disabled`. **Dos clics = una escritura** (la bandera se pone en el mismo paso del clic, antes de la
+  confirmación). Con el modal cerrado o fuera de la ruta y la escritura en vuelo, la escritura termina pero no se toca el DOM ni se
+  muestran toasts (`isConnected` después del `await`, v=174). `likedIndex` se rehace igual.
+- **No cambió**: quitar de me gusta (el mismo `borrarLikesVerificado`, la misma confirmación), el «+» de añadir a una playlist, el
+  pick y «Guardar cambios», ni el modal con todas las pistas ya likeadas (su HTML es el de 6d453c2).
+- **Contraste del corazón** contra la fila (sin marcar / marcada): Violeta 5,83/4,00, Ámbar 5,64/6,71, Aguamarina 5,67/9,22, Papel
+  5,99/7,45; el peor, Violeta marcada, 4,00. Con el acento puro, Violeta marcada daba 2,89: por eso la mezcla. ⚠️ El ♥ LLENO de
+  siempre (`.wthree-track-like`, acento puro) da esos mismos 2,89 en Violeta: viene de antes y no se tocó (en `PENDIENTES.md`).
+- **Costo**: `ceil(N/40)` `PUT /me/library` al confirmar, 0 al cancelar (ver la tabla de costos).
+
+Guardas: **`tests/wthree-anadir-likes-t149.test.mjs`** (`RAIZ_T149`). Carga el `wthree.js` REAL como `data:`, con un `export` de
+`openAlbumModal` agregado, con `dobles/loader-t110.mjs` y un DOM mínimo nuevo, `tests/dobles/dom-mini-t149.mjs` (no hay jsdom ni
+red). `anadirLikes` es un doble que registra y corre el `anadirLikes` REAL extraído de `api.js`. Contra 6d453c2 da rojo en **58 de
+86**; verde, **86 de 86**. La conservación compara contra el `wthree.js` de 6d453c2 sacado con `git show`. La otra guarda es el
+banco **`tests/banco/wthree-me-gusta.html`** (+ `-caso.html` y `-datos.mjs`, en `prepush`), con las puertas A-E: la app entera como
+el owner, con una «w three» inventada. Contra 6d453c2 dio **3 de 3 rojas** en B (no hay botón); con v=385, **10 de 10 verdes**,
+con 3.348-3.689 ms de reloj virtual. Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres).
+Cambió a propósito, con su comentario «T149»: el `sha256` de `main.css`, de `3f96a878…` a `0e12cfec…`, en `preview-adelantar-t137`,
+`preview-player-t115`, `tamano-fijo-t130`, `lluvia-dia-detalle`, `ficha-artista-play`, `skips-pill-t138`, `likes-sin-cargar`,
+`guardar-tira-biblioteca`, `recs-un-artista-corte` y `preview-siguiente-t136`. En `likes-de-la-obra`, `preview-pill-t144` y
+`recs-estilo-candado`, que comparan contra un commit viejo, se compara sin el bloque T149. El doble a mano
+`dobles/catch-92b-wthree-doble.mjs` suma `anadirLikes` (sin red).
+
 ## Mientras busca, el anterior se calla (tanda 148, v=384)
 
 Al tocar el ▶ de OTRA tarjeta (`togglePreview`, la rama de una clave nueva), el preview anterior, sonando o en pausa, se corta
@@ -6334,6 +6380,7 @@ fila sobrevivió así desde que se armó la tabla.
 | `#byartist` | **0** | **0** | — | — | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |
 | `#wthree` | **45** `/playlists/{id}/items` | **~15** | snapshot + págs. de «w three» + **la playlist de ocultos entera** | pistas de la playlist **y nº de ocultos** | **medida en vivo el 2026-10-04** |
 | ↳ y el código lo explica | 1 + ceil(W/100) **+ 2 + ceil(H/100)** | ídem | `31` de «w three» + **14 de ocultos** = los 45 medidos | ídem | leída del código |
+| ↳ **al confirmar «Añadir N a me gusta»** en el modal de un álbum (v=385): **`ceil(N/40)` `PUT /me/library?uris=`**, 0 lecturas. «Cancelar», Escape o clic afuera: **0**. Abrir el modal cuesta lo mismo que en v=384 (el tracklist) | — | — | `anadirLikes()` (`api.js`): el `PUT` de a 40 y la caché de me gusta al día, sin pedir nada | **N** = pistas marcadas | **medida en el banco el 2026-12-07** (`tests/banco/wthree-me-gusta.html`, puertas A, C y D): confirmar 1 pista = exactamente 1 `PUT /me/library?uris=spotify%3Atrack%3A<id>`; «Cancelar» = 0; abrir `#wthree` y el modal, las mismas peticiones que con 6d453c2 |
 | `#genre` | **1 `/me`** (+1 del arranque = **2**) | ídem | `renderStartScreen()` → `cargarEtiquetas(await getCurrentUserId())` (v=312: las etiquetas viven en IndexedDB por usuario) | **fijo** | **medida en el banco el 2026-10-16** (`tests/banco/generos-cache.html`, Spotify, Last.fm, MusicBrainz y stats.fm simulados): abrir = 2 `GET /me` (el del arranque y el de la vista) y nada más; contra el `src/` de v=311, 1. **0** a los tres terceros. En vivo, no |
 | ↳ lo que decía antes: **0/0**, «confirmada el 2026-10-08: su `getCurrentUserId()` está en `handleExport()` (`:252`), que cuelga de un botón» | | | era cierto hasta v=311 | | |
 | **Descubrir** | | | | | |

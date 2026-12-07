@@ -13,9 +13,9 @@
 //
 // Devuelve la misma forma que los JSONs del repo (mismos `version` numbers).
 
-import { isJunkTrack } from './util/junk.js?v=384';
-import { songKey } from './util/song-identity.js?v=384';
-import { PRIMER_SKIPPED_TRUE } from './util/corte-saltos.js?v=384';
+import { isJunkTrack } from './util/junk.js?v=385';
+import { songKey } from './util/song-identity.js?v=385';
+import { PRIMER_SKIPPED_TRUE } from './util/corte-saltos.js?v=385';
 
 // ---- Configuración (igual a gen-stats.py) ----
 const MIN_MS = 30000;

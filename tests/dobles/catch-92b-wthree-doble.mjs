@@ -3,6 +3,8 @@ const s = () => globalThis.__T92B_WTHREE;
 const sinRed = async () => { throw Error('red prohibida'); };
 export const spotifyFetch = sinRed, addTracksToPlaylist = sinRed, removeTracksFromPlaylist = sinRed;
 export const reorderPlaylistItems = sinRed, removeLikedTracks = sinRed, checkLibraryContains = sinRed;
+// T149 (v=385): `wthree.js` importa también `anadirLikes` (añadir a me gusta desde el modal). Sin red, como los otros escritores.
+export const anadirLikes = sinRed;
 export const getAllPlaylistItems = async () => { s().playlistCalls++; return []; };
 export const getAllUserPlaylists = async () => [];
 export const getCachedPlaylistItems = () => [], updatePlaylistItemsCache = () => {};

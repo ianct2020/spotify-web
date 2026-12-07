@@ -2,7 +2,7 @@
 // por álbum). Muestra qué álbumes ya tienen picks, cuántos, y cuáles te faltan.
 // Ordenado por álbumes más escuchados primero para priorizar tu tiempo.
 
-import { spotifyFetch, getAllPlaylistItems, getAllUserPlaylists, addTracksToPlaylist, removeTracksFromPlaylist, reorderPlaylistItems, getCachedPlaylistItems, updatePlaylistItemsCache, getBestAvailableLikes, removeLikedTracks, checkLibraryContains } from '../api.js';
+import { spotifyFetch, getAllPlaylistItems, getAllUserPlaylists, addTracksToPlaylist, removeTracksFromPlaylist, reorderPlaylistItems, getCachedPlaylistItems, updatePlaylistItemsCache, getBestAvailableLikes, removeLikedTracks, checkLibraryContains, anadirLikes } from '../api.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { patchPlaylistItems, buildCachedItem } from '../util/playlist-cache-patch.js';
 import { loadHistoryStats, loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js';
@@ -762,6 +762,7 @@ async function openAlbumModal(a) {
       </div>
       <div class="wt-footer">
         <button class="btn btn-danger" id="wt-unlike" hidden></button>
+        <button class="btn btn-secondary" id="wt-like" hidden></button>
         <button class="btn btn-primary" id="wt-save" disabled>Cargando…</button>
       </div>
     </div>
@@ -897,7 +898,12 @@ async function openAlbumModal(a) {
   saveBtn.disabled = false;
 
   wireAnadirAPlaylist(body, trackData, a);
-  wireQuitarLikes(overlay, body, trackData, a, metaEl);
+  // T149 (v=385): quitar y añadir a me gusta comparten `escritura`: mientras uno
+  // escribe en Spotify, el botón del otro queda deshabilitado.
+  const escritura = { activa: null, repintar: () => {} };
+  const quitar = wireQuitarLikes(overlay, body, trackData, a, metaEl, escritura);
+  const anadir = wireAnadirLikesWthree(overlay, body, trackData, a, metaEl, escritura, quitar);
+  escritura.repintar = () => { quitar.pintarBoton(); anadir?.pintarBoton(); };
 
   const orderPanel = overlay.querySelector('#wt-order-panel');
 
@@ -1132,6 +1138,14 @@ function celdaCorazon(t) {
   if (t.liked) {
     return `<span class="wthree-track-like" title="Tienes otra versión de este tema en me gusta" aria-label="Otra versión en me gusta">${HEART_SVG}</span>`;
   }
+  // T149 (v=385): sin like y con id, el ♥ HUECO es un botón que la marca para
+  // AÑADIRLA; se confirma en el pie («Añadir N a me gusta»). Clase propia
+  // (`wt-like-btn`), no la de la ficha de álbum (v=219). Sin id no hay nada que
+  // likear: queda la celda vacía de siempre. La «otra versión» de arriba no se
+  // ofrece: sería un duplicado de otra edición (la regla de v=371).
+  if (t.id) {
+    return `<button type="button" class="wthree-track-like wt-like-btn" data-like-id="${t.id}" title="No está en tus me gusta · haz clic para marcarla y añadirla" aria-label="Marcar «${escapeHtml(t.name)}» para añadirla a me gusta" aria-pressed="false">${HEART_SVG}</button>`;
+  }
   return '<span class="wthree-track-like" aria-hidden="true"></span>';
 }
 
@@ -1185,18 +1199,22 @@ function marcarAnadida(btn, t, res) {
   btn.closest('.wthree-track')?.classList.add('wthree-track-anadida');
 }
 
-function wireQuitarLikes(overlay, body, trackData, a, metaEl) {
+// T149: devuelve `{ pintarBoton, conectar }`. `conectar(btn)` engancha un botón
+// de quitar que nace DESPUÉS de abrir el modal (el de una pista recién añadida
+// a me gusta); se reconecta ese botón y no se pasó a delegación, para que los
+// de siempre se conecten exactamente como hasta v=384.
+function wireQuitarLikes(overlay, body, trackData, a, metaEl, escritura = { activa: null, repintar() {} }) {
   const boton = overlay.querySelector('#wt-unlike');
   const marcadas = new Set();
 
   const pintarBoton = () => {
     const n = marcadas.size;
     boton.hidden = n === 0;
-    boton.disabled = false;
+    boton.disabled = !!escritura.activa;
     boton.textContent = n === 1 ? 'Quitar 1 de me gusta' : `Quitar ${n} de me gusta`;
   };
 
-  body.querySelectorAll('.wt-unlike-btn').forEach(btn => {
+  const conectar = (btn) => {
     btn.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
@@ -1210,9 +1228,11 @@ function wireQuitarLikes(overlay, body, trackData, a, metaEl) {
       btn.closest('.wthree-track')?.classList.toggle('wthree-track-sacar', on);
       pintarBoton();
     });
-  });
+  };
+  body.querySelectorAll('.wt-unlike-btn').forEach(conectar);
 
   boton.onclick = async () => {
+    if (escritura.activa) return;
     const filas = trackData.filter(t => marcadas.has(t.id));
     const n = filas.length;
     if (!n) return;
@@ -1225,6 +1245,9 @@ function wireQuitarLikes(overlay, body, trackData, a, metaEl) {
       n === 1 ? 'Quitar de me gusta' : `Quitar las ${n}`,
     );
     if (!ok) return;
+    if (escritura.activa) return;
+    escritura.activa = 'quitar';
+    escritura.repintar();
     boton.disabled = true;
     boton.textContent = 'Quitando…';
     const ids = filas.map(t => t.id);
@@ -1239,10 +1262,14 @@ function wireQuitarLikes(overlay, body, trackData, a, metaEl) {
         motivoSinGuarda: 'no es un dedup: Ian quita de me gusta pistas concretas de un álbum que está clasificando, y quedarse sin ninguna copia es lo pedido',
       });
     } catch (err) {
+      escritura.activa = null;
       showToast('No se pudieron quitar de me gusta: ' + err.message, 'error');
+      escritura.repintar();
       pintarBoton();
       return;
     }
+    escritura.activa = null;
+    escritura.repintar();
     showToast(n === 1 ? `«${filas[0].name}» ya no está en tus me gusta` : `${n} canciones fuera de tus me gusta`, 'success');
 
     // La fila lo refleja al instante: sin corazón y sin botón.
@@ -1269,6 +1296,136 @@ function wireQuitarLikes(overlay, body, trackData, a, metaEl) {
     const content = document.getElementById('wthree-content');
     if (content) renderBuckets(content);
   };
+
+  return { pintarBoton, conectar };
+}
+
+// ── Añadir a me gusta desde el modal (tanda 149, v=385) ────────────────────
+//
+// La simétrica de `wireQuitarLikes`: el ♥ hueco de una pista sin like la MARCA,
+// y «Añadir N a me gusta» del pie las escribe en lote, después de confirmar.
+// 🔴 No es `wireAnadirLikes` de `album-card.js` (otra UI, otra fila): lo que se
+// reusa es la REGLA, `anadirLikes()` de `api.js` (`PUT /me/library?uris=` de a
+// 40 y la caché de me gusta al día, con la marca y la época de v=345/v=348).
+function wireAnadirLikesWthree(overlay, body, trackData, a, metaEl, escritura, quitar) {
+  const boton = overlay.querySelector('#wt-like');
+  if (!boton) return null;
+  const marcadas = new Set();
+
+  const pintarBoton = () => {
+    const n = marcadas.size;
+    boton.hidden = n === 0;
+    boton.disabled = !!escritura.activa;
+    boton.textContent = n === 1 ? 'Añadir 1 a me gusta' : `Añadir ${n} a me gusta`;
+  };
+
+  body.querySelectorAll('.wt-like-btn').forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      // La fila es un <label>: sin preventDefault el clic tilda el pick (v=164).
+      e.preventDefault();
+      e.stopPropagation();
+      if (escritura.activa === 'anadir') return;
+      const id = btn.dataset.likeId;
+      if (!id) return;
+      if (marcadas.has(id)) marcadas.delete(id); else marcadas.add(id);
+      const on = marcadas.has(id);
+      // Marcada: el corazón sigue HUECO (todavía no es tuya), en el acento.
+      btn.setAttribute('aria-pressed', String(on));
+      btn.title = on
+        ? 'Marcada para añadir a me gusta · haz clic para desmarcarla'
+        : 'No está en tus me gusta · haz clic para marcarla y añadirla';
+      btn.closest('.wthree-track')?.classList.toggle('wthree-track-sumar', on);
+      pintarBoton();
+    });
+  });
+
+  boton.onclick = async () => {
+    if (escritura.activa) return;
+    const filas = trackData.filter(t => t.id && marcadas.has(t.id));
+    const n = filas.length;
+    if (!n) return;
+    // Dos clics = una escritura: la bandera se pone en el mismo paso del clic.
+    escritura.activa = 'anadir';
+    escritura.repintar();
+    const detalle = n === 1
+      ? `«${escapeHtml(filas[0].name)}» — ${escapeHtml(a.artist)}`
+      : `${n} canciones de «${escapeHtml(a.name)}»`;
+    const ok = await confirmModal(
+      'Añadir a tus me gusta',
+      `Vas a añadir <strong>${detalle}</strong> a tus me gusta en Spotify. Esto NO guarda el álbum: te deja las canciones sueltas entre tus likes, y para deshacerlo hay que quitarles el corazón.`,
+      n === 1 ? 'Añadir a me gusta' : `Añadir las ${n}`,
+    );
+    if (!ok) {
+      escritura.activa = null;
+      if (boton.isConnected) escritura.repintar();
+      return;
+    }
+    boton.disabled = true;
+    boton.textContent = 'Añadiendo…';
+    // La forma de la caché de me gusta, con el álbum adentro: sin `album` las
+    // vistas que agrupan por disco lo verían huérfano. `a.albumId` falta en los
+    // álbumes sin picks: el id sale entonces del caché de me gusta, como en
+    // `fetchAlbumTracks` (0 peticiones).
+    const albumId = a.albumId || (likedIndex?.albumIds ? idLocalDelAlbum(a, likedIndex.albumIds) : null) || null;
+    const entradas = filas.map(t => ({
+      added_at: new Date().toISOString(),
+      track: {
+        id: t.id,
+        uri: t.uri || `spotify:track:${t.id}`,
+        name: t.name,
+        artists: (t.artists && t.artists.length ? t.artists : [a.artist || ''])
+          .filter(Boolean).map(nombre => ({ id: null, name: nombre })),
+        album: { id: albumId, name: a.name, images: a.img ? [{ url: a.img }] : [] },
+      },
+    }));
+    try {
+      await anadirLikes(entradas, { origen: '#wthree' });
+    } catch (err) {
+      escritura.activa = null;
+      // El modal ya no está (cerrado o fuera de la ruta): no se toca su DOM (v=174).
+      if (!boton.isConnected) return;
+      showToast('No se pudieron añadir a me gusta: ' + err.message, 'error');
+      escritura.repintar();
+      return;
+    }
+    escritura.activa = null;
+    // Lo escrito es estado en Spotify y en la caché: el índice se rehace aunque
+    // el modal ya no esté.
+    likedIndex = null;
+    likedIndexPromise = null;
+    if (boton.isConnected) {
+      showToast(n === 1 ? `«${filas[0].name}» ya está en tus me gusta` : `${n} canciones añadidas a tus me gusta`, 'success');
+      // La fila pasa al MISMO botón de quitar que pinta `celdaCorazon` para un
+      // like de esta pista, conectado a `wireQuitarLikes`.
+      for (const t of filas) {
+        t.liked = true;
+        t.likedById = true;
+        marcadas.delete(t.id);
+        const btn = body.querySelector(`.wt-like-btn[data-like-id="${t.id}"]`);
+        btn?.closest('.wthree-track')?.classList.remove('wthree-track-sumar');
+        if (!btn) continue;
+        const caja = document.createElement('div');
+        caja.innerHTML = celdaCorazon(t);
+        const nuevo = caja.firstElementChild;
+        btn.replaceWith(nuevo);
+        quitar?.conectar(nuevo);
+      }
+      escritura.repintar();
+      // El «♥ N en me gusta» de la cabecera, también cuando antes era 0 (ahí no
+      // había nada que reemplazar: va detrás de «en w-three»).
+      const ahora = trackData.filter(t => t.liked).length;
+      const txt = metaEl.textContent;
+      metaEl.textContent = / · ♥ \d+ en me gusta/.test(txt)
+        ? txt.replace(/ · ♥ \d+ en me gusta/, ` · ♥ ${ahora} en me gusta`)
+        : txt.replace(/ en w-three/, ` en w-three · ♥ ${ahora} en me gusta`);
+    }
+    await ensureLikedIndex();
+    const content = document.getElementById('wthree-content');
+    if (content) renderBuckets(content);
+  };
+
+  pintarBoton();
+  return { pintarBoton };
 }
 
 // Devuelve `{ tracks, motivo }`. `motivo` es null si hay pistas; si no, dice POR

@@ -17,8 +17,8 @@
 // Los dos caminos PARAN en el primer `error`: el de un estilo desde v=369 y el de un artista desde
 // v=378 (tanda 141), que hasta entonces lo pintaba como «sin match».
 
-import { spotifyFetch } from '../api.js?v=384';
-import { limpiaParaQuery, titleMatches, artistMatches } from './track-match.js?v=384';
+import { spotifyFetch } from '../api.js?v=385';
+import { limpiaParaQuery, titleMatches, artistMatches } from './track-match.js?v=385';
 
 /**
  * @param {{ name: string, artist: string }} t   un top track de Last.fm

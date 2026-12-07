@@ -1,0 +1,251 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco wthree-me-gusta — añadir a me gusta desde el modal de W-Three</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 149, v=385) ─────────────────────────────────
+//
+// La app ENTERA (`wthree-me-gusta-caso.html`, uno por iframe, 1366×591) como el owner, con la Spotify simulada, la «w three» INVENTADA y
+// los me gusta sembrados (`wthree-me-gusta-datos.mjs`). Se abre `#wthree` y el modal del disco 1, cuyo tracklist trae una pista sin like.
+//
+//   A. Abrir `#wthree` y el modal: el modal pide el tracklist y nada más (lo mismo que en 6d453c2), y el meta es el de siempre.
+//   B. La pista sin like tiene el botón (`.wt-like-btn`); marcarla muestra «Añadir 1 a me gusta» y el pick NO se tilda.
+//   C. Confirmar = exactamente 1 `PUT /me/library?uris=spotify:track:<id>` y nada más a Spotify; la celda pasa al botón de quitar; el meta
+//      dice «♥ 4 en me gusta».
+//   D. «Cancelar» = 0 peticiones (otro iframe).
+//   E. El alto de las filas y del modal no cambia al tener el botón ni al marcarlo (el presupuesto de v=170), y el contraste del corazón
+//      sin marcar y marcado contra el fondo de la fila, en los cuatro presets, ≥ 3:1 (es un ícono): se dice el peor.
+//
+// `?medir=1` vuelca lo que ve SIN afirmar: así se mide el «antes» contra 6d453c2. `?solo=A,C` corre esas.
+// ⚠️ Todas las esperas van con `esperarReal` (ver PRESUPUESTO en `scripts/correr-banco.mjs`).
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { DISCO_1, SIN_LIKE, ESPERADO, PLAYLIST_ID } from '/banco/wthree-me-gusta-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const MEDIR = q.get('medir') === '1';
+const afirmar = (c, msg) => { if (!c && !MEDIR) throw new Error('BANCO: ' + msg); };
+const pasos = [];
+const progreso = (t) => { pasos.push(`${t} @${Math.round(performance.now())}`); document.getElementById('progreso').textContent = pasos.join(' · '); };
+// Con 20000 vueltas, una espera que no llega se come el reloj virtual entero y el banco sale «ausente», sin mensaje (pasó en el
+// primer intento de esta tanda): con 3000 la espera se agota antes y dice cuál fue.
+const VUELTAS = 3000;
+const SOLO = (q.get('solo') || '').split(',').filter(Boolean);
+const corre = (g) => !SOLO.length || SOLO.includes(g);
+
+function abrirMarco(nombre) {
+  const f = document.createElement('iframe');
+  f.width = 1366; f.height = 591;
+  f.src = `/banco/wthree-me-gusta-caso.html?marco=${nombre}`;
+  document.getElementById('marcos').appendChild(f);
+  return f;
+}
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const llamadas = (f) => win(f).__sim.reg.llamadas;
+const desde = (f, n) => llamadas(f).slice(n).map((l) => `${l.metodo} ${l.ruta}`);
+const MODAL = '[data-stack-id="wthree-album-modal"]';   // `openModal` marca el overlay con `data-stack-id`, no con `id`
+const fila = (f, id) => $(f, `${MODAL} .wthree-track-check[data-id="${id}"]`)?.closest('.wthree-track') || null;
+const meta = (f) => $(f, `${MODAL} #wt-meta`)?.textContent.trim() ?? '';
+// Unas vueltas con red de verdad (la del propio banco), para que lo que se dispare después cuente.
+const asentar = async () => { for (let i = 0; i < 20; i++) await anclar(fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((r) => r.text())); };
+
+async function abrirVistaYModal(f, que) {
+  await esperarReal(() => win(f)?.__listo, { que: `que arranque ${que}`, vueltas: VUELTAS });
+  const l0 = llamadas(f).length;
+  win(f).location.hash = '#wthree';
+  // La fila se reconoce por su clave (`albumKey`: nombre y artista en minúsculas), no por el texto: el nombre va en un marquee.
+  const clave = `${DISCO_1.name.toLowerCase()}||${DISCO_1.artist.toLowerCase()}`;
+  const filaDisco = () => $$(f, '#wthree-content .wthree-album-row').find((r) => r.dataset.albumKey === clave);
+  await esperarReal(() => filaDisco(), { que: `la fila del disco 1 en #wthree (${que})`, vueltas: VUELTAS });
+  await asentar();
+  const vista = desde(f, l0);
+  const l1 = llamadas(f).length;
+  filaDisco().click();
+  await esperarReal(() => $$(f, `${MODAL} .wthree-track`).length === ESPERADO.filas && /pista/.test(meta(f)), { que: `el modal del disco 1 con ${ESPERADO.filas} filas (${que})`, vueltas: VUELTAS });
+  await asentar();
+  return { vista, modal: desde(f, l1) };
+}
+
+const datos = {};
+const marcos = [];
+try {
+  let fA = null;
+  if (corre('A') || corre('B') || corre('C') || corre('E')) {
+    const f = abrirMarco('a'); marcos.push(['a', f]); fA = f;
+    const { vista, modal } = await abrirVistaYModal(f, 'A');
+    datos.a = `abrir #wthree pide: ${vista.join(' , ') || '(nada)'} · abrir el modal pide: ${modal.join(' , ') || '(nada)'} · meta «${meta(f)}»`;
+    afirmar(JSON.stringify(modal) === JSON.stringify(ESPERADO.abrirModal), `A: abrir el modal pide solo el tracklist (${modal.join(' , ')})`);
+    afirmar(meta(f) === ESPERADO.metaAntes, `A: el meta de siempre («${meta(f)}»)`);
+    afirmar(JSON.stringify(vista) === JSON.stringify(ESPERADO.abrirVista), `A: abrir #wthree pide lo de siempre (${vista.join(' , ')})`);
+    progreso('A');
+  }
+
+  // E (parte 1): alturas ANTES de marcar, en el mismo marco.
+  let altos0 = null;
+  if (fA && corre('E')) {
+    const filas = $$(fA, `${MODAL} .wthree-track`);
+    altos0 = { filas: filas.map((r) => r.getBoundingClientRect().height), modal: $(fA, `${MODAL} .wt-modal`)?.getBoundingClientRect().height };
+  }
+
+  if (fA && (corre('B') || corre('C') || corre('E'))) {
+    const f = fA;
+    const r = fila(f, SIN_LIKE.id);
+    const b = r?.querySelector('.wt-like-btn');
+    const cb = r?.querySelector('.wthree-track-check');
+    datos.b = `la fila sin like: ${r ? (b ? 'con .wt-like-btn' : `sin botón (celda: ${r.querySelector('.wthree-track-like')?.outerHTML.slice(0, 80) ?? '—'})`) : 'no está'}`;
+    afirmar(!!b, 'B: la pista sin like tiene el botón de añadir (.wt-like-btn)');
+    if (b) {
+      b.click();
+      const pie = $(f, `${MODAL} #wt-like`);
+      datos.b += ` · marcada: aria-pressed=${b.getAttribute('aria-pressed')} · pie «${pie?.hidden ? '(escondido)' : pie?.textContent}» · pick ${cb?.checked ? 'TILDADO' : 'sin tildar'}`;
+      afirmar(b.getAttribute('aria-pressed') === 'true', 'B: marcada, aria-pressed="true"');
+      afirmar(pie && !pie.hidden && pie.textContent === 'Añadir 1 a me gusta', `B: el pie dice «Añadir 1 a me gusta» («${pie?.textContent}»)`);
+      afirmar(cb && cb.checked === false, 'B: el pick no se tildó');
+    }
+    progreso('B');
+  }
+
+  // E (parte 2): con la marca puesta, las alturas otra vez, y el contraste en los cuatro presets.
+  if (fA && corre('E') && fila(fA, SIN_LIKE.id)?.querySelector('.wt-like-btn')) {
+    const f = fA;
+    const filas = $$(f, `${MODAL} .wthree-track`);
+    const altos1 = { filas: filas.map((r) => r.getBoundingClientRect().height), modal: $(f, `${MODAL} .wt-modal`)?.getBoundingClientRect().height };
+    const iguales = (xs) => xs.every((x) => Math.abs(x - xs[0]) < 0.5);
+    const lista = $(f, `${MODAL} .wthree-tracklist`);
+    afirmar(iguales(altos0.filas) && iguales(altos1.filas) && Math.abs(altos0.filas[0] - altos1.filas[0]) < 0.5, `E: todas las filas del mismo alto, con el botón y marcado (${altos0.filas.map((x) => x.toFixed(1)).join('/')} → ${altos1.filas.map((x) => x.toFixed(1)).join('/')})`);
+    afirmar(Math.abs(altos0.modal - altos1.modal) < 0.5, `E: el modal no cambia de alto al marcar (${altos0.modal?.toFixed(1)} → ${altos1.modal?.toFixed(1)})`);
+    afirmar(altos1.modal <= 502.5, `E: el modal dentro de min(85vh, 620px) = 502 px a 591 (${altos1.modal?.toFixed(1)})`);
+    afirmar(lista.scrollHeight <= lista.clientHeight, `E: la tracklist sin scroll (${lista.scrollHeight} > ${lista.clientHeight})`);
+    const celda = fila(f, SIN_LIKE.id).querySelector('.wt-like-btn');
+    const caja = celda.getBoundingClientRect();
+    afirmar(Math.abs(caja.width - 16) < 0.5 && Math.abs(caja.height - 16) < 0.5, `E: el botón ocupa la celda de 16×16 (${caja.width}×${caja.height})`);
+    datos.e = `fila ${altos1.filas[0].toFixed(1)} px (las ${altos1.filas.length} iguales, con y sin marca) · modal ${altos0.modal.toFixed(1)} → ${altos1.modal.toFixed(1)} px · botón ${caja.width}×${caja.height}`;
+
+    const colorDe = (css) => {
+      const s = String(css);
+      let m = s.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+      if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+      m = s.match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return [p[0], p[1], p[2], p[3] ?? 1];
+    };
+    const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const sobre = (arriba, abajo) => { const a = arriba[3]; return [0, 1, 2].map((i) => arriba[i] * a + abajo[i] * (1 - a)).concat(1); };
+    // El trazo del corazón es el `stroke` del <svg> (currentColor del botón); el fondo, la pila de fondos de la fila hacia arriba.
+    function ratio(btn) {
+      const cs = (n) => win(f).getComputedStyle(n);
+      const capas = []; let opacidad = 1, opaco = false;
+      for (let n = btn; n && n.nodeType === 1; n = n.parentElement) {
+        opacidad *= Number(cs(n).opacity || 1);
+        const c = colorDe(cs(n).backgroundColor);
+        if (c && c[3] > 0 && !opaco) { capas.push(c); if (c[3] >= 1) opaco = true; }
+      }
+      let fondo = opaco ? capas.pop() : [255, 255, 255, 1];
+      while (capas.length) fondo = sobre(capas.pop(), fondo);
+      const t = colorDe(cs(btn.querySelector('svg')).stroke) || colorDe(cs(btn).color);
+      return contraste(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo), fondo);
+    }
+    const terminar = () => f.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    const medidos = [], fallos = [];
+    let peor = null;
+    for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+      await anclar(win(f).__ponerTema(id));
+      terminar();
+      const btn = fila(f, SIN_LIKE.id).querySelector('.wt-like-btn');
+      const marcada = ratio(btn);
+      btn.click(); terminar();
+      const sinMarcar = ratio(btn);
+      btn.click(); terminar();
+      medidos.push(`${id} ${sinMarcar.toFixed(2)}/${marcada.toFixed(2)}`);
+      for (const [r, cual] of [[sinMarcar, 'sin marcar'], [marcada, 'marcada']]) {
+        if (!peor || r < peor.r) peor = { r, que: `${id} ${cual}` };
+        if (r < 3) fallos.push(`${id} ${cual} ${r.toFixed(2)}:1`);
+      }
+    }
+    await anclar(win(f).__ponerTema('violeta'));
+    terminar();
+    afirmar(fallos.length === 0, `E: contraste del corazón < 3:1: ${fallos.join(' · ')}`);
+    datos.e += ` · contraste sin marcar/marcada: ${medidos.join(', ')} · el peor ${peor.que} ${peor.r.toFixed(2)}`;
+    progreso('E');
+  }
+
+  if (fA && corre('C') && fila(fA, SIN_LIKE.id)?.querySelector('.wt-like-btn[aria-pressed="true"]')) {
+    const f = fA;
+    const l0 = llamadas(f).length;
+    $(f, `${MODAL} #wt-like`).click();
+    await esperarReal(() => $(f, '#modal-confirm'), { que: 'la confirmación (C)', vueltas: VUELTAS });
+    const textoConf = $(f, '#modal-confirm').closest('.modal')?.textContent.replace(/\s+/g, ' ').trim();
+    $(f, '#modal-confirm').click();
+    await esperarReal(() => fila(f, SIN_LIKE.id)?.querySelector('.wt-unlike-btn'), { que: 'la celda pasa a quitar (C)', vueltas: VUELTAS });
+    await asentar();
+    const pedidas = desde(f, l0);
+    datos.c = `confirmación «${textoConf}» · confirmar pide: ${pedidas.join(' , ') || '(nada)'} · meta «${meta(f)}» · la celda: ${fila(f, SIN_LIKE.id).querySelector('.wthree-track-like')?.className}`;
+    afirmar(JSON.stringify(pedidas) === JSON.stringify(ESPERADO.confirmar), `C: exactamente 1 PUT /me/library con esa uri y nada más (${pedidas.join(' , ')})`);
+    afirmar(/Esto NO guarda el álbum/.test(textoConf || ''), 'C: la confirmación dice que NO guarda el álbum');
+    afirmar(!fila(f, SIN_LIKE.id).querySelector('.wt-like-btn'), 'C: la celda ya no es de añadir');
+    afirmar(meta(f) === ESPERADO.metaDespues, `C: el meta dice «${ESPERADO.metaDespues}» («${meta(f)}»)`);
+    const enCache = await anclar(win(f).eval(`import('/js/idb.js').then((m) => m.idbGetCached('all_liked_tracks'))`));
+    const ids = (enCache || []).map((x) => x?.track?.id);
+    afirmar(ids.includes(SIN_LIKE.id), `C: la caché de me gusta la tiene (${ids.length} entradas)`);
+    datos.c += ` · caché ${ids.length} entradas${ids.includes(SIN_LIKE.id) ? ' (con la añadida)' : ''}`;
+    progreso('C');
+  } else if (corre('C')) {
+    afirmar(false, 'C: no se pudo llegar (no hay botón marcado)');
+  }
+
+  if (corre('D')) {
+    const f = abrirMarco('d'); marcos.push(['d', f]);
+    await abrirVistaYModal(f, 'D');
+    const b = fila(f, SIN_LIKE.id)?.querySelector('.wt-like-btn');
+    afirmar(!!b, 'D: la pista sin like tiene el botón');
+    if (b) {
+      b.click();
+      const l0 = llamadas(f).length;
+      $(f, `${MODAL} #wt-like`).click();
+      await esperarReal(() => $(f, '#modal-cancel'), { que: 'la confirmación (D)', vueltas: VUELTAS });
+      $(f, '#modal-cancel').click();
+      await esperarReal(() => !$(f, '#modal-cancel'), { que: 'que se cierre la confirmación (D)', vueltas: VUELTAS });
+      await asentar();
+      const pedidas = desde(f, l0);
+      datos.d = `cancelar pide: ${pedidas.join(' , ') || '(nada)'} · la marca ${b.getAttribute('aria-pressed') === 'true' ? 'sigue' : 'se fue'} · pie «${$(f, `${MODAL} #wt-like`)?.textContent}»`;
+      afirmar(pedidas.length === 0, `D: «Cancelar» = 0 peticiones (${pedidas.join(' , ')})`);
+      afirmar(b.getAttribute('aria-pressed') === 'true', 'D: la marca se queda');
+    } else {
+      datos.d = 'sin botón';
+    }
+    progreso('D');
+  }
+
+  const errores = marcos.flatMap(([n, f]) => win(f).__errores.map((e) => `${n}: ${e}`));
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  const ajenos = marcos.flatMap(([, f]) => win(f).__sim.reg.desconocidas);
+  afirmar(ajenos.length === 0, `0 rutas sin simular (${ajenos.join(', ')})`);
+  const escrituras = marcos.flatMap(([n, f]) => win(f).__sim.reg.escrituras.map((e) => `${n}: ${e.metodo} ${e.ruta}`));
+  const esperadas = corre('C') ? 1 : 0;
+  afirmar(escrituras.length === esperadas, `${esperadas} escritura(s) en la cuenta simulada (${escrituras.join(', ')})`);
+  const externas = marcos.flatMap(([, f]) => win(f).__sim.reg.externas);
+  afirmar(externas.length === 0, `0 peticiones a hosts externos (${externas.join(', ')})`);
+  const datosAjenos = marcos.flatMap(([, f]) => win(f).__datosAjenos);
+  const meTracks = marcos.flatMap(([, f]) => llamadas(f)).filter((l) => l.ruta.startsWith('/me/tracks')).length;
+  afirmar(meTracks === 0, `0 GET /me/tracks: los me gusta salen de la caché (${meTracks})`);
+  const resumenFinal = (MEDIR ? 'medido' : 'ok') +
+    (datos.a ? ` · A: ${datos.a}` : '') +
+    (datos.b ? ` · B: ${datos.b}` : '') +
+    (datos.c ? ` · C: ${datos.c}` : '') +
+    (datos.d ? ` · D: ${datos.d}` : '') +
+    (datos.e ? ` · E: ${datos.e}` : '') +
+    ` · escrituras=${escrituras.length} (${escrituras.join(', ')}) · /me/tracks=${meTracks} · /data=${datosAjenos.length} · externas=${externas.length} · rutas sin simular=${ajenos.length} (${ajenos.join(', ')}) · errores=${errores.length}${errores.length ? ` (${errores.join(' | ')})` : ''} · playlist ${PLAYLIST_ID} · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumenFinal);
+  document.getElementById('progreso').textContent = resumenFinal;
+  listo(resumenFinal);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

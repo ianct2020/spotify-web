@@ -3999,6 +3999,26 @@ h3 { font-size: 18px; font-weight: 600; }
 .wt-unlike-btn[aria-pressed="true"] svg { fill: none; stroke: var(--color-error); stroke-width: 2; }
 .wthree-track-sacar .wthree-track-name { text-decoration: line-through; color: var(--color-text-muted); }
 
+/* T149 (v=385): el ♥ de una pista SIN like es un botón que la marca para
+   añadirla a me gusta; se confirma en el pie. Clase propia (`wt-like-btn`): el
+   look de `.album-modal-like-add` se copia acá, no la clase (v=219). Ocupa la
+   misma celda de 16 px que el ♥ de siempre: la fila no cambia de alto (v=170).
+   El corazón va HUECO siempre (lleno = «ya es tuya»); marcada, en el acento.
+   En `--color-text-secondary`, sin opacidad: es un ícono y pide ≥ 3:1. */
+.wt-like-btn {
+  background: none; border: 0; padding: 0; cursor: pointer;
+  width: 16px; height: 16px; border-radius: 4px;
+  color: var(--color-text-secondary);
+}
+.wt-like-btn svg { fill: none; stroke: currentColor; stroke-width: 2; }
+/* Marcada: el acento mezclado un 20 % hacia el texto (como el muted de v=290). El acento puro en Violeta da 2,89:1 contra la fila
+   (medido en el banco `wthree-me-gusta`, puerta E) y un ícono pide 3:1; la mezcla sube en los temas oscuros y en Papel. */
+.wt-like-btn:hover { color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text)); background: color-mix(in srgb, var(--color-accent) 18%, transparent); }
+.wt-like-btn[aria-pressed="true"] { color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text)); }
+/* La fila marcada para añadir: un contorno del acento por dentro, que no gasta
+   alto ni pisa la marca lateral (`box-shadow`) de `.wthree-track-suggested`. */
+.wthree-track-sumar { outline: 1px solid var(--color-accent); outline-offset: -1px; }
+
 /* v=258: «+» añadir a playlist. Mismo tamaño que el ▶ de al lado, pero con su
    propia clase: `.wt-play-btn` la barre el listener de `previewchange`. */
 .wt-add-btn {
