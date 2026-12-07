@@ -664,6 +664,22 @@ function isPlayingAudio() {
   return audioPlaying;
 }
 
+// (v=384, tanda 148) Al tocar el ▶ de OTRA clave, el preview anterior (sonando o en pausa) se calla en el acto y suelta su
+// archivo mientras se busca el nuevo. Hasta v=383 seguía sonando y la búsqueda emitía `{ key: nueva, playing: true }`. NO
+// emite ni esconde el pill (eso es `stopPreview()`, que emitiría `key: null` y soltaría la cola de «siguiente»): el único
+// `emit()` es el de la búsqueda, ya con la clave nueva y `playing: false`. `audioPlaying` baja ANTES del `pause()`: si el
+// `pause` llegara en el mismo turno (los dobles de los tests lo mandan así), el `setAudioPlaying(false)` de su listener no
+// cambia nada y no emite con la clave vieja.
+function cortarAudioAnterior() {
+  clearStallTimer();
+  pausadoPorUsuario = false;
+  audioPlaying = false;
+  audio.pause();
+  audio.removeAttribute('src');
+  lockedKey = null;
+  hoverStartedKey = null;
+}
+
 // Toggle por click. `getter` es async y devuelve { url, label, provider, type }
 // o null (compatible con la firma vieja { url, label } — asume type='audio').
 // Devuelve: true = arrancó (o quedó fijado, o siguió de la pausa), false = lo
@@ -694,6 +710,7 @@ async function togglePreview(key, getter) {
     hoverStartedKey = null;
     return true;
   }
+  cortarAudioAnterior();   // (v=384, tanda 148) el anterior se calla mientras se busca este
   currentKey = key;
   currentProvider = null;
   showPillAudio('Buscando preview…', null, true);

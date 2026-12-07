@@ -142,7 +142,10 @@ await sonar('t147:p', getterContado(RES(3)));
 let soltar4d;
 const p4d = togglePreview('t147:q', () => new Promise((r) => { soltar4d = r; }));
 await microtareas();
-comprobar('4d precondición: buscando, el <audio> conserva el src anterior', audio.getAttribute('src') === '/t147/audio-3.wav' && playingKey() === 't147:q', JSON.stringify({ src: audio.getAttribute('src'), key: playingKey() }));
+// T148 (v=384): hasta v=383 esta precondición afirmaba «buscando, el <audio> conserva el src anterior»
+// (`src === '/t147/audio-3.wav'`). Desde la 148 la rama de clave nueva corta el audio anterior al empezar a buscar: sin src.
+// La condición del `.loading` de la 147 se queda igual, y 4e/4f siguen afirmando lo mismo.
+comprobar('4d precondición: buscando, el <audio> ya soltó el src anterior (T148)', audio.getAttribute('src') === null && playingKey() === 't147:q', JSON.stringify({ src: audio.getAttribute('src'), key: playingKey() }));
 const r4d1 = await togglePreview('t147:q', async () => RES(4));
 const r4d2 = await togglePreview('t147:q', async () => RES(4));
 igual('4e con un src viejo, fijada y buscando: para (no pausa el audio viejo)', [r4d1, r4d2, playingKey(), pill()?.classList.contains('show'), pill()?.classList.contains('is-paused')], [true, false, null, false, false]);

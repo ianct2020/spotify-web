@@ -1,18 +1,18 @@
-import { getValidToken, refreshAccessToken } from './auth.js?v=383';
-import { cacheGet, cacheGetRaw, cacheGetTimestamp, cacheSet, cacheClear, prefKey, migratePrefKey } from './storage.js?v=383';
-import { idbDel, idbDelByPrefix, idbGetCached, idbGetCachedRaw, idbGetTimestamp, idbSetCached, idbGet, idbAllKeys, idbEntriesByPrefix, idbSetVarios } from './idb.js?v=383';
-import { OWNER_KEY_LIST } from './history-keys.js?v=383';
-import { OCULTOS_ITEMS_PREFIX } from './util/ocultos-items-clave.js?v=383';
-import { showToast } from './ui/toast.js?v=383';
-import { artistIsSame, limpiaParaQuery } from './util/track-match.js?v=383';
-import { contadorCuota, cuotaDeEndpoint } from './util/cuota.js?v=383';
-import { exportarEtiquetas, importarEtiquetas } from './api/lastfm.js?v=383';
-import { leerNavegador, armarCopia, serializar, contieneSecreto, CENSO } from './util/copia-completa.js?v=383';
-import { leerCopia, planDeImport, segundaRed, importEscribio, TEXTOS as TEXTOS_IMPORT } from './util/copia-importar.js?v=383';
-import { MARCA_DESDE_COPIA, leerMarca, marcaTrasImport } from './util/ocultos-desde-copia.js?v=383';
-import { avisarCopiaImportada } from './util/canal-copia.js?v=383';
-import { BORRADOS_LOG_MAX } from './util/topes-registros.js?v=383';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './util/likes-de-otro.js?v=383';
+import { getValidToken, refreshAccessToken } from './auth.js?v=384';
+import { cacheGet, cacheGetRaw, cacheGetTimestamp, cacheSet, cacheClear, prefKey, migratePrefKey } from './storage.js?v=384';
+import { idbDel, idbDelByPrefix, idbGetCached, idbGetCachedRaw, idbGetTimestamp, idbSetCached, idbGet, idbAllKeys, idbEntriesByPrefix, idbSetVarios } from './idb.js?v=384';
+import { OWNER_KEY_LIST } from './history-keys.js?v=384';
+import { OCULTOS_ITEMS_PREFIX } from './util/ocultos-items-clave.js?v=384';
+import { showToast } from './ui/toast.js?v=384';
+import { artistIsSame, limpiaParaQuery } from './util/track-match.js?v=384';
+import { contadorCuota, cuotaDeEndpoint } from './util/cuota.js?v=384';
+import { exportarEtiquetas, importarEtiquetas } from './api/lastfm.js?v=384';
+import { leerNavegador, armarCopia, serializar, contieneSecreto, CENSO } from './util/copia-completa.js?v=384';
+import { leerCopia, planDeImport, segundaRed, importEscribio, TEXTOS as TEXTOS_IMPORT } from './util/copia-importar.js?v=384';
+import { MARCA_DESDE_COPIA, leerMarca, marcaTrasImport } from './util/ocultos-desde-copia.js?v=384';
+import { avisarCopiaImportada } from './util/canal-copia.js?v=384';
+import { BORRADOS_LOG_MAX } from './util/topes-registros.js?v=384';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './util/likes-de-otro.js?v=384';
 
 const BASE = 'https://api.spotify.com/v1';
 const MIN_RETRY_WAIT = 5000;
@@ -1011,7 +1011,7 @@ async function importarCopiaCompleta(texto, { ahora = new Date() } = {}) {
     plan.rechazo = { motivo: 'roto', texto: `El archivo no es un JSON válido (${e?.message || e}).` };
     return { plan };
   }
-  const { motivoSinImportCompleto } = await import('./features/history-data.js?v=383');
+  const { motivoSinImportCompleto } = await import('./features/history-data.js?v=384');
   const motivoOwner = await motivoSinImportCompleto();
   const uid = motivoOwner === 'identidad' ? null : _cachedUserId;
   const leido = await leerParaImportar();

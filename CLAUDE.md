@@ -1,5 +1,31 @@
 # spotify-web — Notas técnicas
 
+## Mientras busca, el anterior se calla (tanda 148, v=384)
+
+Al tocar el ▶ de OTRA tarjeta (`togglePreview`, la rama de una clave nueva), el preview anterior, sonando o en pausa, se corta
+**antes** de `showPillAudio('Buscando preview…', …)` con una función interna, `cortarAudioAnterior()` (no exportada). La función
+hace `clearStallTimer()`, pone `pausadoPorUsuario` en `false` y `audioPlaying` en `false` a mano, llama a `audio.pause()` y a
+`audio.removeAttribute('src')`, y deja `lockedKey` y `hoverStartedKey` en `null`. **No emite ni esconde el pill**: eso es
+`stopPreview()`, que emitiría `key: null` y soltaría la cola de «siguiente». El único `emit()` es el de la búsqueda, que ahora sale
+`{ key: nueva, playing: false }`. `audioPlaying` baja ANTES del `pause()`: en los dobles el `pause` llega en el mismo turno, y así
+su `setAudioPlaying(false)` no emite con la clave vieja; en Chrome llega en otro turno y tampoco emite.
+
+Hasta v=383, el preview anterior seguía sonando mientras se buscaba el nuevo, y la búsqueda avisaba `{ key: nueva, playing: true }`:
+la tarjeta nueva pintaba ⏸ sin tener nada. Con el anterior **en pausa** no volvía a sonar (`showPillAudio` ya bajaba
+`pausadoPorUsuario`), pero **el `<audio>` conservaba el `src` de A** mientras buscaba. La condición del `.loading` de la 147 se queda
+igual. Ninguna firma cambió, ni los ocho exports, ni la forma de `previewchange`. La cola de «siguiente» tampoco cambió: su listener no
+mira `playing`. **El hover sigue igual**: `hoverIn` con otra clave busca con el audio viejo sonando (otro camino, FUERA).
+**Cuesta 0 peticiones: la tabla de costos no cambia.**
+
+Guardas: `tests/preview-busca-corta-t148.test.mjs` (`RAIZ_T148`). Contra `fe1a8a0` da rojo en 9 de 35; verde, 35 de 35. El rojo
+fuerte es el caso 1 (A sonando: el `<audio>` sigue sin pausa y llega `playing: true` con la clave de B). Los casos 2 y 3 (A en
+pausa por la tarjeta y por el pill) dan rojo solo por el `src`; su «ningún `play()`» es conservación y da verde también contra
+`fe1a8a0`. La otra guarda es la puerta F del banco `skips-pill`: A en pausa, ▶ en el tercer tema con la búsqueda de iTunes retenida
+(un `rutaExterna` async del propio caso) y ▶ otra vez mientras busca. Dio **3 de 3 rojas contra `fe1a8a0`**, solo por el `src` de A,
+y **10 de 10 verdes** con 3.498-3.783 ms de reloj virtual. Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres).
+Cambió a propósito, con su comentario «T148»: el 4d de `preview-pausa-tarjeta-t147` (antes afirmaba «buscando, el `<audio>` conserva
+el `src` anterior») y el `sha256` 7i de `skips-pill-t138`.
+
 ## El ⏸ de las tarjetas pausa (tanda 147, v=383)
 
 Con un preview SONANDO y fijado, el ⏸ de la tarjeta, fila o ficha que lo lanzó (`togglePreview`, rama `lockedKey === key`) lo **pausa**
@@ -13,7 +39,7 @@ ahí (la rama de v=357) sin volver a buscar. Devuelve `false`, que los 11 llamad
 
 Los textos de sonando dicen «Pausar»: `TITULO_PAUSA` y el aria-label de `track-card-row.js`, `#recs`, `#similar`, las filas de la ficha
 de artista («Pausar preview de <tema>»), y `tc:` / `ac:` («⏸ Pausar»; al abrir la ficha, solo si `playingKey()` es la suya **y**
-`isPlayingAudio()`; en pausa, o cargando, «▶ Preview»). El ✕ del pill sigue siendo «Parar preview» y para. Ningún ícono ni CSS cambió.
+`isPlayingAudio()`; en pausa, o entre el `src` y el primer `play`, «▶ Preview»). El ✕ del pill sigue siendo «Parar preview» y para. Ningún ícono ni CSS cambió.
 **Pausar cuesta 0 peticiones: la tabla de costos no cambia.**
 
 Guardas: `tests/preview-pausa-tarjeta-t147.test.mjs` (`RAIZ_T147`; rojo contra `626e839` en 10 de 34, verde 34 de 34) y la puerta E del
@@ -1670,7 +1696,7 @@ El pill (`.preview-pill`) nace en el **primer** preview y vive en el slot `playe
 
 | estado | etiqueta / fuente | controles |
 |---|---|---|
-| buscando | «Buscando preview…» / «buscando…» | ✕ |
+| buscando (desde v=384, el audio anterior se corta al empezar a buscar: en pausa y sin `src`) | «Buscando preview…» / «buscando…» | ✕ |
 | cargando o trabado | «nombre — artista» / «cargando…» hasta el primer `playing` (desde v=381; antes, «vía iTunes») | ⏸, barra, ✕ |
 | sonando | igual, barritas moviéndose | ⏸, barra, ✕ |
 | en pausa (v=357; desde v=383 también por el ⏸ de la tarjeta) | igual, barritas quietas, `.is-paused` | ▶ «Seguir preview», barra donde quedó, ✕ |

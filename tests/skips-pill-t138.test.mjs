@@ -216,7 +216,9 @@ async function tocar(grid, id) {
   // 1c01cd3b9375f2720fa5f8c36c91b7272c4ec56dcb5b26dbb5b7d70115b95c57.
   // T147 (v=383): el ⏸ de la tarjeta fijada pausa (una sola `pausar()`). El de T144 era
   // 1d6c071ea11df79f108dac98d82c435e053deb89a0f2ee4d3c91b2f985592f29.
-  igual('7i preview-player.js byte a byte (T147)', sha('src/js/ui/preview-player.js'), 'b3e2d1cf787b9cd33e1b6c7122c3130c946535c3da1acfb8491adeeb8c7a58c4');
+  // T148 (v=384): la rama de clave nueva de `togglePreview` corta el audio anterior (`cortarAudioAnterior()`). El de T147 era
+  // b3e2d1cf787b9cd33e1b6c7122c3130c946535c3da1acfb8491adeeb8c7a58c4.
+  igual('7i preview-player.js byte a byte (T148)', sha('src/js/ui/preview-player.js'), 'dac54f0dfdc438c2134620061a3e415d0a23b112d04d7944fc84da445942e27d');
   igual('7j preview-providers.js byte a byte (6c2f87a)', sha('src/js/api/preview-providers.js'), '685a323e9673f6d73250d850f83ac8b3bfab57264fa41a2ef72eae1a1bd59634');
   igual('7k main.css byte a byte (6c2f87a)', sha('src/css/main.css'), '3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07');
 }

@@ -51,7 +51,15 @@ sim.ruta('GET', /^\/me\/tracks/, ({ url }) => {
   const off = +url.searchParams.get('offset') || 0, lim = +url.searchParams.get('limit') || 50;
   return { items: LIKES.slice(off, off + lim), total: LIKES.length, offset: off, limit: lim, next: off + lim < LIKES.length ? 'x' : null };
 });
-sim.rutaExterna(/^https:\/\/itunes\.apple\.com\/search/, ({ url }) => itunesInventado(url));
+// (T148, v=384) La puerta F retiene la búsqueda en iTunes: `simulado.mjs` espera lo que devuelve el responder (`await
+// r.responder(…)`), así que, mientras `window.__itunesRetenida` esté armada, cada búsqueda queda colgada de su promesa hasta que
+// el caso la suelta. Sin armar, contesta como siempre. Ni `simulado.mjs` ni `scripts/` cambian.
+window.__itunesRetenida = null;   // { promesa, soltar, llegaron }
+sim.rutaExterna(/^https:\/\/itunes\.apple\.com\/search/, async ({ url }) => {
+  const r = window.__itunesRetenida;
+  if (r) { r.llegaron++; await r.promesa; }
+  return itunesInventado(url);
+});
 localStorage.setItem('fonoteca_last_user_id', UID);
 localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
 const { prefKey } = await import('/js/storage.js');
@@ -204,6 +212,34 @@ if (FOTO) {
   await esperarReal(() => $('.preview-pill.show.is-playing'), { que: 'que siga (E)', vueltas: 20000 });
   await vueltas(6);
   res.E.sigue = { ...enPausa(), srcA, playsNuevos: window.__audios.slice(aE), srcsNuevos: window.__srcs.slice(sE), llamadas: llamadasDesde(nE) };
+
+  // F (T148, v=384): con A sonando, su ⏸ la pausa; ▶ en el tercero de `SKIPS` con la búsqueda de iTunes RETENIDA y, mientras
+  // busca, ▶ otra vez en el tercero: el <audio> no recibe ningún `play()`, sigue en pausa, sin `src`, y la tarjeta de A en ▶.
+  // Contra fe1a8a0 el <audio> conserva el `src` de A mientras busca (no suena: el «ningún play()» es conservación). Después se
+  // suelta la búsqueda y termina como siempre: el tercero no está en iTunes, así que cae al embed del pill.
+  const TERCERO = SKIPS[2];
+  tarjeta(CON_PREVIEW.id).querySelector('.sc-play').click();
+  await esperarReal(() => $('.preview-pill.show.is-paused'), { que: 'A en pausa (F)', vueltas: 20000 });
+  await vueltas(4);
+  const aF = window.__audios.length;
+  const audioF = window.__audio;
+  let soltarF;
+  window.__itunesRetenida = { promesa: new Promise((r) => { soltarF = r; }), llegaron: 0 };
+  tarjeta(TERCERO.id).querySelector('.sc-play').click();
+  await esperarReal(() => window.__itunesRetenida.llegaron > 0, { que: 'la búsqueda retenida (F)', vueltas: 20000 });
+  await vueltas(4);
+  const buscandoAntes = !!$('.preview-pill.show.loading');
+  tarjeta(TERCERO.id).querySelector('.sc-play').click();
+  await vueltas(6);
+  res.F = {
+    buscando: buscandoAntes && !!$('.preview-pill.show.loading'), clave: pp.playingKey(), claveEsperada: `sk:${TERCERO.id}`,
+    plays: window.__audios.slice(aF), paused: audioF.paused, src: audioF.getAttribute('src'), botonA: boton(CON_PREVIEW.id),
+  };
+  window.__itunesRetenida = null;
+  soltarF();
+  await esperarReal(() => $('.preview-pill iframe') || !$('.preview-pill.show'), { que: 'que termine la búsqueda (F)', vueltas: 20000 });
+  await vueltas(6);
+  res.F.termino = { pill: pill(), clave: pp.playingKey(), plays: window.__audios.slice(aF) };
 
   // B: el ▶ del tema sin match. Se espera al primer <iframe>, nazca donde nazca (en v=374 nacía en la tarjeta).
   const n1 = sim.reg.llamadas.length;

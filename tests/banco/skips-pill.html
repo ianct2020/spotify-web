@@ -16,6 +16,10 @@
 //   E. (T147, v=383) con A sonando y el `currentTime` en 12, el ⏸ de la MISMA tarjeta → el pill sigue a la vista con
 //      `.is-paused`, la misma clave, la barra en 0:12 y la tarjeta en ▶ («Preview»); el ▶ otra vez → sigue desde 12, sin una
 //      URL nueva ni ninguna búsqueda, y la tarjeta vuelve a ⏸ («Pausar preview»). Contra 626e839, el pill se cerraba;
+//   F. (T148, v=384) con A sonando, su ⏸ la pausa; ▶ en el tercer tema con la búsqueda de iTunes RETENIDA (el caso la cuelga
+//      de una promesa) y ▶ otra vez mientras busca → el <audio> no recibe ningún `play()`, sigue en pausa, SIN `src`, y la
+//      tarjeta de A en ▶ («Preview»); al soltar la búsqueda termina como siempre (el embed del tercero en el pill). Contra
+//      fe1a8a0, el <audio> conserva el `src` de A mientras busca (no suena: el «ningún play()» es conservación);
 //   B. ▶ en la tarjeta del tema SIN match → UN <iframe> dentro del pill, con `src` que contiene `embed/track/<id de esa
 //      tarjeta>`; 0 dentro de `#skips-list`; el ▶ de esa tarjeta pintado como el embed del pill (`.playing`, «Reproductor de
 //      Spotify abierto abajo»: el `esEmbed` de `paintPlayingCard`) y el de la otra, apagado;
@@ -81,6 +85,12 @@ try {
       exigir(m.E.sigue.srcsNuevos.length === 0 && m.E.sigue.playsNuevos.length === 1 && m.E.sigue.playsNuevos[0] === m.E.sigue.srcA && m.E.sigue.llamadas.itunes === 0 && m.E.sigue.llamadas.spotify.length === 0,
         `${nombre} E: al seguir pidió algo (src nuevos ${JSON.stringify(m.E.sigue.srcsNuevos)}, play() ${JSON.stringify(m.E.sigue.playsNuevos)} con ${m.E.sigue.srcA}, iTunes ${m.E.sigue.llamadas.itunes}, Spotify ${m.E.sigue.llamadas.spotify.length})`);
       exigir(m.E.sigue.boton?.aria === 'Pausar preview', `${nombre} E: al seguir, la tarjeta no volvió a ⏸ ${JSON.stringify(m.E.sigue.boton)}`);
+      // F (T148): A en pausa, ▶ en otra tarjeta con la búsqueda retenida y ▶ otra vez mientras busca.
+      exigir(m.F.buscando && m.F.clave === m.F.claveEsperada, `${nombre} F: no estaba buscando la otra ${JSON.stringify({ buscando: m.F.buscando, clave: m.F.clave })}`);
+      exigir(m.F.plays.length === 0, `${nombre} F: el <audio> recibió play() mientras buscaba ${JSON.stringify(m.F.plays)}`);
+      exigir(m.F.paused === true && m.F.src === null, `${nombre} F: mientras busca, el <audio> conserva el src de A o no está en pausa ${JSON.stringify({ paused: m.F.paused, src: m.F.src })}`);
+      exigir(m.F.botonA && !m.F.botonA.playing && m.F.botonA.aria === 'Preview', `${nombre} F: la tarjeta de A no está en ▶ ${JSON.stringify(m.F.botonA)}`);
+      exigir(m.F.termino.clave === m.F.claveEsperada && m.F.termino.pill.iframes === 1 && m.F.termino.plays.length === 0, `${nombre} F: al soltar la búsqueda no terminó como siempre ${JSON.stringify({ clave: m.F.termino.clave, iframes: m.F.termino.pill.iframes, plays: m.F.termino.plays })}`);
       exigir(m.A.llamadas.spotify.length === 0, `${nombre} A: ${m.A.llamadas.spotify.length} peticiones a Spotify (${m.A.llamadas.spotify.join(', ')})`);
       exigir(m.A.llamadas.itunes >= 1, `${nombre} A: ninguna búsqueda en iTunes`);
       exigir(m.A.audios.length > 0 && m.A.audios.every((u) => u && u.startsWith('/banco/')), `${nombre} A: audios ${JSON.stringify(m.A.audios)}`);

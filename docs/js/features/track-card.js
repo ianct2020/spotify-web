@@ -8,20 +8,20 @@
 // acá y no se propaga: ver `util/artist-name.js`. Los nombres se pintan como
 // **enlaces separados** y cada uno abre SU ficha de artista.
 
-import { loadTrackPlays, loadTrackDetail, loadHistoryStats, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=383';
-import { escapeHtml } from '../ui/components.js?v=383';
-import { getPreview } from '../api/preview-providers.js?v=383';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=383';
-import { hasUsername, findTrackId, getTrackCurrentStats, loadTopLifetime } from '../api/statsfm.js?v=383';
-import { openAlbumCard } from './album-card.js?v=383';
-import { openArtistCard, knownArtist } from './artist-card.js?v=383';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=383';
-import { getBestAvailableLikes } from '../api.js?v=383';
-import { showToast } from '../ui/toast.js?v=383';
-import { skelCardBody, skelBox } from '../ui/skeleton.js?v=383';
-import { resolveArtistList } from '../util/artist-name.js?v=383';
-import { coverUrl } from '../util/cover-size.js?v=383';
-import { botonLetraHtml, bloqueLetraHtml, conectarLetra } from '../ui/letra-ficha.js?v=383';
+import { loadTrackPlays, loadTrackDetail, loadHistoryStats, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=384';
+import { escapeHtml } from '../ui/components.js?v=384';
+import { getPreview } from '../api/preview-providers.js?v=384';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=384';
+import { hasUsername, findTrackId, getTrackCurrentStats, loadTopLifetime } from '../api/statsfm.js?v=384';
+import { openAlbumCard } from './album-card.js?v=384';
+import { openArtistCard, knownArtist } from './artist-card.js?v=384';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=384';
+import { getBestAvailableLikes } from '../api.js?v=384';
+import { showToast } from '../ui/toast.js?v=384';
+import { skelCardBody, skelBox } from '../ui/skeleton.js?v=384';
+import { resolveArtistList } from '../util/artist-name.js?v=384';
+import { coverUrl } from '../util/cover-size.js?v=384';
+import { botonLetraHtml, bloqueLetraHtml, conectarLetra } from '../ui/letra-ficha.js?v=384';
 
 const MESES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];
 

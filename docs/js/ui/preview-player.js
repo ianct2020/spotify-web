@@ -42,14 +42,14 @@
 //   - Buscando y con el embed no hay botón ni barra: no hay nada que pausar ni
 //     ningún tiempo que leer (el iframe no avisa nada).
 
-import { escapeHtml } from './components.js?v=383';
-import { showToast } from './toast.js?v=383';
-import { mountBottom } from './bottom-layer.js?v=383';
-import { animationsEnabled } from './reveal.js?v=383';
-import { iconoPlay, iconoPausa } from './icons.js?v=383';
+import { escapeHtml } from './components.js?v=384';
+import { showToast } from './toast.js?v=384';
+import { mountBottom } from './bottom-layer.js?v=384';
+import { animationsEnabled } from './reveal.js?v=384';
+import { iconoPlay, iconoPausa } from './icons.js?v=384';
 // (v=367, tanda 130) El nombre del pill se mueve con la MISMA marquesina de las listas densas, sin esperar al mouse:
 // el pill tiene ahora un ancho fijo y un nombre largo ya no lo agranda. Ver `moverEtiqueta()`.
-import { hoverMarqueeSpan, prepararMarquesinaFila, pararMarquesinaFila } from './hover-marquee.js?v=383';
+import { hoverMarqueeSpan, prepararMarquesinaFila, pararMarquesinaFila } from './hover-marquee.js?v=384';
 
 const audio = new Audio();
 audio.preload = 'none';
@@ -664,6 +664,22 @@ function isPlayingAudio() {
   return audioPlaying;
 }
 
+// (v=384, tanda 148) Al tocar el ▶ de OTRA clave, el preview anterior (sonando o en pausa) se calla en el acto y suelta su
+// archivo mientras se busca el nuevo. Hasta v=383 seguía sonando y la búsqueda emitía `{ key: nueva, playing: true }`. NO
+// emite ni esconde el pill (eso es `stopPreview()`, que emitiría `key: null` y soltaría la cola de «siguiente»): el único
+// `emit()` es el de la búsqueda, ya con la clave nueva y `playing: false`. `audioPlaying` baja ANTES del `pause()`: si el
+// `pause` llegara en el mismo turno (los dobles de los tests lo mandan así), el `setAudioPlaying(false)` de su listener no
+// cambia nada y no emite con la clave vieja.
+function cortarAudioAnterior() {
+  clearStallTimer();
+  pausadoPorUsuario = false;
+  audioPlaying = false;
+  audio.pause();
+  audio.removeAttribute('src');
+  lockedKey = null;
+  hoverStartedKey = null;
+}
+
 // Toggle por click. `getter` es async y devuelve { url, label, provider, type }
 // o null (compatible con la firma vieja { url, label } — asume type='audio').
 // Devuelve: true = arrancó (o quedó fijado, o siguió de la pausa), false = lo
@@ -694,6 +710,7 @@ async function togglePreview(key, getter) {
     hoverStartedKey = null;
     return true;
   }
+  cortarAudioAnterior();   // (v=384, tanda 148) el anterior se calla mientras se busca este
   currentKey = key;
   currentProvider = null;
   showPillAudio('Buscando preview…', null, true);
