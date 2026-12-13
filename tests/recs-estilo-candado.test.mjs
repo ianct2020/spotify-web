@@ -241,7 +241,10 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   const sinT149 = (f, s) => (f === 'main.css' ? s.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '') : s);
   // T150 (v=386): `components.css` suma SOLO el bloque de los chips de tipo de «📚 Por escuchar», al final. Se compara sin él.
   const sinT150 = (f, s) => (f === 'components.css' ? s.replace(/\/\* ── Los chips de tipo de «📚 Por escuchar» \(v=386, tanda 150\)[\s\S]*?\.porescuchar-tipos \.porescuchar-chip\.is-on \{[^}]*\}\n/, '') : s);
-  const distintas = hojas.filter((f) => sha(sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f))))) !== sha(deBase('src/css/' + f)));
+  // T151 (v=387): `main.css` cambia además la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). Se vuelve a la
+  // de antes: el bloque `/* T151 (v=387): …` y su regla pasan a ser la línea de siempre.
+  const sinT151 = (f, s) => (f === 'main.css' ? s.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, '.disco-chip.is-on { background: var(--color-accent); color: white; }') : s);
+  const distintas = hojas.filter((f) => sha(sinT151(f, sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f)))))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

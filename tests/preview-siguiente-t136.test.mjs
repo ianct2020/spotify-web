@@ -350,7 +350,8 @@ const registran = conTexto(/['"]previewcola['"]/);
 ok(JSON.stringify(registran) === JSON.stringify(['features/album-card.js', 'ui/preview-player.js']), `la cola la registra solo la ficha de álbum (${registran.join(', ') || 'nadie'})`);
 ok(!/button\s*===\s*3/.test(readFileSync(join(JS, 'ui/preview-player.js'), 'utf8')), 'el botón 3 no aparece en el player');
 // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
-ok(sha(readFileSync(join(RAIZ, 'src/css/main.css'))) === '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976', '`main.css` byte a byte igual que en v=385');
+// T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
+ok(sha(readFileSync(join(RAIZ, 'src/css/main.css'))) === '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098', '`main.css` byte a byte igual que en v=387');
 // (tanda 137, con el OK de Ian del 20/11) El hash es el de `components.css` de v=374: la 137 le agregó las reglas de la barra del pill.
 // (tanda 139, con el OK de Ian del 27/11) Ahora el de v=376: la 139 le agregó las reglas de «📚 Por escuchar» a pantalla completa.
 // T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).

@@ -38,7 +38,8 @@ const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const HASH_SIN_ERROR_C627756 = 'f32bf9375684b72765cfc225e7d2c00b15f988545d4b9f41cd75b78352664507';
 // `sha256sum` de las dos hojas en c627756: esta tanda no toca ninguna.
 // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
-const SHA_MAIN_CSS = '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976';
+// T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
+const SHA_MAIN_CSS = '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098';
 // T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
 // El anterior era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
 // T150 (v=386): cambia SOLO por los chips de tipo de «📚 Por escuchar» (`.porescuchar-tipos`, `.porescuchar-chip`), al final de la hoja.

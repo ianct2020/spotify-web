@@ -160,7 +160,9 @@ igual('F7 ninguna tercera marquesina en ui/', readdirSync(join(RAIZ, 'src/js/ui'
 const shaMain = createHash('sha256').update(readFileSync(join(RAIZ, 'src/css/main.css'))).digest('hex');
 // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de W-Three).
 // El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
-igual('F8 main.css no se tocó (sha256 de v=385)', shaMain, '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976');
+// T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro).
+// El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
+igual('F8 main.css no se tocó (sha256 de v=387)', shaMain, '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098');
 const comp = leer('src/css/components.css');
 const cuenta = (s, re) => (s.match(re) || []).length;
 igual('F9 ningún @keyframes nuevo (components.css: 5 líneas, main.css: 18, como en v=366)', [cuenta(comp, /^.*@keyframes.*$/gm), cuenta(leer('src/css/main.css'), /^.*@keyframes.*$/gm)], [5, 18]);

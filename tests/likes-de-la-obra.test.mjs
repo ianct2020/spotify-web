@@ -304,7 +304,10 @@ ok(trozoRemix(si) && sha(trozoRemix(si)) === sha(trozoRemix(siBase)), `REMIX_TAI
 // T149 (v=385): main.css suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de W-Three).
 // Se compara sin ese bloque: lo demás, byte a byte.
 const sinT149 = (t) => t.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '');
-ok(sha(sinT149(fuente('css/main.css'))) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE} (sin el bloque de la T149)`);
+// T151 (v=387): main.css cambia además la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). Se vuelve a la de
+// antes: el bloque `/* T151 (v=387): …` y su regla pasan a ser la línea de siempre.
+const sinT151 = (t) => t.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, '.disco-chip.is-on { background: var(--color-accent); color: white; }');
+ok(sha(sinT151(sinT149(fuente('css/main.css')))) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE} (sin el bloque de la T149 y con la regla de antes de la T151)`);
 
 console.log(`\n${bien} asserts OK · ${mal} fallos`);
 process.exit(mal ? 1 : 0);

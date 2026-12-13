@@ -30,7 +30,8 @@ register('./dobles/loader-t110.mjs', pathToFileURL(import.meta.filename), { data
 // `sha256sum src/css/main.css` en v=363: lo único que cambió desde `f6f4df1` son las reglas del chip elegido de la tanda 120 y las de
 // `.wr-ap-label` y `.wr-ap-fila.uno` de la tanda 122.
 // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
-const SHA_MAIN_CSS = '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976';
+// T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
+const SHA_MAIN_CSS = '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098';
 
 let bien = 0, mal = 0;
 const ok = (c, nombre) => { console.log(`  ${c ? '✓' : '✗'} ${nombre}`); c ? bien++ : mal++; };

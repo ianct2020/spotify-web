@@ -42,14 +42,14 @@
 //   - Buscando y con el embed no hay botón ni barra: no hay nada que pausar ni
 //     ningún tiempo que leer (el iframe no avisa nada).
 
-import { escapeHtml } from './components.js?v=386';
-import { showToast } from './toast.js?v=386';
-import { mountBottom } from './bottom-layer.js?v=386';
-import { animationsEnabled } from './reveal.js?v=386';
-import { iconoPlay, iconoPausa } from './icons.js?v=386';
+import { escapeHtml } from './components.js?v=387';
+import { showToast } from './toast.js?v=387';
+import { mountBottom } from './bottom-layer.js?v=387';
+import { animationsEnabled } from './reveal.js?v=387';
+import { iconoPlay, iconoPausa } from './icons.js?v=387';
 // (v=367, tanda 130) El nombre del pill se mueve con la MISMA marquesina de las listas densas, sin esperar al mouse:
 // el pill tiene ahora un ancho fijo y un nombre largo ya no lo agranda. Ver `moverEtiqueta()`.
-import { hoverMarqueeSpan, prepararMarquesinaFila, pararMarquesinaFila } from './hover-marquee.js?v=386';
+import { hoverMarqueeSpan, prepararMarquesinaFila, pararMarquesinaFila } from './hover-marquee.js?v=387';
 
 const audio = new Audio();
 audio.preload = 'none';

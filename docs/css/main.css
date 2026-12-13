@@ -4598,7 +4598,15 @@ body.covers-fs .main {
   cursor: pointer;
 }
 .disco-chip:hover { background: var(--color-elevated); color: var(--color-text); }
-.disco-chip.is-on { background: var(--color-accent); color: white; }
+/* T151 (v=387): el elegido ya no es blanco sobre el acento (Ámbar 2,84 · Aguamarina 1,89: no pasaba AA). El tinte del acento, el
+   texto de siempre y el anillo POR DENTRO: el grupo tiene `overflow: hidden` y los chips van pegados, así que el anillo de afuera de
+   `.covers-chip.is-on` quedaba recortado arriba y abajo y tapado por el vecino. Ni relleno, ni borde, ni letra: la barra de
+   #new-releases entra en una fila a 1366 por poco (v=241), y el `inset` no ocupa lugar. Va después de `:hover` (misma especificidad). */
+.disco-chip.is-on {
+  background: var(--color-accent-tint);
+  color: var(--color-text);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
+}
 /* La barra de #new-releases lleva seis controles y trece chips; desde v=241
    (los chips «últimos 5 años» y «todo») sumaban 1.223 px más 5 huecos contra 1.252
    px de barra a 1366, y «Base…» caía a una segunda fila. Dos píxeles menos de

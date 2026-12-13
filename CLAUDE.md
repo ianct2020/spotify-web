@@ -1,5 +1,52 @@
 # spotify-web — Notas técnicas
 
+## El chip elegido de Novedades y Descubrir, con anillo (tanda 151, v=387)
+
+`.disco-chip.is-on` (`main.css`, en su lugar, dentro del bloque `/* T151 (v=387): `) ya no pinta blanco sobre el acento: `background:
+var(--color-accent-tint)`, `color: var(--color-text)` y `box-shadow: inset 0 0 0 2px var(--color-accent)`. Alcanza a los cuatro grupos de
+`#new-releases` (`#newrel-likes`, `#newrel-months`, `#newrel-kind`, `#newrel-orden`) y al `#disco-kind` de `#discover-artists`; nadie más usa
+la clase. Es la misma cuenta que `.covers-chip.is-on` antes de v=290: el blanco no pasaba AA en Ámbar ni en Aguamarina.
+
+- **Por qué `inset`**: los chips van dentro de un `.disco-chip-group` con `overflow: hidden`, pegados con un `border-left`. Medido en el banco
+  (por geometría, con un `<style>` de prueba con el anillo de afuera de `.covers-chip.is-on`): del anillo de afuera se veía el **0 %** en el
+  primer chip de cada grupo y el **13-19 %** en los demás (solo la franja izquierda, pintada sobre el chip anterior); arriba y abajo los recorta
+  el grupo y la derecha la tapa el vecino. El de adentro se ve entero (98-100 % de la franja de 2 px). Es el anillo de `.wr-ap-fila.uno .b` (v=363).
+- **Por qué el tinte**: con la superficie a secas el elegido se distinguiría solo por el texto y el anillo. El tinte es lo de `.cal-anio.is-on`.
+- 🔴 **Detrás del chip NO está `--color-surface`**: `.disco-chip-group`, `.disco-controls`, `.disco-topbar` y `.main` no tienen fondo; el tinte
+  (alfa 0,14) se compone sobre `--color-bg` del `body`. El encargo pedía la cuenta sobre `--color-surface`; el test mide las dos.
+- **Sin `font-weight`, relleno, borde, ancho ni margen**: la barra de `#new-releases` entra en una fila a 1366 por poco (v=241). Medido en el
+  banco: los 15 chips en el mismo rectángulo con cualquier elegido, la barra de 30 px y una fila a 1351.
+- `.disco-chip.is-on` va DESPUÉS de `.disco-chip:hover` (misma especificidad): si se reordenan, el hover le gana al elegido (lo vigila el test).
+- **Contraste del texto** (elegido / sin elegir), con el fondo compuesto sobre `--color-bg` (lo real; el banco y el test dan lo mismo):
+  | preset | antes (blanco sobre el acento) | después | (el tinte sobre surface, la cuenta del encargo) |
+  |---|---|---|---|
+  | Violeta | 5,70 / 6,36 | 15,91 / 6,36 | 14,24 |
+  | Ámbar | **2,84** / 6,20 | 14,82 / 6,20 | 12,94 |
+  | Aguamarina | **1,89** / 6,27 | 13,63 / 6,27 | 12,11 |
+  | Papel | 7,10 / 7,08 | 12,92 / 7,08 | 13,96 |
+  El peor después: Ámbar sin elegir, 6,20 (no cambió).
+- **El anillo contra el tinte, medido y NO afirmado** (no es texto, la regla de v=363): sobre `bg` (lo real) Violeta 3,17 · Ámbar 5,90 ·
+  Aguamarina 8,07 · Papel 5,21 (el banco; el test da 3,17 · 5,92 · 8,09 · 5,22). Sobre `surface` Violeta daría 2,84.
+- **Costo: 0 peticiones** al elegir un chip (medido: ni a la simulada, ni afuera, ni un recurso). Filtrar da lo mismo que en `fa16e80` (la misma
+  firma de tarjetas en los 15 chips). La tabla de costos no cambia.
+
+Guardas: **`tests/disco-chip-anillo-t151.test.mjs`** (`RAIZ_T151`; lee la regla de la hoja y `PRESETS`/`expandTheme` de `theme-panel.js`, saca los
+colores de la regla, no los supone; la conservación vuelve la regla T151 a la de antes y compara con `git show fa16e80`). Contra `fa16e80`, rojo en
+**10 de 28**; verde, **28 de 28**. Y el **caso T151** del banco `novedades` (A contraste en los cuatro presets, B `inset` y nada se mueve, C 0
+peticiones; `?medir=t151` vuelca sin afirmar; siempre mide la premisa del anillo de afuera y la firma de tarjetas). Contra `fa16e80`, **3 de 3
+rojas** en A («en ambar … 2.84:1»); con v=387, **10 de 10 verdes**, reloj virtual 80.961-81.595 ms (al empezar el caso, 75.094-75.727; el caso
+cuesta ~5,9 s; presupuesto 120.000, no se tocó). Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). `#discover-artists` usa la
+misma regla y no tiene banco de chips: lo cubren el test y `ocultar-artista-disco` (verde). Cambió a propósito, con su comentario «T151»: el
+`sha256` de `main.css`, de `0e12cfec…` a `8f4a7fb9…`, en `ficha-artista-play`, `guardar-tira-biblioteca`, `lluvia-dia-detalle`,
+`likes-sin-cargar`, `preview-siguiente-t136`, `preview-player-t115`, `tamano-fijo-t130`, `skips-pill-t138`, `recs-un-artista-corte` y
+`preview-adelantar-t137` (en cinco, el texto del assert pasó de «v=385» a «v=387»); en `likes-de-la-obra`, `preview-pill-t144` y
+`recs-estilo-candado`, que comparan contra un commit viejo, la regla T151 se vuelve a la de antes.
+
+**No cambió**: qué filtra cada chip, sus textos, su orden, lo que se guarda, `.disco-chip`, `.disco-chip:hover`, `.disco-chip-group`,
+`.covers-chip`, `.porescuchar-chip`, `.cal-anio`, `.wrapped-year-tab`, `new-releases.js` y `discover-artists.js` (byte a byte). ⚠️ Dos
+comentarios quedaron viejos (dicen que `.disco-chip.is-on` pinta blanco sobre el acento): `components.css` ~2531 y `listened.js` ~1351. No se
+tocaron (moverían el hash de esas hojas en otros seis tests por un comentario): en `PENDIENTES.md`, para la próxima tanda que toque esos archivos.
+
 ## Filtro por tipo en «📚 Por escuchar» (tanda 150, v=386)
 
 Una fila nueva debajo de `.porescuchar-barra` y encima de `#porescuchar-cuenta`: `<div class="porescuchar-tipos" role="group"
@@ -24,7 +71,8 @@ singles de una pista. Novedades y Descubrir ya tenían estos chips (Novedades, d
 - **El anillo, no `.disco-chip`**: clase propia `.porescuchar-chip` (`components.css`, dos clases). El elegido (`.is-on` +
   `aria-pressed="true"`) con el molde de `.covers-chip.is-on` (v=290): `--color-surface` de fondo, `--color-text` de texto, `border-color`
   y `box-shadow: 0 0 0 2px` del acento. Los otros, `--color-text-secondary`. `.disco-chip.is-on` pinta blanco sobre el acento, que falla
-  AA en Ámbar y Aguamarina: no se copió y no se tocó (en `PENDIENTES.md`). Contraste del texto contra el fondo compuesto (elegido / sin
+  AA en Ámbar y Aguamarina: no se copió y no se tocó (en `PENDIENTES.md`). ➜ Desde v=387 pasa: ver «El chip elegido de Novedades y
+  Descubrir, con anillo (tanda 151, v=387)». Contraste del texto contra el fondo compuesto (elegido / sin
   elegir): Violeta 15,82 / 6,36, Ámbar 15,73 / 6,20, Aguamarina 15,88 / 6,27, Papel 17,60 / 7,08; el peor, Ámbar sin elegir, 6,20.
 - 🔴 **Elegir un chip no rehace nada**: `aplicarVista` esconde con `hidden = !coincide(e, texto) || !coincideTipo(e, tipo)`, las mismas
   tarjetas, ningún `<img>` nuevo, y vuelve arriba. Se combina con el buscador y el orden. La cabecera dice siempre el total; la cuenta

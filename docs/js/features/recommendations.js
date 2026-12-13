@@ -1,30 +1,30 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js?v=386';
-import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=386';
-import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js?v=386';
-import { idbEntriesEnRango } from '../idb.js?v=386';
-import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=386';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js?v=387';
+import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=387';
+import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js?v=387';
+import { idbEntriesEnRango } from '../idb.js?v=387';
+import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=387';
 import {
   pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, planDeLista, textoCoste, TITULO_COSTE,
   armarLista, textoCabecera, textoCorte, textoSinBuscar, textoSinResolver, nombreSugerido, descripcionPlaylist,
   TEMAS_MIN, TEMAS_MAX, TEMAS_DEFECTO,
-} from '../util/recs-estilo.js?v=386';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=386';
-import { showToast } from '../ui/toast.js?v=386';
-import { getPreview } from '../api/preview-providers.js?v=386';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=386';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=386';
-import { openTrackCard } from './track-card.js?v=386';
-import { openAlbumCard } from './album-card.js?v=386';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=386';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=386';
-import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=386';
+} from '../util/recs-estilo.js?v=387';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=387';
+import { showToast } from '../ui/toast.js?v=387';
+import { getPreview } from '../api/preview-providers.js?v=387';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=387';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=387';
+import { openTrackCard } from './track-card.js?v=387';
+import { openAlbumCard } from './album-card.js?v=387';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=387';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=387';
+import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=387';
 import {
   artistasOcultos as hiddenArtists,
   alternarArtistaOculto,
   artistaEstaOculto,
-} from './artistas-ocultos.js?v=386';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=386';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=386';
+} from './artistas-ocultos.js?v=387';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=387';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=387';
 
 // Iconos de las dos fichas. Los mismos trazos que usa la tarjeta compartida.
 // Mismos trazos que el ojo de discover-common.js (v=165), acá con 14px para

@@ -221,7 +221,8 @@ async function tocar(grid, id) {
   igual('7i preview-player.js byte a byte (T148)', sha('src/js/ui/preview-player.js'), 'dac54f0dfdc438c2134620061a3e415d0a23b112d04d7944fc84da445942e27d');
   igual('7j preview-providers.js byte a byte (6c2f87a)', sha('src/js/api/preview-providers.js'), '685a323e9673f6d73250d850f83ac8b3bfab57264fa41a2ef72eae1a1bd59634');
   // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
-  igual('7k main.css byte a byte (v=385)', sha('src/css/main.css'), '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976');
+  // T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
+  igual('7k main.css byte a byte (v=387)', sha('src/css/main.css'), '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098');
 }
 
 // ── 8: sin red ───────────────────────────────────────────────────────────────

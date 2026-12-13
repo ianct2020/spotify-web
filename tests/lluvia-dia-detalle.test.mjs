@@ -62,7 +62,8 @@ const SHA = {
     '818a7f2d4b40b4e04e1be59e76d367d2fa3ccc6b470314fadba89af5ce328382',
   ],
   // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a878…5693849fecf07.
-  mainCss: '0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976',
+  // T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec…a8a9e20976.
+  mainCss: '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098',
 };
 
 console.log(`raíz bajo prueba: ${RAIZ}`);

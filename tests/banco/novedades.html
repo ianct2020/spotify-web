@@ -770,9 +770,165 @@ try {
     + ` · F contraste de la caja (el peor): ${(res142.F || []).join(', ') || '—'} · E ${res142.E.join(' | ')}`
     + (MEDIR_T142 ? ` · sin afirmar (${sinAfirmarT142.length}): ${sinAfirmarT142.join(' | ')}` : '');
 
+  // ── (v=387, tanda 151) El chip elegido de la barra, con el anillo POR DENTRO ─────────────────────────────────────────────────────────
+  //
+  // Hasta v=386 el elegido de `.disco-chip` pintaba blanco sobre el acento: Ámbar 2,84 y Aguamarina 1,89, no pasaba AA. Desde v=387, el
+  // tinte del acento, `--color-text` y `box-shadow: inset 0 0 0 2px` del acento. Las puertas:
+  //   · A: el contraste del texto del elegido y de uno sin elegir de cada grupo (likes, meses, tipo y orden), en los cuatro presets, con
+  //     el fondo compuesto capa por capa y las animaciones terminadas: ≥ 4,5. El anillo contra el tinte se mide y NO se afirma (no es texto);
+  //   · B: el `box-shadow` computado del elegido es `inset`, y elegir chips no mueve nada (cada chip de la barra en el mismo rectángulo, el
+  //     mismo alto de `.disco-controls`, una fila al ancho del banco);
+  //   · C: elegir chips cuesta 0 peticiones (a la simulada, afuera, y ningún recurso salvo las vueltas del propio banco).
+  // Siempre, sin afirmar: la premisa del anillo de AFUERA (`0 0 0 2px`, el de `.covers-chip.is-on`), cuánto se ve dentro del grupo con
+  // `overflow: hidden` (por geometría: el runner es `--dump-dom`, sin capturas), y la firma de las tarjetas que deja cada chip, para
+  // comparar con fa16e80 (filtrar, lo mismo). Al final cada grupo vuelve a su chip y el tema a Violeta. `?medir=t151` vuelca sin afirmar.
+  const MEDIR_T151 = q.get('medir') === 't151';
+  const reloj0T151 = Math.round(performance.now());   // el reloj virtual de todo lo de antes de este caso
+  const sinAfirmarT151 = [];
+  const puertaT151 = (c, msg) => { if (MEDIR_T151) { if (!c) sinAfirmarT151.push(msg); } else afirmar(c, msg); };
+  for (let i = 0; i < 5 && $('.modal'); i++) { cerrarModalT142(); await vueltasDeRed(5); }
+  await abrirT140(vistaNR, 'T151: abrir #new-releases', () => $$('#newrel-list .dcard').length > 0);
+  const GRUPOS_T151 = ['#newrel-likes', '#newrel-months', '#newrel-kind', '#newrel-orden'];
+  const chipsDe = (g) => $$(`${g} .disco-chip`);
+  const elegidoDe = (g) => chipsDe(g).find((b) => b.classList.contains('is-on'));
+  const inicialT151 = GRUPOS_T151.map((g) => chipsDe(g).indexOf(elegidoDe(g)));
+  puertaT151(GRUPOS_T151.every((g, k) => chipsDe(g).length >= 2 && inicialT151[k] >= 0),
+    `T151: los cuatro grupos tienen chips y un elegido (${GRUPOS_T151.map((g, k) => `${g} ${chipsDe(g).length}/${inicialT151[k]}`).join(', ')})`);
+  const r2 = (v) => Math.round(v * 100) / 100;
+  const filasT151 = () => {
+    const c = $$('.disco-controls > *').filter((e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height)
+      .map((e) => { const r = e.getBoundingClientRect(); return r.top + r.height / 2; }).sort((a, b) => a - b);
+    return c.reduce((n, x, i) => (i === 0 || x - c[i - 1] > 8) ? n + 1 : n, 0);
+  };
+  const geoT151 = () => ({
+    chips: $$('.disco-controls .disco-chip').map((b) => { const r = b.getBoundingClientRect(); return `${r2(r.left)},${r2(r.top)},${r2(r.width)},${r2(r.height)}`; }),
+    alto: r2($('.disco-controls').getBoundingClientRect().height), filas: filasT151(),
+  });
+  const hashT151 = (s) => { let h = 5381; for (const ch of s) h = ((h * 33) ^ ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+  // La franja de 2 px del anillo, muestreada cada 0,25 px. Con `adentro: false` (el anillo de afuera), la franja alrededor del chip; se ve
+  // lo que cae dentro de la caja de relleno del grupo (la recorta su `overflow: hidden`; el radio de las esquinas no se cuenta) y fuera
+  // de los chips que se pintan DESPUÉS (el vecino de la derecha la tapa con su fondo). Con `adentro: true`, la franja de 2 px por dentro
+  // de la caja de relleno del chip (donde pinta un `inset`).
+  const franjaVisible = (b, adentro) => {
+    const g = b.parentElement, rg = g.getBoundingClientRect(), rb = b.getBoundingClientRect();
+    const clip = { l: rg.left + g.clientLeft, t: rg.top + g.clientTop, r: rg.left + g.clientLeft + g.clientWidth, b: rg.top + g.clientTop + g.clientHeight };
+    const caja = adentro
+      ? { l: rb.left + b.clientLeft, t: rb.top + b.clientTop, r: rb.left + b.clientLeft + b.clientWidth, b: rb.top + b.clientTop + b.clientHeight }
+      : { l: rb.left, t: rb.top, r: rb.right, b: rb.bottom };
+    const fuera = adentro ? caja : { l: caja.l - 2, t: caja.t - 2, r: caja.r + 2, b: caja.b + 2 };
+    const dentro = adentro ? { l: caja.l + 2, t: caja.t + 2, r: caja.r - 2, b: caja.b - 2 } : caja;
+    const hijos = [...g.children], despues = hijos.slice(hijos.indexOf(b) + 1).map((x) => x.getBoundingClientRect());
+    const en = (x, y, r) => x >= r.l && x < r.r && y >= r.t && y < r.b;
+    const lados = { arriba: [0, 0], abajo: [0, 0], izquierda: [0, 0], derecha: [0, 0] };
+    for (let y = fuera.t + 0.125; y < fuera.b; y += 0.25) {
+      for (let x = fuera.l + 0.125; x < fuera.r; x += 0.25) {
+        if (en(x, y, dentro)) continue;
+        const lado = y < dentro.t ? 'arriba' : y >= dentro.b ? 'abajo' : x < dentro.l ? 'izquierda' : 'derecha';
+        lados[lado][0]++;
+        if (en(x, y, clip) && !despues.some((r) => x >= r.left && x < r.right && y >= r.top && y < r.bottom)) lados[lado][1]++;
+      }
+    }
+    const pc = (v, n) => (n ? Math.round((100 * v) / n) : 0);
+    const total = Object.values(lados).reduce((s, [n]) => s + n, 0), vis = Object.values(lados).reduce((s, [, v]) => s + v, 0);
+    return { pc: pc(vis, total), lados: Object.entries(lados).map(([k, [n, v]]) => `${k} ${pc(v, n)}`).join(' · ') };
+  };
+
+  // A: el contraste en los cuatro presets, con los elegidos de siempre.
+  const A151 = [], anilloT151 = [];
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    applyTheme(PRESETS.find((x) => x.id === id).colors);
+    getComputedStyle($('.disco-controls')).color;
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    let peorOn = null, peorOff = null, peorAnillo = null;
+    for (const g of GRUPOS_T151) {
+      const on = elegidoDe(g), off = chipsDe(g).find((b) => b !== on);
+      const mOn = medir(on), mOff = medir(off);
+      puertaT151(mOn.opaco && mOff.opaco, `T151 A: en ${id}, ${g}: los dos chips llegan a un fondo opaco`);
+      puertaT151(mOn.r >= 4.5, `T151 A: en ${id}, el elegido de ${g} («${on.textContent.trim()}») da ${mOn.r.toFixed(2)}:1 (texto ${mOn.texto} sobre ${mOn.fondo}; tiene que ser ≥ 4,5)`);
+      puertaT151(mOff.r >= 4.5, `T151 A: en ${id}, uno sin elegir de ${g} («${off.textContent.trim()}») da ${mOff.r.toFixed(2)}:1 (texto ${mOff.texto} sobre ${mOff.fondo}; tiene que ser ≥ 4,5)`);
+      if (!peorOn || mOn.r < peorOn.r) peorOn = { ...mOn, g };
+      if (!peorOff || mOff.r < peorOff.r) peorOff = { ...mOff, g };
+      const sombra = getComputedStyle(on).boxShadow, cA = sombra === 'none' ? null : colorDe(sombra);
+      if (cA) { const r = contraste(cA, mOn.fondo.split(',').map(Number)); if (!peorAnillo || r < peorAnillo.r) peorAnillo = { r, g }; }
+    }
+    A151.push(`${id} ${peorOn.r.toFixed(2)} / ${peorOff.r.toFixed(2)} (elegido ${peorOn.texto} sobre ${peorOn.fondo})`);
+    anilloT151.push(`${id} ${peorAnillo ? peorAnillo.r.toFixed(2) : 'sin anillo'}`);
+  }
+  applyTheme(PRESETS.find((x) => x.id === 'violeta').colors);
+  document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+
+  // B y C: cada chip de cada grupo, uno por uno.
+  const geo0T151 = geoT151();
+  puertaT151(geo0T151.filas === 1, `T151 B: la barra va en una fila a ${ANCHO} px (${geo0T151.filas})`);
+  const i151 = sim.reg.llamadas.length, e151 = sim.reg.externas.length;
+  const recursosT151 = [];
+  const obsT151 = new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!/\/banco\/esperar\.mjs$/.test(new URL(e.name).pathname)) recursosT151.push(e.name); });
+  obsT151.observe({ type: 'resource' });
+  const firmasT151 = [], movidosT151 = [];
+  let clicsT151 = 0, insetT151 = true, unoSoloT151 = true;
+  for (const g of GRUPOS_T151) {
+    for (const b of chipsDe(g)) {
+      b.click(); clicsT151++;
+      await vueltasDeRed(10);
+      const ahora = geoT151();
+      if (JSON.stringify(ahora) !== JSON.stringify(geo0T151)) {
+        movidosT151.push(`${g} «${b.textContent.trim()}»: ${ahora.chips.filter((c, k) => c !== geo0T151.chips[k]).length} chips movidos, alto ${geo0T151.alto} → ${ahora.alto}, filas ${ahora.filas}`);
+      }
+      const on = chipsDe(g).filter((x) => x.classList.contains('is-on'));
+      if (on.length !== 1 || on[0] !== b) unoSoloT151 = false;
+      if (!/\binset\b/.test(getComputedStyle(b).boxShadow)) insetT151 = false;
+      const ids = tarjetasT133();
+      firmasT151.push(`${g.slice(8)}:${b.textContent.trim().replace(/\s+/g, '_')}=${ids.length}/${hashT151(ids.join(' '))}`);
+    }
+    // El grupo vuelve a su chip antes de barrer el siguiente: si no, «20+ likes» deja la lista en 0 y los demás grupos no filtran nada.
+    chipsDe(g)[inicialT151[GRUPOS_T151.indexOf(g)]]?.click();
+    await vueltasDeRed(10);
+  }
+  await vueltasDeRed(40);
+  obsT151.disconnect();
+  const pedidasT151 = llamadasDesde(i151), externasT151 = sim.reg.externas.length - e151;
+  const sombraElegidoT151 = getComputedStyle(elegidoDe(GRUPOS_T151.at(-1))).boxShadow;
+  GRUPOS_T151.forEach((g, k) => chipsDe(g)[inicialT151[k]]?.click());
+  await vueltasDeRed(10);
+  puertaT151(GRUPOS_T151.every((g, k) => elegidoDe(g) === chipsDe(g)[inicialT151[k]]), 'T151: cada grupo vuelve a su chip de antes');
+
+  // La premisa: el anillo de AFUERA, con un `<style>` de prueba (el de `.covers-chip.is-on`). La geometría no depende de cuál esté elegido:
+  // se mide la franja de cada chip, por su lugar en el grupo.
+  const estiloAfueraT151 = document.createElement('style');
+  estiloAfueraT151.textContent = '.disco-chip.is-on{box-shadow:0 0 0 2px var(--color-accent)!important}';
+  document.head.appendChild(estiloAfueraT151);
+  const sombraAfueraT151 = getComputedStyle(elegidoDe(GRUPOS_T151[0])).boxShadow;
+  const porLugar = {};
+  for (const g of GRUPOS_T151) {
+    chipsDe(g).forEach((b, i, arr) => {
+      const lugar = i === 0 ? 'el primero' : i === arr.length - 1 ? 'el último' : 'uno del medio';
+      const v = franjaVisible(b, false);
+      (porLugar[lugar] ||= []).push(v);
+    });
+  }
+  estiloAfueraT151.remove();
+  const premisaT151 = Object.entries(porLugar).map(([lugar, vs]) => {
+    const pcs = vs.map((v) => v.pc), min = Math.min(...pcs), max = Math.max(...pcs);
+    return `${lugar}, se ve el ${min === max ? min : `${min}-${max}`} % (${vs[0].lados})`;
+  }).join('; ');
+  const adentroT151 = GRUPOS_T151.map((g) => `${g.slice(8)} ${franjaVisible(elegidoDe(g), true).pc} %`);
+
+  puertaT151(insetT151, `T151 B: el box-shadow computado del elegido es inset en los ${clicsT151} clics («${sombraElegidoT151}»)`);
+  puertaT151(unoSoloT151, 'T151 B: después de cada clic, el chip apretado es el único elegido de su grupo');
+  puertaT151(movidosT151.length === 0, `T151 B: elegir chips no mueve nada (${movidosT151.join(' | ')})`);
+  puertaT151(pedidasT151.length === 0 && externasT151 === 0 && recursosT151.length === 0,
+    `T151 C: elegir chips cuesta 0 peticiones (simulada: ${pedidasT151.join(' , ') || '0'}; afuera: ${externasT151}; recursos: ${recursosT151.join(' , ') || '0'})`);
+  puertaT151(sim.reg.externas.length === 0, 'T151: nada salió a la red externa');
+  const resumenT151 = `T151 (reloj virtual al empezar el caso: ${reloj0T151} ms): A texto, el peor de los cuatro grupos (elegido / sin elegir): ${A151.join(', ')} · el anillo contra el tinte, medido y no afirmado (el peor): ${anilloT151.join(', ')}`
+    + ` · B: ${clicsT151} clics, inset ${insetT151} («${sombraElegidoT151}»), uno solo elegido ${unoSoloT151}, ${geo0T151.chips.length} chips, alto de la barra ${geo0T151.alto} px, ${geo0T151.filas} fila a ${ANCHO} px, movidos: ${movidosT151.join(' | ') || 'ninguno'}`
+    + ` · C: ${pedidasT151.length} peticiones a la simulada, ${externasT151} afuera, ${recursosT151.length} recursos`
+    + ` · premisa, el anillo de AFUERA («${sombraAfueraT151}»): ${premisaT151} · la franja de ADENTRO del elegido: ${adentroT151.join(', ')}`
+    + ` · tarjetas por chip: ${firmasT151.join(' ')}`
+    + (MEDIR_T151 ? ` · sin afirmar (${sinAfirmarT151.length}): ${sinAfirmarT151.join(' | ')}` : '');
+
   // (tanda 127) El resumen va también a un `<pre>` y a `data-resumen`: es de donde `scripts/correr-banco.mjs` lo lee (mensaje y reloj virtual).
   const decirResumen = (t) => { document.documentElement.setAttribute('data-resumen', t); const pre = document.createElement('pre'); pre.id = 'progreso'; pre.textContent = t; document.body.prepend(pre); return t; };
-  listo(decirResumen(`12 tarjetas · viejo = reverso exacto de nuevo · ${filas} fila a ${ANCHO} px (${libres} px libres a la derecha) · biblioteca: línea con 500 y el chip encendido (${caidaPedidas} GET), nada con el chip apagado ni con la lectura sana · guardar con contains [false]: toast rojo, «Guardar single» y la tarjeta se queda (${pedidasT128.length} peticiones; ${resumenC135}) · ${resumenT133} · ${resumenT135} · ${resumenT140} · ${resumenT142} · contraste de la línea: ${contrastes.join(', ')} · 0 peticiones reales · reloj virtual=${Math.round(performance.now())} ms`));
+  listo(decirResumen(`12 tarjetas · viejo = reverso exacto de nuevo · ${filas} fila a ${ANCHO} px (${libres} px libres a la derecha) · biblioteca: línea con 500 y el chip encendido (${caidaPedidas} GET), nada con el chip apagado ni con la lectura sana · guardar con contains [false]: toast rojo, «Guardar single» y la tarjeta se queda (${pedidasT128.length} peticiones; ${resumenC135}) · ${resumenT133} · ${resumenT135} · ${resumenT140} · ${resumenT142} · ${resumenT151} · contraste de la línea: ${contrastes.join(', ')} · 0 peticiones reales · reloj virtual=${Math.round(performance.now())} ms`));
 } catch (e) {
   if (e.parada) {
     document.documentElement.dataset.banco = 'ok';
