@@ -16,7 +16,7 @@
 //   · `?foto=apagado|puesto` (capturas, con un conductor externo): deja `#listened` lista y marca `data-foto="listo"`.
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
-import { LISTA, PLAYLIST_ID, PLAYLIST_NOMBRE, paginaDeBiblioteca, paginaDeBibliotecaK, LIKES_L } from '/banco/listened-biblioteca-datos.mjs';
+import { LISTA, PLAYLIST_ID, PLAYLIST_NOMBRE, paginaDeBiblioteca, paginaDeBibliotecaK, paginaDeBibliotecaM, LIKES_L } from '/banco/listened-biblioteca-datos.mjs';
 
 const q = new URLSearchParams(location.search);
 window.__errores = [];
@@ -39,8 +39,10 @@ sim.ruta('GET', /^\/me\/tracks/, () => ({ items: [], next: null, total: 0 }));
 sim.ruta('GET', new RegExp(`^/playlists/${PLAYLIST_ID}\\?`), () => ({ snapshot_id: 'snapshot-inventado' }));
 sim.ruta('GET', new RegExp(`^/playlists/${PLAYLIST_ID}/items`), () => ({ items: LISTA, next: null, total: LISTA.length }));
 // (tanda 139) `?biblio=k`: la biblioteca de 40 del caso K en vez de la de 122.
+// (tanda 150) `?biblio=m`: la de 40 del caso M (tipos mezclados, todos con `type: 'album'` como la API).
 const BIBLIO_K = q.get('biblio') === 'k';
-sim.ruta('GET', /^\/me\/albums/, ({ url }) => (BIBLIO_K ? paginaDeBibliotecaK(url) : paginaDeBiblioteca(url)));
+const BIBLIO_M = q.get('biblio') === 'm';
+sim.ruta('GET', /^\/me\/albums/, ({ url }) => (BIBLIO_K ? paginaDeBibliotecaK(url) : BIBLIO_M ? paginaDeBibliotecaM(url) : paginaDeBiblioteca(url)));
 // (tanda 129) «📚 Por escuchar»: el POST de «Ya lo escuché» a la playlist simulada (`?post=403` lo contesta con 403) y el tracklist de un
 // disco (la fuente (c) de la pista representativa). Lo que escriben queda en `sim.reg.escrituras`: nada sale de aquí.
 const POST_403 = q.get('post') === '403';

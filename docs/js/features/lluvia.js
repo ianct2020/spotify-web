@@ -33,19 +33,19 @@
 
 import {
   loadDaysLocal, loadDays, isOwner, hasLocalHistory, identidadSinConfirmar, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml,
-} from './history-data.js?v=385';
-import { LLUVIA_VERSION } from '../history-keys.js?v=385';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=385';
-import { openModal, closeModal } from '../ui/modal-stack.js?v=385';
-import { armarDia, temasConVeces, listasDelDiaHtml, conectarListasDelDia } from '../ui/dia-escuchado.js?v=385';
-import { importarSoloElDetalle } from './import-history.js?v=385';
-import { fmtDia } from '../util/fecha.js?v=385';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=385';
+} from './history-data.js?v=386';
+import { LLUVIA_VERSION } from '../history-keys.js?v=386';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=386';
+import { openModal, closeModal } from '../ui/modal-stack.js?v=386';
+import { armarDia, temasConVeces, listasDelDiaHtml, conectarListasDelDia } from '../ui/dia-escuchado.js?v=386';
+import { importarSoloElDetalle } from './import-history.js?v=386';
+import { fmtDia } from '../util/fecha.js?v=386';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=386';
 import {
   validarLluvia, diasLocalesValidos, filasDeLaVentana, resumir, porAnio, masLluviosos, lineaVentana,
   lineaRecorte, lineaAnios, FRASE_NO_CAUSA, textoMinutos, textoMm, textoPct, trozosAtribucion,
   diasConLluvia, DE_A,
-} from '../util/lluvia.js?v=385';
+} from '../util/lluvia.js?v=386';
 
 const num = (n) => Number(n).toLocaleString('es-ES');
 const SIN_ARCHIVO = 'La lluvia se cruza con el historial que está guardado en la app, y el tuyo no lo está.';

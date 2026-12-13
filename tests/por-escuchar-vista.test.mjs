@@ -146,8 +146,11 @@ console.log('6. lectura estática');
   const srcVista = leer('src/js/util/por-escuchar-vista.js');
   const importsVista = srcVista.split('\n').filter((l) => /^\s*import\b/.test(l));
   ok(srcVista.length > 0, 'util/por-escuchar-vista.js existe');
-  ok(importsVista.length === 2 && importsVista.some((l) => l.includes("from './mb-pais.js'")) && importsVista.some((l) => l.includes("from './release-date.js'")),
-    `importa solo mb-pais.js y release-date.js (${importsVista.join(' | ')})`);
+  // T150 (v=386, con el OK de Ian): antes afirmaba `importsVista.length === 2` (solo mb-pais.js y release-date.js). Los chips de tipo
+  // importan `releaseKind` de `./release-size.js` (la regla de Novedades y Descubrir, v=219), así que son tres, nombrados uno por uno.
+  ok(importsVista.length === 3 && importsVista.some((l) => l.includes("from './mb-pais.js'")) && importsVista.some((l) => l.includes("from './release-date.js'"))
+    && importsVista.some((l) => l === "import { releaseKind } from './release-size.js';"),
+    `importa solo mb-pais.js, release-date.js y releaseKind de release-size.js (${importsVista.join(' | ')})`);
   ok(srcVista.length > 0 && !/api\.js|idb\.js|\/ui\//.test(importsVista.join('\n')), 'no importa api.js, idb.js ni nada de ui/');
   ok(srcVista.length > 0 && !/\b(document|window|fetch|indexedDB|localStorage|Date\.now|new Date\()/.test(srcVista.replace(/^\s*\/\/.*$/gm, '')), 'sin DOM, red, almacenamiento ni reloj');
   ok(/export function normalizarNombre/.test(leer('src/js/util/mb-pais.js')) && /import \{ normalizarNombre \} from '\.\/mb-pais\.js'/.test(srcVista), 'normalizarNombre se importa, no se copia');

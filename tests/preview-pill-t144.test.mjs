@@ -308,6 +308,9 @@ for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.cs
     comprobar('8 components.css trae la regla del motivo del fallo, una sola vez', reglas.length === 1, `trae ${reglas.length}`);
     comprobar('8 la regla mezcla --color-error con --color-text y nada más', /\{ color: color-mix\(in srgb, var\(--color-error\) 75%, var\(--color-text\)\); \}/.test(reglas[0] || ''));
     hoy = hoy.replace(BLOQUE_T144, '');
+    // T150 (v=386): components.css suma SOLO el bloque de los chips de tipo de «📚 Por escuchar», al final. Se compara sin ese
+    // bloque: lo demás, byte a byte (con el hash de antes de la T150, este assert daba igual sin quitar nada).
+    hoy = hoy.replace(/\/\* ── Los chips de tipo de «📚 Por escuchar» \(v=386, tanda 150\)[\s\S]*?\.porescuchar-tipos \.porescuchar-chip\.is-on \{[^}]*\}\n/, '');
   }
   // T149 (v=385): main.css suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de
   // W-Three). Se compara sin ese bloque: lo demás, byte a byte.

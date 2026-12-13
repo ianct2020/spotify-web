@@ -1,9 +1,9 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=385';
-import { hasKey, setKey, getTopArtistsByTag, getArtistTopTracks, getArtistTopTags } from '../api/lastfm.js?v=385';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=385';
-import { showToast } from '../ui/toast.js?v=385';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=385';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=385';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=386';
+import { hasKey, setKey, getTopArtistsByTag, getArtistTopTracks, getArtistTopTags } from '../api/lastfm.js?v=386';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=386';
+import { showToast } from '../ui/toast.js?v=386';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=386';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=386';
 
 const SUGGESTED_TAGS = [
   'rock', 'indie', 'hip-hop', 'electronic', 'pop', 'metal',

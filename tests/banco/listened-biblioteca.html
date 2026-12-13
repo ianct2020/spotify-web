@@ -42,6 +42,13 @@
 //      enlace a #dashboard, entre la línea de la biblioteca y la grilla. L2 (`?likes=llenos`, `LIKES_L` inventados): ningún
 //      `.aviso-sin-likes`. L3: abrir pide lo mismo con y sin me gusta, y lo mismo que en 1389edd. L4: el contraste de la línea y del
 //      enlace en los cuatro presets. Y a 390, nada desborda. Va el último (deja la caché sembrada). `?medir=l` vuelca sin afirmar.
+//   M. (v=386, tanda 150) Los chips de tipo de «📚 Por escuchar», con OTRA biblioteca inventada de 40 (`?biblio=m`): álbumes, recopilatorios,
+//      singles de 1-3 pistas, `single` de 4+ (EP) y uno sin `total_tracks`, todos con `type: 'album'` como la API. Antes de M1, la
+//      conservación (con «Todo», las 40 en el orden de siempre; pasa también contra eaf5ee5). M1: los cuatro chips con los números que
+//      cuenta la madre con la tabla de los datos. M2: cada chip deja a la vista exactamente las de su tipo; «Todo» vuelve a todas. M3: los
+//      mismos nodos, ningún <img> nuevo y 0 peticiones. M4: chip + buscador + orden, contra la madre, y la cuenta exacta. M5: «Ya lo
+//      escuché» baja en 1 ese chip y «Todo». M6: el contraste del chip elegido y de uno sin elegir en los cuatro presets. M7: a 1366×591, 5
+//      columnas y la barra en una fila; a 390×844 nada desborda. Contra eaf5ee5, rojo en M1. `?medir=m` vuelca sin afirmar. Va antes que L.
 //
 // `?solo=A,B` corre esas. ⚠️ Todas las esperas van con `esperarReal` (ver PRESUPUESTO en `scripts/correr-banco.mjs`).
 
@@ -49,6 +56,7 @@ import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
 import { LISTA, OTRA_EDICION, idDeLista, PLAYLIST_ID, POR_CLAVE, CON_PISTA, PISTA_GUARDADA, PENDIENTES_ESPERADOS } from '/banco/listened-biblioteca-datos.mjs';
 import { BIBLIOTECA_K, K_BUSCABLE, K_SIN_TAPA, idDeK, pistaDeK } from '/banco/listened-biblioteca-datos.mjs';
+import { BIBLIOTECA_M, M_TOTAL, M_BUSCABLE, M_CON_BRILLO, M_SIN_TAPA, TIPO_ESPERADO_M, idDeM, pistaDeM } from '/banco/listened-biblioteca-datos.mjs';
 
 const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
 const pasos = [];
@@ -671,6 +679,222 @@ try {
     progreso('K');
   }
 
+  if (corre('M')) {
+    // (tanda 150) Los chips de tipo de «📚 Por escuchar», con la biblioteca de 40 de `?biblio=m` (tipos mezclados y `type: 'album'` en
+    // todos, como la API). `?medir=m` vuelca las medidas sin afirmar (así se midió el «antes»). Las puertas, en el comentario de arriba.
+    const MEDIR = new URLSearchParams(location.search).get('medir') === 'm';
+    const sinAfirmar = [];
+    const puerta = (c, msg) => { if (MEDIR) { if (!c) sinAfirmar.push(msg); } else afirmar(c, msg); };
+    const MODAL = '[data-stack-id="listened-por-escuchar"]';
+    const cabeceraM = (f) => $(f, '#porescuchar-cabecera')?.textContent.trim() ?? '';
+    const filasM = (f) => $$(f, `${MODAL} .porescuchar-fila`);
+    const visiblesM = (f) => filasM(f).filter((x) => !x.hidden && x.getClientRects().length > 0).map((x) => x.dataset.id);
+    const terminarM = (f) => f.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    const textoM = (n) => (n === 1 ? '1 álbum de tu biblioteca que todavía no has marcado como escuchado.' : `${n} álbumes de tu biblioteca que todavía no has marcado como escuchados.`);
+    const indiceM = new Map(BIBLIOTECA_M.map((g, i) => [g.album.id, i]));
+    const TIPOS = ['todo', 'album', 'ep', 'single'];
+    const ROTULO = { todo: 'Todo', album: 'Álbumes', ep: 'EPs', single: 'Singles' };
+
+    // Lo que espera la madre, por su lado: el tipo sale de la TABLA de los datos (`TIPO_ESPERADO_M`, por posición), no de la regla de la
+    // app; el orden, como en K, del guardado más nuevo al más viejo y, a igual fecha, el de la biblioteca.
+    const msG = (s) => { const t = Date.parse(s || ''); return Number.isFinite(t) && t !== 0 ? t : null; };
+    const msL = (r) => {
+      const m = String(r || '').match(/^(\d{4})(?:-(\d{2}))?(?:-(\d{2}))?/);
+      if (!m || +m[1] === 0) return null;
+      return Date.UTC(+m[1], (m[2] ? +m[2] : 6) - 1, m[3] ? +m[3] : 15);
+    };
+    const baseM = BIBLIOTECA_M.map((g, i) => ({ id: g.album.id, g: msG(g.added_at), l: msL(g.album.release_date), i, tipo: TIPO_ESPERADO_M[i] }))
+      .sort((a, b) => ((b.g ?? 0) - (a.g ?? 0)) || (a.i - b.i)).map((e, pos) => ({ ...e, pos }));
+    const primeroSinNulos = (x, y, s) => (x === null && y === null ? 0 : x === null ? 1 : y === null ? -1 : s * (y - x));
+    const esperadoM = (o, tipo = 'todo', conTexto = false) => baseM
+      .filter((e) => (tipo === 'todo' || e.tipo === tipo) && (!conTexto || M_CON_BRILLO.includes(e.i)))
+      .sort((a, b) => {
+        const lanz = o.startsWith('lanzamiento');
+        return primeroSinNulos(lanz ? a.l : a.g, lanz ? b.l : b.g, o.endsWith('-nuevo') ? 1 : -1) || primeroSinNulos(a.g, b.g, 1) || (a.pos - b.pos);
+      }).map((e) => e.id);
+    const contar = (lista) => ({ todo: lista.length, album: lista.filter((e) => e.tipo === 'album').length, ep: lista.filter((e) => e.tipo === 'ep').length, single: lista.filter((e) => e.tipo === 'single').length });
+    const rotulosEsperados = (c) => TIPOS.map((t) => `${ROTULO[t]} (${c[t].toLocaleString('es-ES')})`);
+    const chipsM = (f) => $$(f, `${MODAL} .porescuchar-tipos .porescuchar-chip`);
+    const chipDe = (f, t) => $(f, `${MODAL} .porescuchar-tipos .porescuchar-chip[data-tipo="${t}"]`);
+    const rotulos = (f) => chipsM(f).map((b) => b.textContent.replace(/\s+/g, ' ').trim());
+    const abrirPorEscucharM = async (f, que) => {
+      await abrirListened(f, que);
+      $(f, '#listened-porescuchar-btn').click();
+      await esperarReal(() => $(f, MODAL) && cabeceraM(f) && cabeceraM(f) !== 'Leyendo tu biblioteca…', { que: `${que}: el modal leído`, vueltas: VUELTAS });
+      terminarM(f);
+    };
+
+    const f = abrirMarco('m', 1366, 591, '&biblio=m'); marcos.push(['m', f]);
+    await abrirPorEscucharM(f, 'M');
+    const albumesLectura = aAlbumes(f);
+    const l0 = llamadas(f).length, d0 = win(f).__datosAjenos.length, e0 = win(f).__sim.reg.externas.length;
+    const buscar = $(f, '#porescuchar-buscar'), orden = $(f, '#porescuchar-orden');
+    const cuentaEl = () => $(f, '#porescuchar-cuenta');
+    const listaEl = $(f, '#porescuchar-lista');
+    const modalEl = $(f, `${MODAL} .modal`);
+    const med = {};
+    const cuentas0 = contar(baseM);
+
+    // Conservación (pasa también contra eaf5ee5): con «Todo» y el buscador vacío, las 40 en el orden de siempre.
+    puerta(JSON.stringify(visiblesM(f)) === JSON.stringify(esperadoM('guardado-nuevo')), 'M: al abrir, las 40 en el orden de siempre');
+    puerta(cabeceraM(f) === textoM(M_TOTAL) && cuentaEl().hidden, `M: al abrir, la cabecera con 40 y la cuenta escondida («${cabeceraM(f)}»)`);
+
+    // M1: los cuatro chips, con los números que cuenta la madre.
+    med.chips = rotulos(f).join(' · ') || 'ninguno';
+    puerta(chipsM(f).length === 4, `M1: los cuatro chips de tipo están (${chipsM(f).length}: ${med.chips})`);
+    if (chipsM(f).length === 4) {
+      const grupo = $(f, `${MODAL} .porescuchar-tipos`);
+      const barraEl = $(f, `${MODAL} .porescuchar-barra`);
+      puerta(grupo.getAttribute('role') === 'group' && grupo.getAttribute('aria-label') === 'Tipo', 'M1: la fila es role=group con aria-label «Tipo»');
+      puerta(JSON.stringify(chipsM(f).map((b) => b.dataset.tipo)) === JSON.stringify(TIPOS), 'M1: Todo, Álbumes, EPs y Singles, en ese orden');
+      puerta(JSON.stringify(rotulos(f)) === JSON.stringify(rotulosEsperados(cuentas0)), `M1: los números de la madre (${med.chips} · la madre: ${rotulosEsperados(cuentas0).join(' · ')})`);
+      puerta(chipDe(f, 'todo').getAttribute('aria-pressed') === 'true' && ['album', 'ep', 'single'].every((t) => chipDe(f, t).getAttribute('aria-pressed') === 'false'), 'M1: arranca en «Todo»');
+      puerta(chipsM(f).every((b) => b.type === 'button' && !b.disabled), 'M1: cuatro <button type=button>, activos');
+      puerta(grupo.previousElementSibling === barraEl && grupo.nextElementSibling === cuentaEl() && !barraEl.contains(grupo), 'M1: la fila va debajo de la barra y encima de la cuenta, fuera de la barra');
+      progreso('M1');
+
+      const refs = filasM(f), imgs = $$(f, `${MODAL} img`);
+      const escribir = (t) => { buscar.value = t; buscar.dispatchEvent(new (win(f).Event)('input', { bubbles: true })); };
+      const ordenar = (o) => { orden.value = o; orden.dispatchEvent(new (win(f).Event)('change', { bubbles: true })); };
+      const elegir = (t) => chipDe(f, t).click();
+      const mismos = () => filasM(f).length === refs.length && filasM(f).every((x) => refs.includes(x)) && $$(f, `${MODAL} img`).length === imgs.length && $$(f, `${MODAL} img`).every((x) => imgs.includes(x));
+
+      // M2: cada chip deja a la vista exactamente las de su tipo; «Todo» vuelve a todas.
+      const vistos = [];
+      for (const t of ['album', 'ep', 'single', 'todo']) {
+        listaEl.scrollTop = 200;
+        elegir(t);
+        const v = visiblesM(f), esp = esperadoM('guardado-nuevo', t);
+        puerta(JSON.stringify(v) === JSON.stringify(esp), `M2: «${ROTULO[t]}» deja a la vista exactamente sus ${esp.length}, en el orden de siempre (${v.length})`);
+        puerta(chipsM(f).every((b) => b.getAttribute('aria-pressed') === String(b.dataset.tipo === t)), `M2: «${ROTULO[t]}» elegido y los otros tres no`);
+        const cuentaEsperada = t === 'todo' ? '' : `${ROTULO[t]}: ${cuentas0[t]} de ${M_TOTAL}.`;
+        puerta(t === 'todo' ? cuentaEl().hidden && cuentaEl().textContent === '' : !cuentaEl().hidden && cuentaEl().textContent === cuentaEsperada, `M2: la cuenta con «${ROTULO[t]}» («${cuentaEl().textContent}»)`);
+        puerta(cabeceraM(f) === textoM(M_TOTAL), `M2: con «${ROTULO[t]}» la cabecera sigue con 40`);
+        puerta(listaEl.scrollTop === 0, `M2: «${ROTULO[t]}» vuelve arriba`);
+        vistos.push(`${ROTULO[t]} ${v.length}`);
+      }
+      med.chipsVisibles = vistos.join(', ');
+      progreso('M2');
+
+      // M3: los mismos nodos, ningún <img> nuevo y 0 peticiones a ningún host al elegir chips.
+      puerta(mismos(), `M3: las 40 tarjetas y sus ${imgs.length} <img> son los mismos nodos`);
+      puerta(imgs.every((x) => x.src.startsWith('data:')) && imgs.length === M_TOTAL - M_SIN_TAPA.length, `M3: ${imgs.length} tapas, todas en data: (sin red)`);
+      const nuevas = llamadas(f).slice(l0).map((l) => `${l.metodo} ${l.ruta}`);
+      med.peticiones = `${albumesLectura} GET /me/albums para leer; al elegir chips ${nuevas.length} a la Spotify simulada, ${win(f).__datosAjenos.length - d0} a /data/, ${win(f).__sim.reg.externas.length - e0} a otro host`;
+      puerta(nuevas.length === 0 && win(f).__datosAjenos.length === d0 && win(f).__sim.reg.externas.length === e0, `M3: 0 peticiones al elegir chips (${med.peticiones}; ${nuevas.join(' , ')})`);
+      progreso('M3');
+
+      // M4: chip + buscador + orden, combinados.
+      elegir('ep');
+      escribir(M_BUSCABLE);
+      ordenar('lanzamiento-viejo');
+      const espEp = esperadoM('lanzamiento-viejo', 'ep', true);
+      puerta(espEp.length === 2 && JSON.stringify(visiblesM(f)) === JSON.stringify(espEp), `M4: «EPs» + «${M_BUSCABLE}» + lanzamiento más viejo: los 2 de la madre, en su orden (${visiblesM(f).map((id) => indiceM.get(id)).join(', ')})`);
+      puerta(cuentaEl().textContent === `EPs con «${M_BUSCABLE}»: 2 de ${M_TOTAL}.`, `M4: la cuenta («${cuentaEl().textContent}»)`);
+      ordenar('lanzamiento-nuevo');
+      puerta(JSON.stringify(visiblesM(f)) === JSON.stringify(esperadoM('lanzamiento-nuevo', 'ep', true)), 'M4: cambiar el orden no suelta el chip ni el texto');
+      elegir('single');
+      puerta(JSON.stringify(visiblesM(f)) === JSON.stringify(esperadoM('lanzamiento-nuevo', 'single', true)) && cuentaEl().textContent === `Singles con «${M_BUSCABLE}»: 1 de ${M_TOTAL}.`, `M4: «Singles» con el mismo texto (${visiblesM(f).length}; «${cuentaEl().textContent}»)`);
+      escribir('zzzz');
+      puerta(visiblesM(f).length === 0 && cuentaEl().textContent === 'Ningún single coincide con «zzzz».', `M4: lo que no está («${cuentaEl().textContent}»)`);
+      escribir('');
+      ordenar('guardado-nuevo');
+      elegir('todo');
+      puerta(visiblesM(f).length === M_TOTAL && cuentaEl().hidden, `M4: borrado, en «Todo» y con el orden de siempre, las 40 y la cuenta escondida (${visiblesM(f).length})`);
+      puerta(mismos(), 'M4: siguen siendo los mismos nodos');
+      puerta(llamadas(f).length === l0 && win(f).__sim.reg.externas.length === e0, 'M4: 0 peticiones');
+      progreso('M4');
+
+      // M5: «Ya lo escuché» en una tarjeta de un tipo baja en 1 ese chip y «Todo».
+      elegir('single');
+      const objetivo = visiblesM(f)[0];
+      const otros = filasM(f).filter((x) => x.dataset.id !== objetivo);
+      const posts0 = win(f).__sim.reg.escrituras.filter((e) => e.metodo === 'POST').length;
+      $(f, `${MODAL} .porescuchar-ya[data-id="${objetivo}"]`).click();
+      await esperarReal(() => !filasM(f).some((x) => x.dataset.id === objetivo), { que: 'M5: la tarjeta se va', vueltas: VUELTAS });
+      const posts = win(f).__sim.reg.escrituras.filter((e) => e.metodo === 'POST');
+      puerta(posts.length === posts0 + 1 && JSON.stringify(posts.at(-1).cuerpo) === JSON.stringify({ uris: [pistaDeM(indiceM.get(objetivo))] }), `M5: 1 POST con la pista del disco ${indiceM.get(objetivo)} (${JSON.stringify(posts.at(-1)?.cuerpo)})`);
+      const cuentas1 = contar(baseM.filter((e) => e.id !== objetivo));
+      med.chipsDespues = rotulos(f).join(' · ');
+      puerta(JSON.stringify(rotulos(f)) === JSON.stringify(rotulosEsperados(cuentas1)) && cuentas1.todo === 39 && cuentas1.single === cuentas0.single - 1, `M5: «Todo» y «Singles» bajan en 1 y los otros no (${med.chipsDespues})`);
+      puerta(chipDe(f, 'single').getAttribute('aria-pressed') === 'true', 'M5: «Singles» sigue elegido');
+      puerta(cuentaEl().textContent === `Singles: ${cuentas1.single} de 39.` && cabeceraM(f) === textoM(39), `M5: la cuenta y la cabecera («${cuentaEl().textContent}» · «${cabeceraM(f)}»)`);
+      puerta(filasM(f).length === 39 && filasM(f).every((x) => otros.includes(x)), 'M5: las demás tarjetas son los mismos nodos');
+      puerta(JSON.stringify(visiblesM(f)) === JSON.stringify(esperadoM('guardado-nuevo', 'single').filter((id) => id !== objetivo)), 'M5: las que quedan a la vista, las otras singles');
+      elegir('todo');
+      progreso('M5');
+
+      // M6: el contraste del chip elegido y de uno sin elegir (texto contra el fondo compuesto capa por capa), en los cuatro presets.
+      const colorDe = (css) => {
+        const s = String(css);
+        let m = s.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+        if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+        m = s.match(/rgba?\(([^)]+)\)/);
+        if (!m) return null;
+        const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+        return [p[0], p[1], p[2], p[3] ?? 1];
+      };
+      const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+      const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+      const sobre = (arriba, abajo) => { const a = arriba[3]; return [0, 1, 2].map((i) => arriba[i] * a + abajo[i] * (1 - a)).concat(1); };
+      const ratio = (el) => {
+        const cs = (n) => win(f).getComputedStyle(n);
+        const capas = []; let opacidad = 1, opaco = false;
+        for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+          opacidad *= Number(cs(n).opacity || 1);
+          const c = colorDe(cs(n).backgroundColor);
+          if (c && c[3] > 0 && !opaco) { capas.push(c); if (c[3] >= 1) opaco = true; }
+        }
+        let fondo = opaco ? capas.pop() : [255, 255, 255, 1];
+        while (capas.length) fondo = sobre(capas.pop(), fondo);
+        const t = colorDe(cs(el).color);
+        return contraste(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo), fondo);
+      };
+      elegir('ep');
+      const fallos = [], peores = [];
+      for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+        await anclar(win(f).__ponerTema(id));
+        terminarM(f);
+        const medidos = [['elegido', ratio(chipDe(f, 'ep'))], ['sin elegir', ratio(chipDe(f, 'single'))]];
+        for (const [que, r] of medidos) if (!(r >= 4.5)) fallos.push(`${id} ${que} ${r.toFixed(2)}:1`);
+        peores.push(`${id} ${medidos.map(([q, r]) => `${q} ${r.toFixed(2)}`).join(' / ')}`);
+      }
+      await anclar(win(f).__ponerTema('violeta'));
+      elegir('todo');
+      med.contraste = peores.join(', ');
+      puerta(fallos.length === 0, `M6: ≥ 4,5:1 en los cuatro presets (${fallos.join(' · ')})`);
+      progreso('M6');
+
+      // M7: a 1366×591 la grilla sigue en 5 columnas, la barra en una fila y los chips debajo; a 390×844 nada desborda.
+      listaEl.scrollTop = 0;
+      const cards = filasM(f).filter((x) => !x.hidden);
+      const top0 = cards[0].getBoundingClientRect().top;
+      med.columnas = cards.filter((c) => Math.abs(c.getBoundingClientRect().top - top0) < 1).length;
+      const barra = [$(f, '#porescuchar-cabecera'), buscar, orden, $(f, '#porescuchar-actualizar')].map((x) => x.getBoundingClientRect());
+      const centros = barra.map((r) => r.top + r.height / 2);
+      const centrosChips = chipsM(f).map((b) => { const r = b.getBoundingClientRect(); return r.top + r.height / 2; });
+      med.barra = `centros ${centros.map((x) => x.toFixed(0)).join(',')}; chips ${centrosChips.map((x) => x.toFixed(0)).join(',')}`;
+      puerta(med.columnas === 5, `M7: a 1366×591, 5 columnas (${med.columnas})`);
+      puerta(Math.max(...centros) - Math.min(...centros) < 4, `M7: la barra en una fila (${med.barra})`);
+      puerta(Math.max(...centrosChips) - Math.min(...centrosChips) < 4 && grupo.getBoundingClientRect().top >= Math.max(...barra.map((r) => r.bottom)) - 0.5, `M7: los chips en una fila, debajo de la barra (${med.barra})`);
+      puerta(modalEl.scrollWidth <= modalEl.clientWidth && listaEl.scrollWidth <= listaEl.clientWidth, `M7: a 1366 el modal y la lista no desbordan (${modalEl.scrollWidth}/${modalEl.clientWidth})`);
+
+      const f2 = abrirMarco('m390', 390, 844, '&biblio=m'); marcos.push(['m390', f2]);
+      await abrirPorEscucharM(f2, 'M 390');
+      const modal2 = $(f2, `${MODAL} .modal`), lista2 = $(f2, '#porescuchar-lista'), grupo2 = $(f2, `${MODAL} .porescuchar-tipos`);
+      const de2 = f2.contentDocument.documentElement;
+      const chipsFuera = $$(f2, `${MODAL} .porescuchar-chip`).filter((b) => { const r = b.getBoundingClientRect(), g = modal2.getBoundingClientRect(); return r.left < g.left - 0.5 || r.right > g.right + 0.5 || b.scrollWidth > b.clientWidth; }).length;
+      med.ancho390 = `modal ${modal2.scrollWidth}/${modal2.clientWidth}, lista ${lista2.scrollWidth}/${lista2.clientWidth}, fila ${grupo2?.scrollWidth}/${grupo2?.clientWidth}, página ${de2.scrollWidth}/${win(f2).innerWidth}, chips fuera ${chipsFuera}`;
+      puerta(!!grupo2 && modal2.scrollWidth <= modal2.clientWidth && lista2.scrollWidth <= lista2.clientWidth && grupo2.scrollWidth <= grupo2.clientWidth && de2.scrollWidth <= win(f2).innerWidth && chipsFuera === 0,
+        `M7: a 390×844 nada desborda (${med.ancho390})`);
+      progreso('M7');
+    }
+    datos.m = `chips ${med.chips}` +
+      (med.chipsVisibles ? ` · a la vista: ${med.chipsVisibles} · ${med.peticiones} · después de «Ya lo escuché»: ${med.chipsDespues} · contraste: ${med.contraste} · 1366: ${med.columnas} columnas, ${med.barra} · 390: ${med.ancho390}` : '') +
+      (MEDIR ? ` · sin afirmar (${sinAfirmar.length}): ${sinAfirmar.join(' | ')}` : '');
+    progreso('M');
+  }
+
   if (corre('L')) {
     // (tanda 140) El aviso «no tengo tus me gusta cargados». Va el ÚLTIMO: `?likes=llenos` deja la caché de me gusta sembrada en la
     // IndexedDB que comparten los iframes. `?medir=l` vuelca las medidas sin afirmar (así se midió el «antes» contra 1389edd).
@@ -779,8 +1003,8 @@ try {
   afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
   const ajenos = marcos.flatMap(([, f]) => win(f).__sim.reg.desconocidas);
   // Los marcos J escriben a propósito (en la playlist SIMULADA) y sus escrituras las afirma el caso J. Desde la tanda 139, el marco K
-  // también (el POST de K6, que afirma K). Los demás, ninguna.
-  const escribe = (n) => n.startsWith('j') || n === 'k';
+  // también (el POST de K6, que afirma K), y desde la tanda 150 el marco M (el POST de M5, que afirma M). Los demás, ninguna.
+  const escribe = (n) => n.startsWith('j') || n === 'k' || n === 'm';
   const escrituras = marcos.filter(([n]) => !escribe(n)).flatMap(([, f]) => win(f).__sim.reg.escrituras);
   afirmar(escrituras.length === 0, `0 escrituras en la cuenta (${escrituras.map((e) => e.ruta).join(', ')})`);
   const escriturasJ = marcos.filter(([n]) => escribe(n)).flatMap(([, f]) => win(f).__sim.reg.escrituras);
@@ -795,6 +1019,7 @@ try {
     (datos.j ? ` · J: ${datos.j}` : '') +
     (datos.jAncho ? ` · J ancho: ${datos.jAncho}` : '') +
     (datos.k ? ` · K: ${datos.k}` : '') +
+    (datos.m ? ` · M: ${datos.m}` : '') +
     (datos.l ? ` · L: ${datos.l}` : '') +
     ` · rutas sin simular=${ajenos.length} · errores=${errores.length} · reloj virtual=${Math.round(performance.now())} ms`;
   document.documentElement.setAttribute('data-resumen', resumenFinal);

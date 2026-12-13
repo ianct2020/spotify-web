@@ -2527,3 +2527,36 @@ body.con-aviso-copia { padding-top: 46px; }
   padding: 6px 8px;
   white-space: nowrap;
 }
+/* ── Los chips de tipo de «📚 Por escuchar» (v=386, tanda 150) ──────────────────
+   Una fila propia debajo de la barra. Clase propia, no `.disco-chip` ni `.covers-chip` (la regla de v=219). `.disco-chip.is-on` pinta
+   blanco sobre el acento y falla AA en Ámbar y Aguamarina: el elegido va con el molde de `.covers-chip.is-on` (v=290), el anillo del
+   acento sobre --color-surface y el texto de siempre. El resto, en --color-text-secondary. Dos clases para ganarle a `.modal button`
+   y a lo que traiga main.css (que carga DESPUÉS). Nada se anima. */
+.porescuchar-pantalla .porescuchar-tipos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-shrink: 0;
+}
+.porescuchar-tipos .porescuchar-chip {
+  padding: 4px 12px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  background: var(--color-surface);
+  color: var(--color-text-secondary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.porescuchar-tipos .porescuchar-chip:hover:not(:disabled) { color: var(--color-text); border-color: var(--color-accent); }
+.porescuchar-tipos .porescuchar-chip:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.porescuchar-tipos .porescuchar-chip:disabled { cursor: not-allowed; }
+.porescuchar-tipos .porescuchar-chip.is-on {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
+}

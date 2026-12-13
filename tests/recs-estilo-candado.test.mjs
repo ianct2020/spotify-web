@@ -239,7 +239,9 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   // T149 (v=385): `main.css` suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de
   // W-Three). Se compara sin ese bloque: el resto, byte a byte.
   const sinT149 = (f, s) => (f === 'main.css' ? s.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-track-sumar \{[^}]*\}\n/, '') : s);
-  const distintas = hojas.filter((f) => sha(sinT149(f, sinT144(f, leer('src/css/' + f)))) !== sha(deBase('src/css/' + f)));
+  // T150 (v=386): `components.css` suma SOLO el bloque de los chips de tipo de «📚 Por escuchar», al final. Se compara sin él.
+  const sinT150 = (f, s) => (f === 'components.css' ? s.replace(/\/\* ── Los chips de tipo de «📚 Por escuchar» \(v=386, tanda 150\)[\s\S]*?\.porescuchar-tipos \.porescuchar-chip\.is-on \{[^}]*\}\n/, '') : s);
+  const distintas = hojas.filter((f) => sha(sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f))))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

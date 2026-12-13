@@ -10,14 +10,14 @@
 //   - Umbral de likes: 5+ / 10+ / 20+
 //   - Ventana temporal: 3 / 6 / 12 / 24 meses, 5 años y «todo» (default 12)
 
-import { escapeHtml, confirmModal, pageHeader } from '../ui/components.js?v=385';
-import { showToast } from '../ui/toast.js?v=385';
-import { buildAlbumHeardIndex } from '../util/album-heard.js?v=385';
-import { releaseKind } from '../util/release-size.js?v=385';
-import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=385';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=385';
-import { createLazyImages } from '../ui/lazy-img.js?v=385';
-import { prefKey, migratePrefKey } from '../storage.js?v=385';
+import { escapeHtml, confirmModal, pageHeader } from '../ui/components.js?v=386';
+import { showToast } from '../ui/toast.js?v=386';
+import { buildAlbumHeardIndex } from '../util/album-heard.js?v=386';
+import { releaseKind } from '../util/release-size.js?v=386';
+import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=386';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=386';
+import { createLazyImages } from '../ui/lazy-img.js?v=386';
+import { prefKey, migratePrefKey } from '../storage.js?v=386';
 import {
   getArtistIdCached,
   getArtistDiscoCached,
@@ -59,17 +59,17 @@ import {
   avisarRonda,
   botonesBaseHtml,
   conectarBotonesBase,
-} from './discover-common.js?v=385';
-import { compararLanzamientos, ORDENES_LANZAMIENTO } from '../util/release-date.js?v=385';
-import { estadoNativoDiscografia } from '../api.js?v=385';
-import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=385';
-import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=385';
-import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=385';
-import { estadoFrescura } from '../util/frescura-escaneo.js?v=385';
+} from './discover-common.js?v=386';
+import { compararLanzamientos, ORDENES_LANZAMIENTO } from '../util/release-date.js?v=386';
+import { estadoNativoDiscografia } from '../api.js?v=386';
+import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=386';
+import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=386';
+import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=386';
+import { estadoFrescura } from '../util/frescura-escaneo.js?v=386';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=385';
+} from './artistas-ocultos.js?v=386';
 
 const SCAN_KEY = 'new_releases';
 

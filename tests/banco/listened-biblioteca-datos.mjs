@@ -107,3 +107,51 @@ export function paginaDeBibliotecaK(url) {
   const siguiente = offset + limit;
   return { items, limit, offset, total: BIBLIOTECA_K.length, next: siguiente < BIBLIOTECA_K.length ? `https://api.spotify.com/v1/me/albums?offset=${siguiente}&limit=${limit}` : null };
 }
+
+// ── (tanda 150) El caso M: los chips de tipo de «📚 Por escuchar» ──────────────
+//
+// OTRA biblioteca de 40 guardados que no están en la lista (los 40 pendientes), solo para los marcos `?biblio=m`. Una página.
+// 🔴 Cada álbum lleva `type: 'album'`, como lo manda `/me/albums` (es el tipo de OBJETO, también en un single): si la app le pasara el
+// álbum entero a `releaseKind()`, todo saldría «álbum» y el caso M daría rojo.
+//   · Por `i % 10`: 0 → recopilatorio de 15 (álbum); 1, 2, 3 → `album` de 9 a 13 (álbum); 4, 5 → `single` de 4 a 7 (EP);
+//     6, 7, 8, 9 → `single` de 1 a 3 (single). El 39 es un `single` SIN `total_tracks` (cuenta como single).
+//     Total: 16 álbumes (4 recopilatorios), 8 EPs y 16 singles.
+//   · «brillo» está en el nombre de 4: dos EPs (4 y 15), un single (6) y un álbum (21).
+//   · Tapas en `data:` (ninguna sale a la red), salvo 2 sin tapa (8 y 27). Cada uno trae su pista en `tracks.items`.
+// `TIPO_ESPERADO_M` es la TABLA, escrita por la posición (no calculada desde los campos ni con la regla de la app): la usan la madre
+// del banco para contar por su lado.
+export const M_TOTAL = 40;
+export const M_BUSCABLE = 'brillo';
+export const M_CON_BRILLO = [4, 15, 6, 21];
+export const M_SIN_TAPA = [8, 27];
+export const idDeM = (i) => id22('discoM', i);
+export const pistaDeM = (i) => `spotify:track:${id22('pistaM', i)}`;
+export const TIPO_ESPERADO_M = Array.from({ length: M_TOTAL }, (_, i) => {
+  if (i === 39) return 'single';
+  const r = i % 10;
+  return r <= 3 ? 'album' : r <= 5 ? 'ep' : 'single';
+});
+const guardadoM = (i) => {
+  const r = i % 10;
+  const album_type = r === 0 ? 'compilation' : r <= 3 ? 'album' : 'single';
+  const total = r === 0 ? 15 : r <= 3 ? 8 + r + (i % 3) : r <= 5 ? 4 + (i % 4) : 1 + (i % 3);
+  const color = `hsl(${(i * 53) % 360} 40% 38%)`;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${color}"/></svg>`;
+  const album = {
+    type: 'album', id: idDeM(i), name: M_CON_BRILLO.includes(i) ? `Brillo ${dos(i)} Inventado` : `Disco M ${dos(i)} Inventado`, album_type,
+    release_date: `${1995 + ((i * 7) % 30)}-${dos(1 + (i % 12))}-${dos(1 + (i % 27))}`,
+    images: M_SIN_TAPA.includes(i) ? [] : [{ url: `data:image/svg+xml,${encodeURIComponent(svg)}`, width: 640, height: 640 }],
+    artists: [{ id: id22('bandaM', i % 4), name: `Banda Eme ${i % 4} Inventada` }],
+    tracks: { items: [{ uri: pistaDeM(i), name: `Tema M ${i} Inventado` }] },
+  };
+  if (i !== 39) album.total_tracks = total;
+  // `added_at` distintos y la biblioteca NO viene ordenada por fecha (13 y 40 son coprimos).
+  return { added_at: new Date(Date.UTC(2025, 2, 1 + ((i * 13) % 40) * 3, 9)).toISOString(), album };
+};
+export const BIBLIOTECA_M = Array.from({ length: M_TOTAL }, (_, i) => guardadoM(i));
+export function paginaDeBibliotecaM(url) {
+  const limit = +(url.searchParams.get('limit') || 20), offset = +(url.searchParams.get('offset') || 0);
+  const items = BIBLIOTECA_M.slice(offset, offset + limit);
+  const siguiente = offset + limit;
+  return { items, limit, offset, total: BIBLIOTECA_M.length, next: siguiente < BIBLIOTECA_M.length ? `https://api.spotify.com/v1/me/albums?offset=${siguiente}&limit=${limit}` : null };
+}

@@ -1,23 +1,23 @@
 // Wrapped propio: mini-resumen tuyo por año, hecho con el Extended Streaming History.
 // A diferencia del Wrapped oficial (que corre oct-sept), este es del año calendario completo.
 
-import { loadHistoryStats, isOwner, ownerLockedMessage } from './history-data.js?v=385';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=385';
-import { getPreview } from '../api/preview-providers.js?v=385';
-import { getArtistLikePreview, getAlbumLikePreview } from '../util/artist-preview.js?v=385';
-import { attachHover } from '../ui/preview-player.js?v=385';
-import { openTrackCard } from './track-card.js?v=385';
-import { openArtistCard } from './artist-card.js?v=385';
-import { openAlbumCard } from './album-card.js?v=385';
-import { getMyTop } from '../api.js?v=385';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=385';
-import { openModal } from '../ui/modal-stack.js?v=385';
-import { armReveal, armRevealAll, releaseReveal, animationsEnabled } from '../ui/reveal.js?v=385';
-import { coverUrl } from '../util/cover-size.js?v=385';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=385';
-import { fmtDia } from '../util/fecha.js?v=385';
-import { anioSinCampoSkipped, esElAnioDelCorte, AVISO_MEZCLA } from '../util/corte-saltos.js?v=385';
-import { showToast } from '../ui/toast.js?v=385';
+import { loadHistoryStats, isOwner, ownerLockedMessage } from './history-data.js?v=386';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=386';
+import { getPreview } from '../api/preview-providers.js?v=386';
+import { getArtistLikePreview, getAlbumLikePreview } from '../util/artist-preview.js?v=386';
+import { attachHover } from '../ui/preview-player.js?v=386';
+import { openTrackCard } from './track-card.js?v=386';
+import { openArtistCard } from './artist-card.js?v=386';
+import { openAlbumCard } from './album-card.js?v=386';
+import { getMyTop } from '../api.js?v=386';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=386';
+import { openModal } from '../ui/modal-stack.js?v=386';
+import { armReveal, armRevealAll, releaseReveal, animationsEnabled } from '../ui/reveal.js?v=386';
+import { coverUrl } from '../util/cover-size.js?v=386';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=386';
+import { fmtDia } from '../util/fecha.js?v=386';
+import { anioSinCampoSkipped, esElAnioDelCorte, AVISO_MEZCLA } from '../util/corte-saltos.js?v=386';
+import { showToast } from '../ui/toast.js?v=386';
 
 let stats = null;
 // El año elegido en la barra, o `SIEMPRE` (v=360): se recuerda igual, en memoria de esta carga.
@@ -69,7 +69,7 @@ const ESPERA_APERTURA_MS = 3000;
 // después — montarlo tarde sería justo el flash que se está arreglando.
 function cargarApertura() {
   return Promise.race([
-    import('../features/wrapped-apertura.js?v=385').catch(e => {
+    import('../features/wrapped-apertura.js?v=386').catch(e => {
       console.warn('[wrapped] la apertura no cargó, el resumen queda entero:', e);
       return null;
     }),
@@ -494,7 +494,7 @@ async function descargarPostal(y) {
   document.addEventListener('routeteardown', alSalir, { once: true });
   pintarBotonPostal(true);
   try {
-    const mod = await import('./wrapped-postal.js?v=385');
+    const mod = await import('./wrapped-postal.js?v=386');
     if (!ruta.vigente()) return;
     const r = await mod.generarPostal(y, { fmtMinutes, fmtDia, signal: ctrl.signal, vigente: ruta.vigente });
     if (!r || !ruta.vigente()) return;

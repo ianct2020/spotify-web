@@ -355,7 +355,9 @@ ok(sha(readFileSync(join(RAIZ, 'src/css/main.css'))) === '0e12cfec74133ce9ed6b10
 // (tanda 139, con el OK de Ian del 27/11) Ahora el de v=376: la 139 le agregó las reglas de «📚 Por escuchar» a pantalla completa.
 // T144 (v=381): el hash cambia SOLO por la regla del color del motivo del fallo en el pill de error (autorizada por Ian el 29/11).
 // El de v=376 era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
-ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === 'b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5','`components.css` byte a byte igual que en v=381 (la 144 le sumó el color del motivo del fallo)');
+// T150 (v=386): el hash cambia SOLO por los chips de tipo de «📚 Por escuchar» (`.porescuchar-tipos`, `.porescuchar-chip`), al final de la
+// hoja. El anterior era b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5 (el de v=381).
+ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === '756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138','`components.css` byte a byte igual que en v=386 (la 144 le sumó el color del motivo del fallo; la 150, los chips de tipo de «Por escuchar»)');
 const nExports = Object.keys(player).length;
 ok(nExports === 8, `el player sigue exportando ocho cosas (${nExports})`);
 

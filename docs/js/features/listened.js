@@ -1,21 +1,21 @@
-import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=385';
-import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=385';
-import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=385';
-import { esEPoAlbum } from '../util/release-size.js?v=385';
-import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=385';
-import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=385';
-import { showToast } from '../ui/toast.js?v=385';
-import { isJunkTrack } from '../util/junk.js?v=385';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=385';
-import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=385';
-import { openAlbumCard } from './album-card.js?v=385';
-import { prefKey, migratePrefKey } from '../storage.js?v=385';
-import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=385';
-import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=385';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=385';
-import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=385';
-import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO } from '../util/por-escuchar-vista.js?v=385';
-import { tapaParaCelda } from '../util/cover-size.js?v=385';
+import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=386';
+import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=386';
+import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=386';
+import { esEPoAlbum } from '../util/release-size.js?v=386';
+import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=386';
+import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=386';
+import { showToast } from '../ui/toast.js?v=386';
+import { isJunkTrack } from '../util/junk.js?v=386';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=386';
+import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=386';
+import { openAlbumCard } from './album-card.js?v=386';
+import { prefKey, migratePrefKey } from '../storage.js?v=386';
+import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=386';
+import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=386';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=386';
+import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=386';
+import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=386';
+import { tapaParaCelda } from '../util/cover-size.js?v=386';
 
 const SORT_KEY = 'listened_sort_mode';
 const VALID_SORTS = new Set(['recent', 'year-desc', 'year-asc', 'artist-asc', 'likes-desc', 'name-asc']);
@@ -83,7 +83,7 @@ function dismissHistory(key) {
 // Solo lo bajamos si el user logueado es el dueño (Ian): son sus datos personales.
 async function loadHistoryData() {
   if (historyAlbums) return historyAlbums;
-  const { isOwner } = await import('./history-data.js?v=385');
+  const { isOwner } = await import('./history-data.js?v=386');
   if (!(await isOwner())) { historyAlbums = []; return historyAlbums; }
   try {
     const cached = await idbGetCached(HISTORY_CACHE_KEY);
@@ -1345,6 +1345,11 @@ function openUnregistered() {
 // escuché» NO cambió. La regla del buscador y del orden es `util/por-escuchar-vista.js` (pura). 🔴 Las tarjetas se arman UNA vez por
 // lista (`pintar()`, al cargar y con «Actualizar»): escribir esconde y muestra las que ya están, y el orden las MUEVE. Así una tecla no
 // crea otro `<img>` ni le vuelve a pedir la tapa al CDN. El texto y el orden viven en este modal y vuelven a su valor al abrirlo.
+//
+// (v=386, tanda 150) Los chips de tipo Todo / Álbumes / EPs / Singles, debajo de la barra: la regla es `coincideTipo` (con
+// `releaseKind`, la de Novedades y Descubrir) y elegir uno esconde con `hidden`, igual que el buscador. Clase propia
+// `.porescuchar-chip` con el anillo de `.covers-chip.is-on` (v=290), NO `.disco-chip` (blanco sobre el acento, falla AA). El chip
+// tampoco se guarda: arranca en «Todo» al abrir; «Actualizar» lo conserva.
 function openPorEscuchar() {
   const overlay = openModal({
     id: 'listened-por-escuchar',
@@ -1361,6 +1366,9 @@ function openPorEscuchar() {
           <option value="lanzamiento-viejo">Lanzamiento: más viejos primero</option>
         </select>
         <button class="btn btn-secondary btn-sm" id="porescuchar-actualizar" title="Vuelve a leer tu biblioteca de Spotify (si no, se reusa la lectura de la última hora)" disabled>Actualizar</button>
+      </div>
+      <div class="porescuchar-tipos" role="group" aria-label="Tipo">
+        ${TIPOS_POR_ESCUCHAR.map(t => `<button type="button" class="porescuchar-chip" data-tipo="${t}" aria-pressed="${t === TIPO_POR_DEFECTO}" disabled>${ROTULOS_TIPO[t]}</button>`).join('')}
       </div>
       <p id="porescuchar-cuenta" class="porescuchar-cuenta" hidden></p>
       <div id="porescuchar-error" hidden style="color:var(--color-text-secondary);font-size:12px;margin-bottom:8px;overflow-wrap:anywhere;flex-shrink:0"></div>
@@ -1379,8 +1387,11 @@ function openPorEscuchar() {
   const buscar = overlay.querySelector('#porescuchar-buscar');
   const ordenSel = overlay.querySelector('#porescuchar-orden');
   const cuenta = overlay.querySelector('#porescuchar-cuenta');
+  const chips = [...overlay.querySelectorAll('.porescuchar-tipos .porescuchar-chip')];
   buscar.value = '';
   ordenSel.value = ORDEN_POR_DEFECTO;
+  // (v=386) El chip de tipo elegido. Vive en este modal, como el texto y el orden: arranca en «Todo» cada vez que se abre.
+  let tipo = TIPO_POR_DEFECTO;
   let lista = [];
   const tarjetas = new Map();  // id → la tarjeta ya armada (la misma mientras no cambie la lista)
   const enCurso = new Set();   // ids con un «Ya lo escuché» en vuelo: dos clics = un POST
@@ -1390,13 +1401,27 @@ function openPorEscuchar() {
   // La tarjeta mide como mínimo 200 px (la columna de la grilla, `components.css`): con eso el CDN da la de 300.
   const LADO_TAPA = 200;
 
-  const controles = (activos) => { buscar.disabled = !activos; ordenSel.disabled = !activos; };
+  const controles = (activos) => {
+    buscar.disabled = !activos; ordenSel.disabled = !activos;
+    chips.forEach(b => { b.disabled = !activos; });
+  };
 
-  // La cabecera dice SIEMPRE el total; la cuenta, solo con texto en el buscador.
+  // (v=386) Los números de los chips, de la lista de ahora (bajan con «Ya lo escuché»), y cuál está elegido.
+  const pintarChips = () => {
+    const n = cuentasPorTipo(lista);
+    chips.forEach(b => {
+      b.textContent = `${ROTULOS_TIPO[b.dataset.tipo]} (${n[b.dataset.tipo].toLocaleString('es-ES')})`;
+      b.setAttribute('aria-pressed', String(b.dataset.tipo === tipo));
+      b.classList.toggle('is-on', b.dataset.tipo === tipo);
+    });
+  };
+
+  // La cabecera dice SIEMPRE el total; la cuenta, con texto en el buscador o con un tipo elegido.
   const pintarCuenta = () => {
     cabecera.textContent = cabeceraPorEscuchar(lista.length);
+    pintarChips();
     const visibles = lista.reduce((n, e) => n + (tarjetas.get(e.album.id)?.hidden ? 0 : 1), 0);
-    const t = lista.length ? textoCuenta(visibles, lista.length, buscar.value) : '';
+    const t = lista.length ? textoCuenta(visibles, lista.length, buscar.value, tipo) : '';
     cuenta.textContent = t;
     cuenta.hidden = !t;
   };
@@ -1413,7 +1438,7 @@ function openPorEscuchar() {
     }
     for (const e of lista) {
       const t = tarjetas.get(e.album.id);
-      if (t) t.hidden = !coincide(e, buscar.value);
+      if (t) t.hidden = !coincide(e, buscar.value) || !coincideTipo(e, tipo);
     }
     pintarCuenta();
     if (arriba) holder.scrollTop = 0;
@@ -1459,6 +1484,14 @@ function openPorEscuchar() {
 
   buscar.addEventListener('input', () => aplicarVista({ arriba: true }));
   ordenSel.addEventListener('change', () => aplicarVista({ reordenar: true, arriba: true }));
+  // (v=386) Elegir un chip NO rehace nada: esconde con `hidden` las mismas tarjetas, como el buscador, y vuelve arriba. 0 peticiones.
+  chips.forEach(b => {
+    b.onclick = () => {
+      if (b.disabled || b.dataset.tipo === tipo) return;
+      tipo = b.dataset.tipo;
+      aplicarVista({ arriba: true });
+    };
+  });
 
   const abrirFicha = (id) => {
     const entrada = lista.find(x => x.album.id === id);
@@ -1526,6 +1559,8 @@ function openPorEscuchar() {
     controles(false);
     cuenta.hidden = true;
     cuenta.textContent = '';
+    // (v=386) Leyendo (y si falla) los chips van sin número: nunca un «0» ni el número viejo. El elegido se conserva.
+    chips.forEach(b => { b.textContent = ROTULOS_TIPO[b.dataset.tipo]; });
     const r = await leerPorEscuchar({ leer: () => getSavedAlbums({ force }), indice: indiceDelRegistro(albums, albumKey), claveDe: albumKey });
     if (!overlay.isConnected) return;
     actualizarBtn.disabled = false;

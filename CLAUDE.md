@@ -1,5 +1,50 @@
 # spotify-web — Notas técnicas
 
+## Filtro por tipo en «📚 Por escuchar» (tanda 150, v=386)
+
+Una fila nueva debajo de `.porescuchar-barra` y encima de `#porescuchar-cuenta`: `<div class="porescuchar-tipos" role="group"
+aria-label="Tipo">` con cuatro `<button type="button" class="porescuchar-chip" data-tipo aria-pressed>`, «Todo (N)», «Álbumes (N)»,
+«EPs (N)» y «Singles (N)». Desde v=301 «Guardar single» guarda en la biblioteca de álbumes, así que ahí se mezclaban discos enteros con
+singles de una pista. Novedades y Descubrir ya tenían estos chips (Novedades, desde v=166).
+
+- **La regla**, en `util/por-escuchar-vista.js` (pura): `TIPOS_POR_ESCUCHAR`, `TIPO_POR_DEFECTO`, `ROTULOS_TIPO`, `tipoDe`,
+  `coincideTipo`, `cuentasPorTipo` y un cuarto argumento opcional de `textoCuenta` («Singles: N de M.», «Singles con «x»: N de M.»,
+  «Ningún single coincide con «x».», «No te queda ningún single por escuchar.»; M es siempre el total; sin tipo, o con «todo», lo de
+  antes). `tipoDe` es **`releaseKind` de `util/release-size.js`, importada** (la regla de v=219: la de Novedades y Descubrir). **La API no
+  tiene tipo «ep»**: `album_type` solo admite `album`, `single` y `compilation` (verificado en la referencia de la Web API el 12/12/2026,
+  «Get Album» y «Get Artist's Albums»); un EP es un `single` de `EP_MIN_TRACKS` (4) pistas o más. Un `single` sin `total_tracks` cuenta como
+  single.
+- 🔴 **`tipoDe` le pasa a `releaseKind` SOLO `{ album_type, total_tracks }`, no el álbum.** En el objeto álbum crudo de `/me/albums`
+  (lo que da `getSavedAlbums()`), `type` es el tipo de OBJETO y vale siempre `"album"`, también en un single; `releaseKind` mira `type`
+  antes que `album_type` (en descubrir le llega un lanzamiento recortado con `type: album_type`, `discover-common.js:80`). Con el álbum
+  entero, toda la biblioteca saldría «álbum». El encargo pedía `releaseKind(entrada.album)`: la premisa era falsa y se decidió con Ian el
+  12/12. Los datos del test y del caso M llevan `type: 'album'` en todos los álbumes, como la API: pasarle el álbum entero da 11 rojos en el
+  test y rojo en M1 del banco («Álbumes (40) · EPs (0) · Singles (0)»; medido a propósito y vuelto atrás). `releaseKind` y `EP_MIN_TRACKS`
+  no se tocaron.
+- **El anillo, no `.disco-chip`**: clase propia `.porescuchar-chip` (`components.css`, dos clases). El elegido (`.is-on` +
+  `aria-pressed="true"`) con el molde de `.covers-chip.is-on` (v=290): `--color-surface` de fondo, `--color-text` de texto, `border-color`
+  y `box-shadow: 0 0 0 2px` del acento. Los otros, `--color-text-secondary`. `.disco-chip.is-on` pinta blanco sobre el acento, que falla
+  AA en Ámbar y Aguamarina: no se copió y no se tocó (en `PENDIENTES.md`). Contraste del texto contra el fondo compuesto (elegido / sin
+  elegir): Violeta 15,82 / 6,36, Ámbar 15,73 / 6,20, Aguamarina 15,88 / 6,27, Papel 17,60 / 7,08; el peor, Ámbar sin elegir, 6,20.
+- 🔴 **Elegir un chip no rehace nada**: `aplicarVista` esconde con `hidden = !coincide(e, texto) || !coincideTipo(e, tipo)`, las mismas
+  tarjetas, ningún `<img>` nuevo, y vuelve arriba. Se combina con el buscador y el orden. La cabecera dice siempre el total; la cuenta
+  sale con texto **o** con un tipo elegido. «Ya lo escuché» recalcula los números (`pintarCuenta()` → `pintarChips()`). «Actualizar»
+  conserva el chip; mientras lee (y si falla) los chips van sin número y `disabled`, nunca con un «0» inventado. Con 0 álbumes, `disabled`.
+  Un chip con 0 se puede elegir. Arranca en «Todo» al abrir: **ningún `localStorage`, IndexedDB ni estado nuevo**.
+- **Costo: 0 peticiones** al elegir un chip. Abrir, «Ya lo escuché», «Escuchar» y «Actualizar» cuestan lo de siempre (ver la tabla de costos).
+- **No cambió**: qué álbumes salen, cómo se leen, «Ya lo escuché», `coincide`, `ordenar`, `ORDENES_POR_ESCUCHAR`, `ORDEN_POR_DEFECTO` (su
+  texto, igual que en eaf5ee5), `registro-escuchados.js` (byte a byte), `release-size.js`, los chips de Novedades y Descubrir.
+
+Guardas: **`tests/por-escuchar-tipo-t150.test.mjs`** (`RAIZ_T150`; el módulo y `release-size.js` REALES, datos inventados; el
+`textoCuenta` de eaf5ee5 sacado con `git show` en 108 combinaciones). Contra eaf5ee5, rojo en **42 de 59**; verde, **59 de 59**. Y el
+**caso M** del banco `listened-biblioteca` (`?biblio=m`, 40 inventados con tipos mezclados; M1-M7, antes de M1 la conservación; `?medir=m`
+vuelca sin afirmar). Contra eaf5ee5, **3 de 3 rojas** en M1 («los cuatro chips de tipo están (0: ninguno)»); con v=386, **10 de 10
+verdes**, reloj virtual de 41.949 a 42.561 ms (sin M, 41.395; presupuesto 90.000, no se tocó). Con 0 rojas en 10, la tasa puede ser hasta
+3/10 (la regla del tres). Cambió a propósito, con su comentario «T150»: el assert de imports de `por-escuchar-vista.test.mjs` (de dos a
+tres, con el OK de Ian) y el `sha256` de `components.css`, de `b99340a5…` a `756b20e7…`, en `guardar-tira-biblioteca`, `likes-sin-cargar`,
+`preview-siguiente-t136` y `recs-un-artista-corte`; en `preview-pill-t144` y `recs-estilo-candado`, que comparan contra un commit viejo,
+se compara sin el bloque T150.
+
 ## Añadir a me gusta desde el modal de W-Three (tanda 149, v=385)
 
 En el modal de un álbum de `#wthree`, la celda ♥ de una pista **sin like y con id** es ahora un botón,
@@ -999,10 +1044,14 @@ las hojas (inventario en `fonoteca-migracion/PENDIENTES.md`) que no se tocaron.
   sube a v5 porque la comparación cambió. 8 asserts nuevos en
   `tests/track-match-version.test.mjs` (26 en total). Ver la sección de v=167
   para el caso que dejó esto documentado originalmente.
-- **`#new-releases` no tiene los chips de tipo** (Todo / Álbumes / EPs /
+- ~~**`#new-releases` no tiene los chips de tipo** (Todo / Álbumes / EPs /
   Singles). Los de v=165 se pusieron solo en `#discover-artists`, que era donde
   el EP quedaba escondido; en Novedades no hay filtro por tipo y no esconde
-  nada, pero las dos vistas ya no ofrecen lo mismo.
+  nada, pero las dos vistas ya no ofrecen lo mismo.~~
+  ✅ **Falso desde v=166** (corregido en la tanda 150): `new-releases.js` tiene
+  `KINDS` / `KIND_LABEL` y los chips `data-kind` desde el commit `11850fe7`
+  (29/08/2026, `git log -S "KIND_LABEL"`). Desde v=386 «📚 Por escuchar» de
+  `#listened` también los tiene: ver la sección de la tanda 150, arriba de todo.
 
 ## Animaciones de entrada al scrollear (v=159)
 `src/js/ui/reveal.js`. Un `IntersectionObserver` compartido, `unobserve` al
@@ -1367,6 +1416,7 @@ en `data:`: K1 pantalla completa, K2 buscador, K3 los cuatro órdenes contra lo 
 peticiones, K6 «Ya lo escuché» con texto y orden, K7 contraste; `?medir=k` vuelca sin afirmar). Rojo contra 9a26fef («K: el buscador y el orden
 existen»; el antes: modal de 560×502 y una columna); verde 10 de 10 con A–J sin tocar, reloj virtual de 38.346 a 40.104 ms (presupuesto 90.000).
 `tests/mb-pais.test.mjs` suma `util/por-escuchar-vista.js` a quien importa `normalizarNombre`. No se diseñó para celular: a 390 no desborda.
+➜ **Desde v=386, los chips de tipo** (Todo / Álbumes / EPs / Singles): ver «Filtro por tipo en «📚 Por escuchar» (tanda 150, v=386)», arriba de todo.
 
 ## 🫙 El aviso «no tengo tus me gusta cargados» (v=377)
 
@@ -6374,6 +6424,7 @@ fila sobrevivió así desde que se armó la tabla.
 | ↳ al apretar «Solo los de tu biblioteca» | `ceil(n/50)` `GET /me/albums` (n = álbumes guardados) | **0** dentro de los 60 min de la caché; 🔴 **desde v=372, después de un «Guardar álbum» / «Guardar single» confirmado, `ceil(n/50)` aunque estés dentro de los 60 min** (el guardado tira la caché; lo mismo vale para «📚 Por escuchar», que lee la misma `saved_albums_v2`; la primera de las dos que se abra paga la lectura y la otra va por la caché nueva. Medido en el banco `novedades`, caso T135, el 2026-11-19: el chip 1 `GET /me/albums` y «Por escuchar» 0 después) | págs. de `/me/albums` | álbumes guardados | medida en el banco el 2026-11-06 (120 guardados: 3 y después 0). Abrir `#listened` no pide ninguna: las mismas rutas que en v=362, comparadas en la misma corrida. **Con una biblioteca vacía (v=364) el chip se aplica**: 1 `GET /me/albums`, «0 de M…», y 0 al volver a apretarlo; si una página viene rota, no queda nada en la caché y el intento siguiente vuelve a pedir todas (medida en el banco el 2026-11-10, casos H e I) |
 | ↳ al apretar «📚 Por escuchar» (v=366) | `ceil(n/50)` `GET /me/albums` (n = álbumes guardados) | **0** dentro de los 60 min de la caché (la misma `saved_albums_v2` del chip) | págs. de `/me/albums` | álbumes guardados | medida en el banco el 2026-11-12 (122 guardados: 3 y después 0; caso J). Abrir `#listened` sigue en las mismas 3 rutas que en v=365 (`/me`, snapshot, `/items`), comparadas contra la corrida de v=365 |
 | ↳ «Ya lo escuché» (v=366) | **1** `POST /playlists/{id}/items`, **+1** `GET /albums/{id}/tracks` si el disco no tiene pista en me gusta ni en lo que trajo `/me/albums` | — | — | — | medida en el banco el 2026-11-12 (caso J: con la pista guardada, 1; desde la ficha, sin ella, 1 + 1). «Escuchar» cuesta lo de la ficha con `albumId`: 1 `GET /albums/{id}/tracks`, sin `/search` |
+| ↳ al elegir un chip de tipo en «📚 Por escuchar» (v=386) | **0** | **0** | — (esconde las tarjetas que ya están) | — | medida en el banco el 2026-12-12 (caso M, puerta M3: los cuatro chips y la vuelta a «Todo», 0 a la Spotify simulada, 0 a `/data/`, 0 a otro host; abrir sigue costando 1 `GET /me/albums` con 40 guardados) |
 | ↳ lo que predice el código | 1 + ceil(n/100) | **0** (caché propio en IDB) | ídem | ídem | leída del código |
 | **Crear** | | | | | |
 | `#smart` | **ceil(L/50)** = **191** | **0** | `/me/tracks` paginado | **nº de me gusta** | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |

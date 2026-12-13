@@ -1,6 +1,6 @@
-import { openModal, closeTop } from './modal-stack.js?v=385';
-import { mountBottomHtml } from './bottom-layer.js?v=385';
-import { coverUrl } from '../util/cover-size.js?v=385';
+import { openModal, closeTop } from './modal-stack.js?v=386';
+import { mountBottomHtml } from './bottom-layer.js?v=386';
+import { coverUrl } from '../util/cover-size.js?v=386';
 
 function renderTrackRow(track, extra = '') {
   const art = coverUrl(track.album?.images, 'grande') || '';
