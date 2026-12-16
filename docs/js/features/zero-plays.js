@@ -14,26 +14,26 @@
 // `util/hidden-sync.js`, playlist como fuente de verdad y localStorage como
 // caché local para pintar al instante.
 
-import { getBestAvailableLikes, removeLikedTracks, checkLibraryContains } from '../api.js?v=387';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=387';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=387';
-import { loadTrackPlays, trackIdOf, isOwner, ownerLockedMessage } from './history-data.js?v=387';
-import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=387';
-import { showToast } from '../ui/toast.js?v=387';
-import { openTrackCard } from './track-card.js?v=387';
-import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=387';
-import { getPreview } from '../api/preview-providers.js?v=387';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=387';
-import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=387';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=387';
-import { createLazyImages } from '../ui/lazy-img.js?v=387';
-import { coverAtSize } from '../util/cover-size.js?v=387';
-import { firstArtistName } from '../util/artist-name.js?v=387';
-import { createHiddenStore, uriDeTrackId } from '../util/hidden-sync.js?v=387';
-import { fmtDiaCorto } from '../util/fecha.js?v=387';
-import { prefKey, migratePrefKey } from '../storage.js?v=387';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=387';
-import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=387';
+import { getBestAvailableLikes, removeLikedTracks, checkLibraryContains } from '../api.js?v=388';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=388';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=388';
+import { loadTrackPlays, trackIdOf, isOwner, ownerLockedMessage } from './history-data.js?v=388';
+import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=388';
+import { showToast } from '../ui/toast.js?v=388';
+import { openTrackCard } from './track-card.js?v=388';
+import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=388';
+import { getPreview } from '../api/preview-providers.js?v=388';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=388';
+import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=388';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=388';
+import { createLazyImages } from '../ui/lazy-img.js?v=388';
+import { coverAtSize } from '../util/cover-size.js?v=388';
+import { firstArtistName } from '../util/artist-name.js?v=388';
+import { createHiddenStore, uriDeTrackId } from '../util/hidden-sync.js?v=388';
+import { fmtDiaCorto } from '../util/fecha.js?v=388';
+import { prefKey, migratePrefKey } from '../storage.js?v=388';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=388';
+import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=388';
 
 let cache = null;
 

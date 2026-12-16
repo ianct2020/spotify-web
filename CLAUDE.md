@@ -1,5 +1,57 @@
 # spotify-web — Notas técnicas
 
+## El botón de orden elegido, con anillo (tanda 152, v=388)
+
+`.sort-btn.sort-active` (`components.css`, en su lugar, dentro del bloque `/* T152 (v=388): `) ya no pinta blanco sobre el acento: va con el
+molde de «Solo los de tu biblioteca» (`.btn.listened-chip-biblioteca.is-on`, v=363), su vecino en la fila: `background: var(--color-surface)`,
+`color: var(--color-text)`, `border-color` y `box-shadow: 0 0 0 2px` del acento. Alcanza a los botones «Ordenar por» de **`#listened`** (seis),
+**`#byartist`** y **`#genre`** (tres cada una); nadie más usa la regla. `#sk-toggle-hidden` y `#zp-toggle-hidden` llevan `sort-active` SIN
+`sort-btn`: la regla no los alcanza y no se tocaron (en `PENDIENTES.md`).
+
+- **Por qué por AFUERA aquí y `inset` en la T151**: medido por geometría (un `<style>` de prueba con el anillo de afuera, la franja de 2 px
+  muestreada cada 0,5 px contra los recortes de `overflow` y los elementos que se pintan después), en las tres vistas la fila no tiene
+  ningún ancestro con `overflow` y deja 6 px entre botones: se ve el **100 %** del anillo en los 12 botones. En la T151 los chips iban en un
+  `.disco-chip-group` con `overflow: hidden` y pegados: del de afuera se veía el 0-19 %. Y así el elegido y el chip de la biblioteca hablan
+  el mismo lenguaje.
+- **Lo que hay detrás de la fila** es `--color-bg` del `body` (ningún ancestro tiene fondo; medido en las tres). El botón es OPACO
+  (`--color-surface`): el texto no se compone con lo de atrás; el anillo sí se mide contra `--color-bg`.
+- **Contraste del texto** (elegido / sin elegir; el banco y el test dan lo mismo):
+  | preset | antes (blanco sobre el acento) | después |
+  |---|---|---|
+  | Violeta | 5,70 / 15,82 | 15,82 / 15,82 |
+  | Ámbar | **2,84** / 15,73 | 15,73 / 15,73 |
+  | Aguamarina | **1,89** / 15,88 | 15,88 / 15,88 |
+  | Papel | 7,10 / 17,60 | 17,60 / 17,60 |
+  El texto del elegido es el mismo que el del no elegido: lo distinguen el borde y el anillo (como el chip de la biblioteca).
+- **El anillo, medido y NO afirmado** (no es texto, la regla de v=363): contra `--color-bg` (lo real) Violeta 3,47 · Ámbar 6,96 · Aguamarina
+  10,27 · Papel 6,54; contra `--color-surface` 3,15 · 6,28 · 9,43 · 7,10. Todos ≥ 3:1.
+- **Sin `font-weight`, relleno, ancho de borde, ancho, margen ni `outline`**: medido en el banco, los 7 botones de la fila de `#listened` en el
+  mismo rectángulo con «Recientes», con «A-Z» y de vuelta, y la fila en 1 renglón. **Ninguna clase nueva**: la regla se cambió en su sitio y
+  le gana a `.btn-secondary:hover` (misma especificidad, 0,2,0) por ir DESPUÉS en la misma hoja; `main.css` no redefine ninguna de las dos (lo
+  vigila el test).
+- **Costo: 0 peticiones** al cambiar de orden (medido: ni a la simulada, ni a `/data/`, ni a otro host). Qué ordena cada botón no cambió:
+  `listened.js`, `by-artist.js`, `by-genre.js`, `skips.js` y `zero-plays.js` byte a byte como en `a201195`. La tabla de costos no cambia.
+
+Guardas: **`tests/sort-btn-anillo-t152.test.mjs`** (`RAIZ_T152`; la forma del de la T151: lee la regla y `PRESETS`/`expandTheme`, saca los colores
+de la hoja; la conservación vuelve la regla T152 y el comentario de ~2536 a los de antes y compara con `git show a201195`). Contra `a201195`, rojo en
+**9 de 28**; verde, **28 de 28**. Y el **caso F** del banco `listened-biblioteca`, que medía `.sort-btn.sort-active` «sin puerta» desde la tanda 122
+y ahora la tiene: el elegido y uno sin elegir ≥ 4,5 en los cuatro presets con el anillo de 2 px por afuera, ningún botón se mueve ni cambia de
+renglón, 0 peticiones; `?medir=f` vuelca sin afirmar. Contra `a201195`, **3 de 3 rojas** en F («ambar orden elegido 2.84:1 … aguamarina orden
+elegido 1.89:1», sin anillo en los cuatro); con v=388, **10 de 10 verdes**, reloj virtual 42.409-43.156 ms (antes 42.808 con `?medir=f`; el
+presupuesto de 90.000 no se tocó). Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). `#byartist` y `#genre` no tienen banco
+de orden: los cubren el test, `guard-ruta-vieja` y `generos-cache` (verdes). Cambió a propósito, con su comentario «T152»: el `sha256` de
+`components.css`, de `756b20e7…` a `1eb80d47…`, en `guardar-tira-biblioteca`, `likes-sin-cargar`, `preview-siguiente-t136` (el texto del assert
+pasó de «v=386» a «v=388») y `recs-un-artista-corte`; en `preview-pill-t144` y `recs-estilo-candado`, que comparan contra un commit viejo, la
+regla T152 se vuelve a la de antes (el comentario corregido se va solo con el bloque T150 que ya quitaban).
+
+**El comentario de `components.css`** de los chips de «📚 Por escuchar» (~2536) decía que `.disco-chip.is-on` pinta blanco sobre el acento:
+ahora dice que fue así hasta v=386 y que desde v=387 va con tinte y anillo por dentro. El de `listened.js` ~1351 (el mismo error) **no** se tocó:
+movería el hash de `listened.js` por un comentario (en `PENDIENTES.md`).
+
+**No cambió**: qué ordena cada botón, sus textos, su orden, el toggle que vuelve a «Recientes», cómo se guarda el orden, `.btn-secondary`,
+`.btn-secondary:hover`, `.btn.listened-chip-biblioteca.is-on`, `.disco-chip…`, `.covers-chip…`, `.porescuchar-chip…`, `.cal-anio…`, el foco
+visible (el del navegador) y `main.css`.
+
 ## El chip elegido de Novedades y Descubrir, con anillo (tanda 151, v=387)
 
 `.disco-chip.is-on` (`main.css`, en su lugar, dentro del bloque `/* T151 (v=387): `) ya no pinta blanco sobre el acento: `background:
@@ -46,6 +98,7 @@ misma regla y no tiene banco de chips: lo cubren el test y `ocultar-artista-disc
 `.covers-chip`, `.porescuchar-chip`, `.cal-anio`, `.wrapped-year-tab`, `new-releases.js` y `discover-artists.js` (byte a byte). ⚠️ Dos
 comentarios quedaron viejos (dicen que `.disco-chip.is-on` pinta blanco sobre el acento): `components.css` ~2531 y `listened.js` ~1351. No se
 tocaron (moverían el hash de esas hojas en otros seis tests por un comentario): en `PENDIENTES.md`, para la próxima tanda que toque esos archivos.
+➜ El de `components.css` se corrigió en v=388 (tanda 152); el de `listened.js` sigue.
 
 ## Filtro por tipo en «📚 Por escuchar» (tanda 150, v=386)
 
@@ -5019,7 +5072,7 @@ quieta y con el paso clavado, con las transiciones terminadas; da lo mismo en lo
   debajo de 3:1: la primera fila se distingue además por el puesto y el peso.
 - ⚠️ **`color-mix()` hace que `getComputedStyle().color` devuelva `color(srgb r g b)`, no `rgb(…)`.** Un medidor que solo lee `rgb()` da «sin color»: los de
   la puerta L, la F de `listened-biblioteca` y el conductor de capturas de la 122 leen las dos formas. La puerta E no lo necesita porque mide otro elemento.
-- 🟥 **Medido y sin tocar**: `.sort-btn.sort-active` de `#listened` pinta blanco sobre el acento y da 5,70 · **2,84** · **1,89** · 7,10. En `PENDIENTES.md`.
+- 🟥 **Medido y sin tocar**: `.sort-btn.sort-active` de `#listened` pinta blanco sobre el acento y da 5,70 · **2,84** · **1,89** · 7,10. En `PENDIENTES.md`. ➜ Desde v=388 pasa: ver «El botón de orden elegido, con anillo».
 
 Guarda: la puerta L del banco `siempre-y-play` (los cuatro presets, los dos recorridos, lista quieta y paso clavado, el tinte compuesto; roja contra v=362).
 `main.css` lleva el `sha256` fijado en `tests/ficha-artista-play.test.mjs` y en `tests/preview-player-t115.test.mjs`.

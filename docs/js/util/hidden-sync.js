@@ -26,16 +26,16 @@ import {
   createPlaylist,
   getCurrentUserId,
   spotifyFetch,
-} from '../api.js?v=387';
-import { prefKey, migratePrefKey } from '../storage.js?v=387';
-import { INCIDENCIAS_OCULTOS_MAX } from './topes-registros.js?v=387';
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=387';
-import { invalidateOwnPlaylists } from './playlist-add.js?v=387';
-import { OCULTOS_ITEMS_PREFIX } from './ocultos-items-clave.js?v=387';
-import { MARCA_DESDE_COPIA, leerMarca, clavesDeLaMarca, sacarDeLaMarca, dejarEnLaMarca } from './ocultos-desde-copia.js?v=387';
-import { escucharCopiaImportada } from './canal-copia.js?v=387';
-import { leerConPrefijo, unirConjuntoEnMemoria, unirMapaEnMemoria } from './union-en-memoria.js?v=387';
-import { showToast } from '../ui/toast.js?v=387';
+} from '../api.js?v=388';
+import { prefKey, migratePrefKey } from '../storage.js?v=388';
+import { INCIDENCIAS_OCULTOS_MAX } from './topes-registros.js?v=388';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=388';
+import { invalidateOwnPlaylists } from './playlist-add.js?v=388';
+import { OCULTOS_ITEMS_PREFIX } from './ocultos-items-clave.js?v=388';
+import { MARCA_DESDE_COPIA, leerMarca, clavesDeLaMarca, sacarDeLaMarca, dejarEnLaMarca } from './ocultos-desde-copia.js?v=388';
+import { escucharCopiaImportada } from './canal-copia.js?v=388';
+import { leerConPrefijo, unirConjuntoEnMemoria, unirMapaEnMemoria } from './union-en-memoria.js?v=388';
+import { showToast } from '../ui/toast.js?v=388';
 
 const PLAYLIST_DESC = 'Lista interna de Fonoteca: lo que ocultaste en esta vista. Si la borras, se pierden los ocultos.';
 

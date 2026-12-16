@@ -35,11 +35,11 @@
 //
 // No filtra `isJunkTrack`: si lo hiciera un lado y el otro no, las dos pantallas volverían a contar distinto.
 
-import { albumKey, coverId } from './album-key.js?v=387';
-import { baseDeEdicion } from './edition-suffix.js?v=387';
-import { artistMatches } from './track-match.js?v=387';
-import { songKey } from './song-identity.js?v=387';
-import { VERSION_MARKERS } from './versions-guard.js?v=387';
+import { albumKey, coverId } from './album-key.js?v=388';
+import { baseDeEdicion } from './edition-suffix.js?v=388';
+import { artistMatches } from './track-match.js?v=388';
+import { songKey } from './song-identity.js?v=388';
+import { VERSION_MARKERS } from './versions-guard.js?v=388';
 
 const MARCADORES = new RegExp(VERSION_MARKERS.source, 'gi');
 

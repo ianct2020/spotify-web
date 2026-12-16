@@ -358,7 +358,9 @@ ok(sha(readFileSync(join(RAIZ, 'src/css/main.css'))) === '8f4a7fb986f4ffbe5cfd6d
 // El de v=376 era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
 // T150 (v=386): el hash cambia SOLO por los chips de tipo de «📚 Por escuchar» (`.porescuchar-tipos`, `.porescuchar-chip`), al final de la
 // hoja. El anterior era b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5 (el de v=381).
-ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === '756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138','`components.css` byte a byte igual que en v=386 (la 144 le sumó el color del motivo del fallo; la 150, los chips de tipo de «Por escuchar»)');
+// T152 (v=388): el hash cambia SOLO por la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo) y el comentario de los
+// chips de «📚 Por escuchar» corregido. El anterior era 756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138 (el de v=386).
+ok(sha(readFileSync(join(RAIZ, 'src/css/components.css'))) === '1eb80d4715365e4af06158c2f00be35e9c43708154b9e82e20dc499182cec167','`components.css` byte a byte igual que en v=388 (la 144 le sumó el color del motivo del fallo; la 150, los chips de tipo de «Por escuchar»; la 152, el botón de orden elegido)');
 const nExports = Object.keys(player).length;
 ok(nExports === 8, `el player sigue exportando ocho cosas (${nExports})`);
 

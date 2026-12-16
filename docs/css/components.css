@@ -1028,10 +1028,15 @@ input[type="checkbox"].keep-check:checked::after {
   flex-shrink: 0;
 }
 
+/* T152 (v=388): el botón de orden elegido de `#listened`, `#byartist` y `#genre`, con el molde de «Solo los de tu biblioteca» (v=363): la
+   superficie, el texto de siempre, el borde y un anillo del acento por AFUERA (la fila no tiene `overflow` y deja 6 px entre botones:
+   medido, se ve el 100 % del anillo). Hasta v=387, blanco sobre el acento (no pasaba AA en Ámbar ni en Aguamarina). Dos clases: le gana a
+   `.btn-secondary:hover` por ir después en esta hoja; si se reordenan, el hover le gana al elegido. Nada de tamaño: ningún botón se mueve. */
 .sort-btn.sort-active {
-  background: var(--color-accent);
-  color: white;
+  background: var(--color-surface);
+  color: var(--color-text);
   border-color: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--color-accent);
 }
 
 /* «Solo los de tu biblioteca» de `#listened` (v=363). Apagado es un `btn-secondary`; puesto, el patrón de `.covers-chip.is-on`: el anillo en
@@ -2528,8 +2533,8 @@ body.con-aviso-copia { padding-top: 46px; }
   white-space: nowrap;
 }
 /* ── Los chips de tipo de «📚 Por escuchar» (v=386, tanda 150) ──────────────────
-   Una fila propia debajo de la barra. Clase propia, no `.disco-chip` ni `.covers-chip` (la regla de v=219). `.disco-chip.is-on` pinta
-   blanco sobre el acento y falla AA en Ámbar y Aguamarina: el elegido va con el molde de `.covers-chip.is-on` (v=290), el anillo del
+   Una fila propia debajo de la barra. Clase propia, no `.disco-chip` ni `.covers-chip` (la regla de v=219). Hasta v=386 `.disco-chip.is-on`
+   pintaba blanco sobre el acento (desde v=387, tinte y anillo por dentro, T151): el elegido va con el molde de `.covers-chip.is-on` (v=290), el anillo del
    acento sobre --color-surface y el texto de siempre. El resto, en --color-text-secondary. Dos clases para ganarle a `.modal button`
    y a lo que traiga main.css (que carga DESPUÉS). Nada se anima. */
 .porescuchar-pantalla .porescuchar-tipos {

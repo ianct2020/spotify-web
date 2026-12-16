@@ -41,7 +41,9 @@ const SHA_MAIN_CSS = '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8d
 // El anterior era 43018fe3dbdca7739c1d3a6295018d8b31edde51fa90c1fa3251be8f2430b645.
 // T150 (v=386): cambia SOLO por los chips de tipo de «📚 Por escuchar» (`.porescuchar-tipos`, `.porescuchar-chip`), al final de la hoja.
 // El anterior era b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5.
-const SHA_COMPONENTS_CSS = '756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138';
+// T152 (v=388): cambia SOLO por la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo) y el comentario de los chips de
+// «📚 Por escuchar» corregido. El anterior era 756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138.
+const SHA_COMPONENTS_CSS = '1eb80d4715365e4af06158c2f00be35e9c43708154b9e82e20dc499182cec167';
 
 let bien = 0, mal = 0;
 function ok(c, nombre) { console.log(`  ${c ? '✓' : '✗'} ${nombre}`); c ? bien++ : mal++; }

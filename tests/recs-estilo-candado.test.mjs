@@ -244,7 +244,10 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   // T151 (v=387): `main.css` cambia además la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). Se vuelve a la
   // de antes: el bloque `/* T151 (v=387): …` y su regla pasan a ser la línea de siempre.
   const sinT151 = (f, s) => (f === 'main.css' ? s.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, '.disco-chip.is-on { background: var(--color-accent); color: white; }') : s);
-  const distintas = hojas.filter((f) => sha(sinT151(f, sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f)))))) !== sha(deBase('src/css/' + f)));
+  // T152 (v=388): `components.css` cambia además la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo). Se vuelve a la
+  // de antes. (El comentario de los chips de «📚 Por escuchar» que la T152 corrigió se va con el bloque T150.)
+  const sinT152 = (f, s) => (f === 'components.css' ? s.replace(/\/\* T152 \(v=388\): [\s\S]*?\*\/\n\.sort-btn\.sort-active \{[^}]*\}/, '.sort-btn.sort-active {\n  background: var(--color-accent);\n  color: white;\n  border-color: var(--color-accent);\n}') : s);
+  const distintas = hojas.filter((f) => sha(sinT152(f, sinT151(f, sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f))))))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

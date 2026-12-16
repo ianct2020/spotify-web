@@ -311,6 +311,9 @@ for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.cs
     // T150 (v=386): components.css suma SOLO el bloque de los chips de tipo de «📚 Por escuchar», al final. Se compara sin ese
     // bloque: lo demás, byte a byte (con el hash de antes de la T150, este assert daba igual sin quitar nada).
     hoy = hoy.replace(/\/\* ── Los chips de tipo de «📚 Por escuchar» \(v=386, tanda 150\)[\s\S]*?\.porescuchar-tipos \.porescuchar-chip\.is-on \{[^}]*\}\n/, '');
+    // T152 (v=388): components.css cambia además la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo). Se vuelve a
+    // la de antes. (El comentario de los chips de «📚 Por escuchar» que la T152 corrigió se va con el bloque T150 de arriba.)
+    hoy = hoy.replace(/\/\* T152 \(v=388\): [\s\S]*?\*\/\n\.sort-btn\.sort-active \{[^}]*\}/, '.sort-btn.sort-active {\n  background: var(--color-accent);\n  color: white;\n  border-color: var(--color-accent);\n}');
   }
   // T149 (v=385): main.css suma SOLO el bloque de `.wt-like-btn` y `.wthree-track-sumar` (añadir a me gusta desde el modal de
   // W-Three). Se compara sin ese bloque: lo demás, byte a byte.

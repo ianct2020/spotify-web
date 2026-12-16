@@ -19,6 +19,9 @@
 //      Hasta v=363, con el 200 con HTML `getSavedAlbums()` NO tiraba: devolvía `[]` y lo cacheaba, y lo atajaba `listened.js`. Desde v=364 tira.
 //   E. Salir de la ruta con la petición retenida: 0 escrituras en el DOM nuevo. Y mientras baja: «Leyendo tu biblioteca…», deshabilitado.
 //   F. El contraste del chip, apagado y puesto, en los cuatro presets, ≥ 4,5:1, compuesto capa por capa y con las transiciones terminadas.
+//      Desde la tanda 152 (v=388), también el botón de orden elegido (`.sort-btn.sort-active`) y uno sin elegir (≥ 4,5, y el elegido con el
+//      anillo de 2 px por afuera); ningún botón de la fila se mueve ni cambia de renglón al pasar de «Recientes» a «A-Z» y de vuelta; y
+//      cambiar de orden cuesta 0 peticiones. `?medir=f` vuelca sin afirmar esa parte.
 //   G. Sin scroll horizontal a 1366×591 y a 390×844, con el chip apagado y puesto.
 //   H. (v=364, tanda 127) Una biblioteca vacía DE VERDAD (un 200 con `items: []`): el chip se aplica, «Ninguno de estos álbumes…», «0 de 30…» y
 //      NINGUNA línea de error. Hasta v=363 salía la línea de fallo: un error que no pasó.
@@ -253,7 +256,7 @@ try {
       return contraste(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo), fondo);
     }
     const terminar = () => f.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
-    const fallos = [], medidos = [], ordenElegido = [];
+    const fallos = [], medidos = [], ordenElegido = [], fallosOrden = [];
     for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
       await anclar(win(f).__ponerTema(id));
       for (const estado of ['apagado', 'puesto']) {
@@ -268,13 +271,47 @@ try {
         if (estado === 'puesto' && !/\b0px 0px 0px 2px\b/.test(sombra)) fallos.push(`${id} puesto sin el anillo de 2 px (${sombra})`);
       }
       await apretarYEsperar(f, `F ${id} apagar`, 'false');
-      // `.sort-active` se mide y se anota, SIN puerta: no es de esta tanda (blanco sobre el acento, a `PENDIENTES.md` si falla).
+      // (tanda 152) El botón de orden elegido (`.sort-btn.sort-active`) y uno sin elegir, con PUERTA desde v=388: ≥ 4,5 en los cuatro
+      // presets, con el fondo compuesto capa por capa, y el elegido con el anillo de 2 px por afuera. Hasta v=387 se medía sin puerta
+      // (blanco sobre el acento: Ámbar 2,84 y Aguamarina 1,89).
+      const elegido = $(f, '.sort-btn.sort-active'), sinElegir = $(f, '.sort-btn:not(.sort-active)');
+      afirmar(!!elegido && !!sinElegir, `F ${id}: hay un botón de orden elegido y uno sin elegir`);
+      win(f).getComputedStyle(elegido).color; win(f).getComputedStyle(sinElegir).color;
       terminar();
-      ordenElegido.push(`${id} ${ratio($(f, '.sort-btn.sort-active')).toFixed(2)}`);
+      const rOn = ratio(elegido), rOff = ratio(sinElegir);
+      const sombraOn = win(f).getComputedStyle(elegido).boxShadow;
+      ordenElegido.push(`${id} ${rOn.toFixed(2)}/${rOff.toFixed(2)}`);
+      if (rOn < 4.5) fallosOrden.push(`${id} orden elegido ${rOn.toFixed(2)}:1`);
+      if (rOff < 4.5) fallosOrden.push(`${id} orden sin elegir ${rOff.toFixed(2)}:1`);
+      if (!/\b0px 0px 0px 2px\b/.test(sombraOn) || /\binset\b/.test(sombraOn)) fallosOrden.push(`${id} orden elegido sin el anillo de 2 px por afuera (${sombraOn})`);
     }
     await anclar(win(f).__ponerTema('violeta'));
     afirmar(fallos.length === 0, `F: ${fallos.join(' · ')}`);
-    datos.f = `${medidos.join(', ')} · .sort-active, sin puerta: ${ordenElegido.join(', ')}`;
+    // (tanda 152) Ningún botón se mueve y cambiar de orden cuesta 0 peticiones: el rectángulo de cada botón de la fila «Ordenar por» y del
+    // chip de la biblioteca, con «Recientes» elegido, con «A-Z» elegido y de vuelta (el segundo clic en el elegido vuelve a «Recientes»), y
+    // los renglones de la fila a 1366×591.
+    const fila = () => [...$$(f, '.sort-btn'), chip(f)];
+    const rects = () => fila().map((b) => { const r = b.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map((v) => v.toFixed(2)).join(','); });
+    const renglones = () => new Set(fila().map((b) => Math.round(b.getBoundingClientRect().top))).size;
+    const az = () => $(f, '.sort-btn[data-sort="name-asc"]');
+    afirmar(!!$(f, '.sort-btn.sort-active[data-sort="recent"]'), 'F: arranca con «Recientes» elegido');
+    const l0 = llamadas(f).length, d0 = win(f).__datosAjenos.length, e0 = win(f).__sim.reg.externas.length;
+    const conRecientes = rects(), renglonesAntes = renglones();
+    az().click(); terminar();
+    afirmar(!!$(f, '.sort-btn.sort-active[data-sort="name-asc"]'), 'F: «A-Z» elegido');
+    const conAZ = rects(), renglonesAZ = renglones();
+    az().click(); terminar();
+    afirmar(!!$(f, '.sort-btn.sort-active[data-sort="recent"]'), 'F: de vuelta en «Recientes»');
+    const deVuelta = rects();
+    for (let i = 0; i < 30; i++) await anclar(fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((r) => r.text()));
+    const movidos = conRecientes.map((r, i) => (r === conAZ[i] && r === deVuelta[i] ? null : `${i}: ${r} → ${conAZ[i]} → ${deVuelta[i]}`)).filter(Boolean);
+    const pedidas = `${llamadas(f).length - l0} a la Spotify simulada, ${win(f).__datosAjenos.length - d0} a /data/, ${win(f).__sim.reg.externas.length - e0} a otro host`;
+    if (movidos.length) fallosOrden.push(`se movieron ${movidos.length} botones (${movidos.join(' ; ')})`);
+    if (renglonesAntes !== renglonesAZ) fallosOrden.push(`la fila cambió de renglones (${renglonesAntes} → ${renglonesAZ})`);
+    if (llamadas(f).length !== l0 || win(f).__datosAjenos.length !== d0 || win(f).__sim.reg.externas.length !== e0) fallosOrden.push(`cambiar de orden pidió algo (${pedidas})`);
+    // `?medir=f` vuelca los números sin afirmar (así se midió el «antes»).
+    if (new URLSearchParams(location.search).get('medir') !== 'f') afirmar(fallosOrden.length === 0, `F (orden): ${fallosOrden.join(' · ')}`);
+    datos.f = `${medidos.join(', ')} · orden elegido/sin elegir: ${ordenElegido.join(', ')} · ${fila().length} botones quietos: ${movidos.length ? 'NO' : 'sí'} · renglones ${renglonesAntes}/${renglonesAZ} · al cambiar de orden: ${pedidas}${fallosOrden.length ? ' · fallos: ' + fallosOrden.join(' · ') : ''}`;
     progreso('F');
   }
 
