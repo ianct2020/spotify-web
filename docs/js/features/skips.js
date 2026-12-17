@@ -17,24 +17,24 @@
 // en tu historial de Spotify). Fallback: el embed oficial de Spotify, que abre el
 // pill de abajo a la derecha como en el resto de la app (v=375).
 
-import { getBestAvailableLikes, removeLikedTracks, checkLibraryContains } from '../api.js?v=388';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=388';
-import { loadSkipStats, trackIdOf, isOwner, ownerLockedMessage } from './history-data.js?v=388';
-import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=388';
-import { showToast } from '../ui/toast.js?v=388';
-import { getPreview } from '../api/preview-providers.js?v=388';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=388';
-import { openTrackCard } from './track-card.js?v=388';
-import { firstArtistName, artistNames } from '../util/artist-name.js?v=388';
-import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=388';
-import { createHiddenStore, uriDeTrackId } from '../util/hidden-sync.js?v=388';
-import { prefKey, migratePrefKey } from '../storage.js?v=388';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=388';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=388';
-import { createLazyImages } from '../ui/lazy-img.js?v=388';
-import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=388';
-import { coverAtSize } from '../util/cover-size.js?v=388';
-import { coverUrl } from '../util/cover-size.js?v=388';
+import { getBestAvailableLikes, removeLikedTracks, checkLibraryContains } from '../api.js?v=389';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=389';
+import { loadSkipStats, trackIdOf, isOwner, ownerLockedMessage } from './history-data.js?v=389';
+import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=389';
+import { showToast } from '../ui/toast.js?v=389';
+import { getPreview } from '../api/preview-providers.js?v=389';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=389';
+import { openTrackCard } from './track-card.js?v=389';
+import { firstArtistName, artistNames } from '../util/artist-name.js?v=389';
+import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=389';
+import { createHiddenStore, uriDeTrackId } from '../util/hidden-sync.js?v=389';
+import { prefKey, migratePrefKey } from '../storage.js?v=389';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=389';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=389';
+import { createLazyImages } from '../ui/lazy-img.js?v=389';
+import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=389';
+import { coverAtSize } from '../util/cover-size.js?v=389';
+import { coverUrl } from '../util/cover-size.js?v=389';
 
 let cache = null;
 // Filas visibles con los filtros actuales, en el mismo orden que las tarjetas

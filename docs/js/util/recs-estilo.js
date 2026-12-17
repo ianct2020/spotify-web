@@ -18,8 +18,8 @@
 // y el filtro de las etiquetas es `etiquetasDe` (el mismo `filtrarEtiquetasLastfm` de siempre).
 // `escanearGeneros` NO se usa: reintenta solo, y aquí no hay ningún reintento automático.
 
-import { generosDeArtista } from './generos-regla.js?v=388';
-import { yaBuscado, clasificar, etiquetasDe, INTERVALO_MS } from './generos-escaneo.js?v=388';
+import { generosDeArtista } from './generos-regla.js?v=389';
+import { yaBuscado, clasificar, etiquetasDe, INTERVALO_MS } from './generos-escaneo.js?v=389';
 
 // ── Los topes ────────────────────────────────────────────────────────────────
 //

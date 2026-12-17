@@ -2,13 +2,13 @@
 // Sirve para cuando la búsqueda de Spotify tarda o no encuentra bien:
 // tipeás, filtra en memoria por título/artista/álbum, sin pegarle a la API.
 
-import { getBestAvailableLikes } from '../api.js?v=388';
-import { renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=388';
-import { firstArtistName, artistNames } from '../util/artist-name.js?v=388';
-import { openTrackCard } from './track-card.js?v=388';
-import { coverUrl } from '../util/cover-size.js?v=388';
-import { fmtDiaCorto } from '../util/fecha.js?v=388';
-import { sinTildes } from '../util/texto.js?v=388';
+import { getBestAvailableLikes } from '../api.js?v=389';
+import { renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=389';
+import { firstArtistName, artistNames } from '../util/artist-name.js?v=389';
+import { openTrackCard } from './track-card.js?v=389';
+import { coverUrl } from '../util/cover-size.js?v=389';
+import { fmtDiaCorto } from '../util/fecha.js?v=389';
+import { sinTildes } from '../util/texto.js?v=389';
 
 const MAX_RESULTS = 300;
 let cachedItems = [];

@@ -1,0 +1,91 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco repaso-likes — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `repaso-likes.html` (tanda 153, v=389) ───────────────
+//
+// La forma de `wthree-me-gusta-caso.html` (v=385): la app ENTERA contra la Spotify simulada, con un usuario, sus playlists y sus me gusta
+// INVENTADOS (`repaso-likes-datos.mjs`; los me gusta, sembrados en la caché). `/me/library/contains` contesta según un conjunto que el
+// `PUT /me/library` actualiza. Variantes por `?marco=`:
+//   · `e`: `contains` contesta 500 (y la app reintenta lo de siempre);
+//   · `f`: los items de la playlist quedan RETENIDOS hasta que la madre llame a `window.__soltarItems()`.
+// `/data/*` se contesta 404 y queda anotado. Arranca en `#home`; la madre lo lleva a `#repaso-likes`.
+
+import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { UID, PLAYLISTS, ITEMS_WFIVE, LIKES, CON_LIKE } from '/banco/repaso-likes-datos.mjs';
+
+window.__errores = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+
+const q = new URLSearchParams(location.search);
+const MARCO = q.get('marco') || '';
+const sim = instalarRedSimulada();
+window.__sim = sim;
+sim.ruta('GET', /^\/me$/, () => ({ id: UID, display_name: 'Banco' }));
+localStorage.setItem('fonoteca_last_user_id', UID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: PLAYLISTS, total: PLAYLISTS.length, limit: 50, offset: 0, next: null }));
+sim.ruta('GET', /^\/me\/tracks/, () => ({ items: [], next: null, total: 0 }));
+for (const p of PLAYLISTS) {
+  sim.ruta('GET', new RegExp(`^/playlists/${p.id}\\?`), () => ({ snapshot_id: p.snapshot_id }));
+}
+// Los items de «w five» (las otras no se repasan en el banco: si se pidieran, saldrían como rutas sin simular).
+const wfive = PLAYLISTS.find((p) => p.name === 'w five');
+let soltar = null;
+const retenidos = MARCO === 'f' ? new Promise((r) => { soltar = r; }) : null;
+window.__soltarItems = () => soltar?.();
+window.__itemsPedidos = 0;
+sim.ruta('GET', new RegExp(`^/playlists/${wfive.id}/items`), async () => {
+  window.__itemsPedidos++;
+  if (retenidos) await retenidos;
+  return { items: ITEMS_WFIVE, total: ITEMS_WFIVE.length, limit: 100, offset: 0, next: null };
+});
+// La biblioteca simulada: lo que tiene like. El PUT suma; `contains` contesta un booleano por uri.
+const conLike = new Set(CON_LIKE.map((t) => t.id));
+window.__conLike = conLike;
+const urisDe = (url) => String(url.searchParams.get('uris') || '').split(',').filter(Boolean);
+sim.ruta('GET', /^\/me\/library\/contains\?uris=/, ({ url }) => {
+  if (MARCO === 'e') return { __status: 500, body: { error: { status: 500, message: 'banco: contains caído' } } };
+  return urisDe(url).map((u) => conLike.has(u.split(':')[2]));
+});
+sim.ruta('PUT', /^\/me\/library\?uris=/, ({ url }) => {
+  for (const u of urisDe(url)) if (u.startsWith('spotify:track:')) conLike.add(u.split(':')[2]);
+  return {};
+});
+
+// `/data/*`: 404 y anotado.
+window.__datosAjenos = [];
+const debajo = window.fetch;
+window.fetch = async (entrada, opciones = {}) => {
+  const url = typeof entrada === 'string' ? entrada : (entrada instanceof URL ? entrada.href : entrada.url);
+  const abs = new URL(url, location.href);
+  if (abs.origin === location.origin && /\/data\//.test(abs.pathname)) {
+    window.__datosAjenos.push(abs.pathname);
+    return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  }
+  return debajo(url === entrada ? entrada : url, opciones);
+};
+window.Chart = class { destroy() {} resize() {} update() {} };
+
+const { prefKey } = await import('/js/storage.js');
+localStorage.setItem(prefKey('fonoteca_anim_v1'), 'nunca');
+const { idbDel, idbSetCached } = await import('/js/idb.js');
+for (const p of PLAYLISTS) await anclar(idbDel(`playlist_items_${p.id}`));
+await anclar(idbSetCached('all_liked_tracks', LIKES, null));
+
+location.hash = q.get('ruta') || '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && (q.get('ruta') || document.querySelector('.home-card')), { que: 'que la app arranque', vueltas: 4000 });
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+window.__listo = true;
+</script>
+</body></html>

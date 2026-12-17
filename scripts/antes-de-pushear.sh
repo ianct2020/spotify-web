@@ -48,7 +48,7 @@ if npm test --silent 2>&1 | tail -4 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -e
 # `mosaico` y `toasts` entraron en v=273:
 # estaban en rojo desde antes del 04/10 y justamente por no estar acá nadie los
 # miraba, igual que le había pasado a `barra` entre v=241 y v=261.
-echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta)"
+echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta · repaso-likes)"
 # Los dos de `ocultar-artista` entraron en v=276: las TRES vistas que ocultan
 # artistas, reales, contra una Spotify simulada. Es el único sitio donde se puede
 # probar ocultar sin escribir en la cuenta de Ian, y el de `-disco` es el que
@@ -222,7 +222,12 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # tracklist); la pista sin like tiene su ♥ hueco, marcarla dice «Añadir 1 a me gusta» y no tilda el pick; confirmar = exactamente 1
 # `PUT /me/library?uris=` con esa uri, la celda pasa a quitar y el meta suma; «Cancelar» = 0; las filas y el modal no cambian de alto
 # y el corazón pasa 3:1 en los cuatro presets. Rojo contra 6d453c2 (puerta B: no hay botón).
-for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta; do
+# `repaso-likes` entró en v=389 (tanda 153): la vista nueva #repaso-likes en la app ENTERA con la Spotify simulada, un usuario, sus
+# playlists y sus me gusta INVENTADOS: abrir = /me + /me/playlists (0 en caliente) y ningún item ni contains; «Repasar» «w five» = snapshot +
+# items + 1 contains, 3 faltan (1 con like de otra edición, sin marcar), 1 local y 1 episodio saltados; «Dar like a 2» = 1 PUT + 1 contains;
+# cancelar = 0; contains en 500 = el aviso y ninguna fila; salir a mitad = 0 cambios en la vista vieja; contraste ≥ 4,5 en los cuatro
+# presets; nada desborda a 1366×591 ni a 390×844; ningún DELETE. Rojo contra 5fed848 (A: «Página no encontrada»).
+for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes; do
   if node scripts/correr-banco.mjs "$B" 2>&1 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -eq 0 ]; then
     ok "banco $B en verde"
   else

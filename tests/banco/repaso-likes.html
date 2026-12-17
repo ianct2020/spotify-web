@@ -1,0 +1,324 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco repaso-likes — lo de una playlist tuya que no tiene like</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 153, v=389) ─────────────────────────────────
+//
+// La app ENTERA (`repaso-likes-caso.html`, uno por iframe) con la Spotify simulada, un usuario, sus playlists y sus me gusta INVENTADOS
+// (`repaso-likes-datos.mjs`). La vista nueva `#repaso-likes` compara «w five» contra los me gusta.
+//
+//   A. Abrir: el <select> con las 3 propias (no la ajena) y «w five» elegida; abrir pide `/me/playlists` (y el `/me`, si no estaba) y
+//      NINGÚN item ni `contains`, ni pasados 5 s de reloj.
+//   B. «Repasar»: la cabecera «A 3 de las 10…», la línea de las saltadas (1 local y 1 episodio), 3 filas, 2 marcadas y 1 sin marcar con
+//      «Ya tienes like en otra edición». Pide snapshot + items + 1 `contains` (10 uris).
+//   C. «Dar like a 2» y confirmar: 1 `PUT /me/library?uris=` con las 2 y 1 `contains` con las mismas 2; salen, queda 1 fila, toast verde.
+//   D. Cancelar la confirmación (otro iframe) = 0 peticiones, las marcas se quedan.
+//   E. `contains` que falla (otro iframe, 500): «Spotify no ha contestado…», ninguna fila, ningún «les falta».
+//   F. Salir a mitad (otro iframe): con los items retenidos, ir a `#home` y soltar: 0 cambios en el DOM de la vista vieja, ningún
+//      `contains`, 0 errores.
+//   G. Contraste de los textos nuevos (la línea de arriba, la de las saltadas, la de otra edición) contra el fondo compuesto, en los
+//      cuatro presets: ≥ 4,5; se dice el peor.
+//   H. A 1366×591 (A) y 390×844 (otro iframe), con el resultado de B, `scrollWidth <= clientWidth` del contenido y del documento.
+//   Y en todo el banco: ninguna petición `DELETE`, 0 rutas sin simular, 0 hosts externos, 0 `/me/tracks`.
+//
+// `?medir=1` vuelca lo que ve SIN afirmar (así se midió el «antes» contra 5fed848). `?solo=A,B` corre esas.
+// ⚠️ Todas las esperas van con `esperarReal` (ver PRESUPUESTO en `scripts/correr-banco.mjs`).
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { ESPERADO, OTRA_EDICION, SIN_LIKE } from '/banco/repaso-likes-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const MEDIR = q.get('medir') === '1';
+const afirmar = (c, msg) => { if (!c && !MEDIR) throw new Error('BANCO: ' + msg); };
+const pasos = [];
+const progreso = (t) => { pasos.push(`${t} @${Math.round(performance.now())}`); document.getElementById('progreso').textContent = pasos.join(' · '); };
+const VUELTAS = 3000;
+const SOLO = (q.get('solo') || '').split(',').filter(Boolean);
+const corre = (g) => !SOLO.length || SOLO.includes(g);
+
+function abrirMarco(nombre, ancho = 1366, alto = 591) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/repaso-likes-caso.html?marco=${nombre}`;
+  document.getElementById('marcos').appendChild(f);
+  return f;
+}
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const llamadas = (f) => win(f).__sim.reg.llamadas;
+const desde = (f, n) => llamadas(f).slice(n).map((l) => `${l.metodo} ${l.ruta}`);
+const asentar = async () => { for (let i = 0; i < 20; i++) await anclar(fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((r) => r.text())); };
+const texto = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+const filas = (f) => $$(f, '#repaso-lista .repaso-fila');
+
+async function abrirVista(f, que) {
+  await esperarReal(() => win(f)?.__listo, { que: `que arranque ${que}`, vueltas: VUELTAS });
+  const l0 = llamadas(f).length;
+  win(f).location.hash = '#repaso-likes';
+  // La vista nace en el mismo paso del hashchange: si en 400 vueltas no está, la ruta no existe (así da el rojo contra 5fed848), y se
+  // dice con texto en vez de agotar el reloj y salir «ausente».
+  try {
+    await esperarReal(() => $(f, '#repaso-playlist'), { que: `la vista #repaso-likes (${que})`, vueltas: 400 });
+  } catch {
+    throw new Error(`BANCO: ${que}: la vista #repaso-likes no aparece (hash ${win(f).location.hash}; en pantalla: «${texto($(f, '#main-content')).slice(0, 120)}»)`);
+  }
+  await esperarReal(() => !$(f, '#repaso-playlist').disabled, { que: `el selector de playlists (${que})`, vueltas: VUELTAS });
+  await asentar();
+  return { l0, pedidas: desde(f, l0) };
+}
+async function repasar(f, que, hasta) {
+  const l0 = llamadas(f).length;
+  $(f, '#repaso-btn').click();
+  await esperarReal(hasta || (() => $(f, '#repaso-cabecera')), { que: `el resultado del repaso (${que})`, vueltas: VUELTAS });
+  await asentar();
+  return desde(f, l0);
+}
+
+// ── contraste (la cuenta de wthree-me-gusta, v=385, con el color del texto) ──
+const colorDe = (css) => {
+  const s = String(css);
+  let m = s.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+  if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+  m = s.match(/rgba?\(([^)]+)\)/);
+  if (!m) return null;
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return [p[0], p[1], p[2], p[3] ?? 1];
+};
+const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const sobre = (arriba, abajo) => { const a = arriba[3]; return [0, 1, 2].map((i) => arriba[i] * a + abajo[i] * (1 - a)).concat(1); };
+function ratioTexto(f, el) {
+  const cs = (n) => win(f).getComputedStyle(n);
+  const capas = []; let opacidad = 1, opaco = false;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    opacidad *= Number(cs(n).opacity || 1);
+    const c = colorDe(cs(n).backgroundColor);
+    if (c && c[3] > 0 && !opaco) { capas.push(c); if (c[3] >= 1) opaco = true; }
+  }
+  let fondo = opaco ? capas.pop() : [255, 255, 255, 1];
+  while (capas.length) fondo = sobre(capas.pop(), fondo);
+  const t = colorDe(cs(el).color);
+  return contraste(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo), fondo);
+}
+function anchos(f) {
+  const main = $(f, '#main-content');
+  const doc = f.contentDocument.documentElement;
+  return { main: main ? [main.scrollWidth, main.clientWidth] : null, doc: [doc.scrollWidth, doc.clientWidth] };
+}
+const sinDesborde = (a) => a.main && a.main[0] <= a.main[1] && a.doc[0] <= a.doc[1];
+
+const datos = {};
+const marcos = [];
+try {
+  let fA = null;
+  if (corre('A') || corre('B') || corre('C') || corre('G') || corre('H')) {
+    const f = abrirMarco('a'); marcos.push(['a', f]); fA = f;
+    const { l0, pedidas } = await abrirVista(f, 'A');
+    const opciones = $$(f, '#repaso-playlist option').filter((o) => o.value).map((o) => o.textContent);
+    const elegida = $(f, '#repaso-playlist')?.value;
+    // «en 5 s de reloj»: se espera y se vuelve a contar; abrir no repasa nada solo.
+    await new Promise((r) => setTimeout(r, 5000));
+    await asentar();
+    const a5 = desde(f, l0);
+    datos.a = `opciones ${JSON.stringify(opciones)} · elegida ${elegida === ESPERADO.elegida ? '«w five»' : elegida || '(ninguna)'} · abrir pide: ${pedidas.join(' , ') || '(nada)'} · a los 5 s: ${a5.join(' , ') || '(nada)'}`;
+    afirmar(JSON.stringify(opciones) === JSON.stringify(ESPERADO.opciones), `A: el selector con las 3 propias y no la ajena (${JSON.stringify(opciones)})`);
+    afirmar(elegida === ESPERADO.elegida, `A: «w five» elegida (${elegida})`);
+    afirmar(a5.some((p) => p.startsWith('GET /me/playlists')), `A: abrir lee tus playlists (${a5.join(' , ')})`);
+    afirmar(a5.every((p) => p === 'GET /me' || p.startsWith('GET /me/playlists')), `A: abrir pide solo /me y /me/playlists, ningún item ni contains (${a5.join(' , ')})`);
+    afirmar(!$(f, '#repaso-cabecera') && !$(f, '#repaso-btn').disabled, 'A: no se repasó solo y «Repasar» está disponible');
+    // En caliente: salir y volver a abrir dentro del minuto del memo de `getOwnPlaylists()` = 0 peticiones.
+    win(f).location.hash = '#home';
+    await esperarReal(() => $(f, '.home-card'), { que: '#home (A, en caliente)', vueltas: VUELTAS });
+    const { pedidas: caliente } = await abrirVista(f, 'A en caliente');
+    datos.a += ` · volver a abrir (en caliente) pide: ${caliente.join(' , ') || '(nada)'}`;
+    afirmar(caliente.length === 0, `A: volver a abrir en caliente = 0 peticiones (${caliente.join(' , ')})`);
+    afirmar($(f, '#repaso-playlist')?.value === ESPERADO.elegida, 'A: en caliente, «w five» elegida otra vez');
+    progreso('A');
+  }
+
+  if (fA && (corre('B') || corre('C') || corre('G') || corre('H'))) {
+    const f = fA;
+    const pedidas = await repasar(f, 'B');
+    const cab = texto($(f, '#repaso-cabecera'));
+    const salt = texto($(f, '.repaso-saltadas'));
+    const fs = filas(f);
+    const marcadas = fs.filter((r) => r.querySelector('.repaso-check')?.checked).map((r) => r.dataset.id);
+    const filaOtra = fs.find((r) => r.dataset.id === OTRA_EDICION.id);
+    const lineaOtra = texto(filaOtra?.querySelector('.repaso-otra-edicion'));
+    const boton = texto($(f, '#repaso-like-btn'));
+    datos.b = `«${cab}» · «${salt}» · ${fs.length} filas, marcadas ${marcadas.length} · otra edición «${lineaOtra}» (${filaOtra?.querySelector('.repaso-check')?.checked ? 'marcada' : 'sin marcar'}) · botón «${boton}» · repasar pide: ${pedidas.join(' , ')}`;
+    afirmar(cab === ESPERADO.cabeceraB, `B: la cabecera («${cab}»)`);
+    afirmar(salt === ESPERADO.saltadasB, `B: la línea de las saltadas («${salt}»)`);
+    afirmar(fs.length === 3, `B: 3 filas (${fs.length})`);
+    afirmar(JSON.stringify(marcadas) === JSON.stringify(ESPERADO.marcadas), `B: marcadas las 2 sin otra edición (${marcadas.join(', ')})`);
+    afirmar(lineaOtra === 'Ya tienes like en otra edición («Disco remasterizado t153inventada»).', `B: la línea de otra edición («${lineaOtra}»)`);
+    afirmar(filaOtra && !filaOtra.querySelector('.repaso-check').checked, 'B: la de otra edición, sin marcar');
+    afirmar(boton === 'Dar like a 2', `B: el botón dice «Dar like a 2» («${boton}»)`);
+    afirmar(JSON.stringify(pedidas) === JSON.stringify(ESPERADO.repasar), `B: repasar pide snapshot + items + 1 contains (${pedidas.join(' , ')})`);
+    progreso('B');
+  }
+
+  if (fA && corre('H') && $(fA, '#repaso-cabecera')) {
+    const a = anchos(fA);
+    datos.h = `1366×591: main ${a.main?.join('/')} · doc ${a.doc.join('/')}`;
+    afirmar(sinDesborde(a), `H: a 1366 nada desborda (main ${a.main?.join('/')} · doc ${a.doc.join('/')})`);
+  }
+
+  if (fA && corre('G') && $(fA, '.repaso-otra-edicion')) {
+    const f = fA;
+    const terminar = () => f.contentDocument.getAnimations().forEach((x) => { try { x.finish(); } catch { /* las infinitas */ } });
+    const medidos = [], fallos = [];
+    let peor = null;
+    for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+      await anclar(win(f).__ponerTema(id));
+      terminar();
+      const partes = [];
+      for (const [sel, que] of [['.repaso-intro', 'arriba'], ['.repaso-saltadas', 'saltadas'], ['.repaso-otra-edicion', 'otra edición']]) {
+        const r = ratioTexto(f, $(f, sel));
+        partes.push(`${que} ${r.toFixed(2)}`);
+        if (!peor || r < peor.r) peor = { r, que: `${id} ${que}` };
+        if (r < 4.5) fallos.push(`${id} ${que} ${r.toFixed(2)}:1`);
+      }
+      medidos.push(`${id}: ${partes.join(', ')}`);
+    }
+    await anclar(win(f).__ponerTema('violeta'));
+    terminar();
+    afirmar(fallos.length === 0, `G: contraste < 4,5: ${fallos.join(' · ')}`);
+    datos.g = `${medidos.join(' · ')} · el peor ${peor.que} ${peor.r.toFixed(2)}`;
+    progreso('G');
+  }
+
+  if (fA && corre('C') && $(fA, '#repaso-like-btn')) {
+    const f = fA;
+    const l0 = llamadas(f).length;
+    $(f, '#repaso-like-btn').click();
+    await esperarReal(() => $(f, '#modal-confirm'), { que: 'la confirmación (C)', vueltas: VUELTAS });
+    const textoConf = texto($(f, '#modal-confirm').closest('.modal'));
+    $(f, '#modal-confirm').click();
+    await esperarReal(() => filas(f).length === 1 || $$(f, '.toast').length, { que: 'el resultado de dar like (C)', vueltas: VUELTAS });
+    await asentar();
+    const pedidas = desde(f, l0);
+    const toasts = $$(f, '.toast').map((t) => `${t.className.replace(/\btoast\b\s*/, '')}: ${texto(t).replace(/✕$/, '').trim()}`);
+    const cab = texto($(f, '#repaso-cabecera'));
+    datos.c = `confirmación «${textoConf}» · confirmar pide: ${pedidas.join(' , ') || '(nada)'} · ${filas(f).length} fila(s) · «${cab}» · toasts ${JSON.stringify(toasts)}`;
+    afirmar(/Dar like a 2 canciones/.test(textoConf) && /No se cambia nada de la playlist/.test(textoConf), `C: la confirmación («${textoConf}»)`);
+    afirmar(JSON.stringify(pedidas) === JSON.stringify(ESPERADO.confirmar), `C: 1 PUT con las 2 y 1 contains con las mismas 2 (${pedidas.join(' , ')})`);
+    afirmar(filas(f).length === 1 && filas(f)[0].dataset.id === OTRA_EDICION.id, `C: queda 1 fila, la de otra edición (${filas(f).map((r) => r.dataset.id).join(', ')})`);
+    afirmar(cab === ESPERADO.cabeceraC, `C: la cabecera se recalcula («${cab}»)`);
+    afirmar(toasts.some((t) => /toast-success/.test(t) && /2 canciones con like\./.test(t)), `C: toast verde «2 canciones con like.» (${JSON.stringify(toasts)})`);
+    const enCache = await anclar(win(f).eval(`import('/js/idb.js').then((m) => m.idbGetCached('all_liked_tracks'))`));
+    const ids = (enCache || []).map((x) => x?.track?.id);
+    afirmar(SIN_LIKE.slice(0, 2).every((t) => ids.includes(t.id)), `C: la caché de me gusta tiene las 2 (${ids.length} entradas)`);
+    datos.c += ` · caché ${ids.length} entradas`;
+    progreso('C');
+  } else if (corre('C')) {
+    afirmar(false, 'C: no se pudo llegar (no hay botón de dar like)');
+  }
+
+  if (corre('D')) {
+    const f = abrirMarco('d'); marcos.push(['d', f]);
+    await abrirVista(f, 'D');
+    await repasar(f, 'D');
+    const b = $(f, '#repaso-like-btn');
+    afirmar(!!b, 'D: hay botón de dar like');
+    if (b) {
+      const l0 = llamadas(f).length;
+      b.click();
+      await esperarReal(() => $(f, '#modal-cancel'), { que: 'la confirmación (D)', vueltas: VUELTAS });
+      $(f, '#modal-cancel').click();
+      await esperarReal(() => !$(f, '#modal-cancel'), { que: 'que se cierre la confirmación (D)', vueltas: VUELTAS });
+      await asentar();
+      const pedidas = desde(f, l0);
+      const marcadas = filas(f).filter((r) => r.querySelector('.repaso-check')?.checked).length;
+      datos.d = `cancelar pide: ${pedidas.join(' , ') || '(nada)'} · ${filas(f).length} filas, ${marcadas} marcadas · botón «${texto($(f, '#repaso-like-btn'))}»`;
+      afirmar(pedidas.length === 0, `D: cancelar = 0 peticiones (${pedidas.join(' , ')})`);
+      afirmar(filas(f).length === 3 && marcadas === 2 && texto($(f, '#repaso-like-btn')) === 'Dar like a 2', 'D: las filas y las marcas se quedan');
+    }
+    progreso('D');
+  }
+
+  if (corre('E')) {
+    const f = abrirMarco('e'); marcos.push(['e', f]);
+    await abrirVista(f, 'E');
+    const pedidas = await repasar(f, 'E', () => $(f, '.repaso-error') || $(f, '#repaso-cabecera'));
+    const res = texto($(f, '#repaso-resultado'));
+    const nContains = pedidas.filter((p) => p.startsWith('GET /me/library/contains')).length;
+    datos.e = `«${res.slice(0, 160)}» · ${filas(f).length} filas · contains pedidos ${nContains}`;
+    afirmar(/Spotify no ha contestado al preguntar qué canciones tienen like\. No se ha marcado nada como «sin like»\./.test(res), `E: el aviso de contains caído («${res.slice(0, 120)}»)`);
+    afirmar(filas(f).length === 0 && !$(f, '#repaso-cabecera') && !/les falta|le falta/.test(res), 'E: ninguna fila ni ningún «les falta»');
+    afirmar(!$(f, '#repaso-btn').disabled, 'E: «Repasar» vuelve a estar disponible');
+    progreso('E');
+  }
+
+  if (corre('F')) {
+    const f = abrirMarco('f'); marcos.push(['f', f]);
+    await abrirVista(f, 'F');
+    const l0 = llamadas(f).length;
+    $(f, '#repaso-btn').click();
+    await esperarReal(() => win(f).__itemsPedidos === 1, { que: 'que se pidan los items (F)', vueltas: VUELTAS });
+    // La vista vieja: el resultado, el select y el botón. Lo que la ruta nueva haga con `#main-content` no cuenta.
+    const vieja = $(f, '#repaso-resultado');
+    let cambios = 0;
+    const obs = new (win(f).MutationObserver)((ms) => { cambios += ms.length; });
+    if (vieja) obs.observe(vieja, { childList: true, subtree: true, characterData: true, attributes: true });
+    const sel = $(f, '#repaso-playlist');
+    const btn = $(f, '#repaso-btn');
+    if (sel) obs.observe(sel, { attributes: true });
+    if (btn) obs.observe(btn, { attributes: true, childList: true, characterData: true, subtree: true });
+    win(f).location.hash = '#home';
+    await esperarReal(() => $(f, '.home-card'), { que: '#home (F)', vueltas: VUELTAS });
+    win(f).__soltarItems();
+    await asentar();
+    await new Promise((r) => setTimeout(r, 1000));
+    await asentar();
+    obs.disconnect();
+    const pedidas = desde(f, l0);
+    datos.f = `cambios en el DOM de la vista vieja: ${cambios} · pedidas: ${pedidas.join(' , ')} · vista vieja ${vieja?.isConnected ? 'CONECTADA' : 'fuera del documento'}`;
+    afirmar(!!vieja, 'F: se encontró la vista vieja');
+    afirmar(cambios === 0, `F: 0 cambios en el DOM de la vista vieja (${cambios})`);
+    afirmar(!pedidas.some((p) => p.includes('/me/library')), `F: ningún contains ni escritura después de salir (${pedidas.join(' , ')})`);
+    progreso('F');
+  }
+
+  if (corre('H')) {
+    const f = abrirMarco('h', 390, 844); marcos.push(['h', f]);
+    await abrirVista(f, 'H');
+    await repasar(f, 'H');
+    const a = anchos(f);
+    datos.h = `${datos.h ? datos.h + ' · ' : ''}390×844: main ${a.main?.join('/')} · doc ${a.doc.join('/')} · ${filas(f).length} filas`;
+    afirmar(sinDesborde(a), `H: a 390 nada desborda (main ${a.main?.join('/')} · doc ${a.doc.join('/')})`);
+    progreso('H');
+  }
+
+  // En el marco E se espera el console.error de `spotifyFetch` con el 500 de contains (lo deja a propósito, como el `j403` de
+  // listened-biblioteca): se cuenta y se dice, pero no se cuenta como error del banco.
+  const todos = marcos.flatMap(([n, f]) => win(f).__errores.map((e) => `${n}: ${e}`));
+  const errores = todos.filter((e) => !(e.startsWith('e: console.error:') && /500|contains/.test(e)));
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  const ajenos = marcos.flatMap(([, f]) => win(f).__sim.reg.desconocidas);
+  afirmar(ajenos.length === 0, `0 rutas sin simular (${ajenos.join(', ')})`);
+  const escrituras = marcos.flatMap(([n, f]) => win(f).__sim.reg.escrituras.map((e) => `${n}: ${e.metodo} ${e.ruta}`));
+  const borrados = escrituras.filter((e) => /DELETE/.test(e));
+  afirmar(borrados.length === 0, `ninguna petición DELETE (${borrados.join(', ')})`);
+  const esperadas = corre('C') ? 1 : 0;
+  afirmar(escrituras.length === esperadas, `${esperadas} escritura(s) en la cuenta simulada (${escrituras.join(', ')})`);
+  const externas = marcos.flatMap(([, f]) => win(f).__sim.reg.externas);
+  afirmar(externas.length === 0, `0 peticiones a hosts externos (${externas.join(', ')})`);
+  const datosAjenos = marcos.flatMap(([, f]) => win(f).__datosAjenos);
+  const meTracks = marcos.flatMap(([, f]) => llamadas(f)).filter((l) => l.ruta.startsWith('/me/tracks')).length;
+  afirmar(meTracks === 0, `0 GET /me/tracks: los me gusta salen de la caché (${meTracks})`);
+  const resumenFinal = (MEDIR ? 'medido' : 'ok') +
+    ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'].map((k) => (datos[k] ? ` · ${k.toUpperCase()}: ${datos[k]}` : '')).join('') +
+    ` · escrituras=${escrituras.length} (${escrituras.join(', ')}) · /me/tracks=${meTracks} · /data=${datosAjenos.length} · externas=${externas.length} · rutas sin simular=${ajenos.length} (${ajenos.join(', ')}) · errores=${errores.length}${errores.length ? ` (${errores.join(' | ')})` : ''} · tolerados=${todos.length - errores.length} · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumenFinal);
+  document.getElementById('progreso').textContent = resumenFinal;
+  listo(resumenFinal);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

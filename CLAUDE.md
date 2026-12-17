@@ -1,5 +1,67 @@
 # spotify-web — Notas técnicas
 
+## Repaso de me gusta (tanda 153, v=389)
+
+Pedido 9(c) de Ian: su playlist «w five» (las cinco mejores de cada artista) tiene una regla, «sí o sí tienen que tener like», y no había
+cómo verlo. Vista nueva **`#repaso-likes`** («Repaso de me gusta», sección «Limpieza» del menú y del inicio, después de «Skips crónicos»;
+icono propio `ICONS.repasolikes`, un corazón con un visto). Compara **UNA playlist tuya** contra tus me gusta y deja darle like a lo que
+falta. Sirve para cualquier playlist propia; «w five» se elige sola. «Sync Mirror» (`#sync`) es otra cosa y no se tocó.
+
+- **Abrir** = `getOwnPlaylists()` (`util/playlist-add.js`) y un `<select id="repaso-playlist">` con las propias, por nombre
+  (`localeCompare('es')`). Se elige sola la primera cuyo nombre, en minúsculas, sin acentos y sin nada que no sea `[a-z0-9]`, es
+  **exactamente** `wfive` («w five», «W Five», «wfive», «w-five»; «w fives», «w five 2» o «my w five», no). Sin ninguna, «Elige una
+  playlist…» y «Repasar» deshabilitado. **Abrir no repasa nada.** Si `getOwnPlaylists()` tira: «No se han podido leer tus playlists de
+  Spotify.» con el error crudo, nunca una lista vacía.
+- **«Repasar»** (`#repaso-btn`; dos clics = un repaso): `getAllPlaylistItems` con la barra de siempre → `clasificarItems` →
+  `checkLibraryContains(repasables)` → `getBestAvailableLikes()` (0 peticiones, solo para la marca de otra edición) → el resultado.
+  🔴 **«Sin like» lo decide `contains`, NO la caché de me gusta**: la caché puede ir atrasada o estar vacía, y un «te falta el like» falso
+  invitaría a likear dos veces. **Si `contains` tira, se para ahí**: «Spotify no ha contestado al preguntar qué canciones tienen like. No se
+  ha marcado nada como «sin like».» con el error crudo, y **ninguna** lista (un repaso a medias se leería como resultado, la lección de v=154).
+- **La regla, pura: `util/repaso-likes.js`** (sin red, DOM ni IndexedDB). **Repasable** = pista (`type` 'track' o sin `type`) con id de 22
+  `[a-zA-Z0-9]`, no local (`is_local` ni uri `spotify:local:`), una vez por id (la primera aparición, en el orden de la playlist). **Saltadas**,
+  contadas por motivo: `local`, `episodio` (también audiolibros y capítulos), `sin-id`, `repetida`; la vista dice cuántas y por qué
+  («No se repasaron K: J archivos locales y L episodios, que no se pueden marcar con like desde aquí.», solo las partes que no son 0; y
+  aparte «R estaban repetidas en la playlist y se cuentan una vez.»). **Otra edición**: un like de la caché con la MISMA
+  `identidadDeCancion(nombre, artista principal)` (importada de `likes-de-la-obra.js`, la regla de v=371) y otro id: un remaster cuenta, un
+  directo, un acústico o un remix no. Esas filas van **sin marcar** con «Ya tienes like en otra edición («<álbum>»).» (se pueden marcar a mano).
+- **El resultado**: la cabecera («Las N canciones de «w five» tienen like.» / «A M de las N canciones de «w five» les falta el like.», con
+  singulares), las líneas de arriba, «Marcar todas» / «Ninguna» y **«Dar like a N»** (`#repaso-like-btn`), y las faltantes con
+  `renderTrackRow` dentro de un `<label class="repaso-fila">` con su `input.repaso-check` delante (sin acciones internas: no hace falta el
+  `preventDefault` de v=164). Sin caché de me gusta, la línea de `avisoSinLikesHtml()` y todas marcadas.
+- **«Dar like a N»**: `confirmModal` («Dar like a N canciones» / «Se añaden a tus me gusta de Spotify. No se cambia nada de la playlist.»);
+  `anadirLikes(entradas, { origen: '#repaso-likes' })` con la pista adelgazada y su álbum (la forma de la caché); y **después, `contains` con
+  las mismas** para ver que quedaron. Las confirmadas salen de la lista y la cabecera se recalcula; con todo confirmado, toast verde «N
+  canciones con like.». Las que no aparecen se quedan, marcadas, con un toast amarillo «Spotify ha aceptado dar like a N, pero M todavía no
+  aparecen. Vuelve a repasar en un rato.» (no se afirma que falló: **no se sabe si `contains` va retrasado después del `PUT`**, nadie lo
+  midió con la Spotify real). Si la verificación tira, toast amarillo «No se ha podido comprobar si quedaron con like: …» y la lista como
+  estaba; si `anadirLikes` tira, toast rojo «No se pudo dar like: …» y las marcas se quedan. Dos clics = una escritura (la bandera, en el
+  mismo paso del clic, antes de la confirmación).
+- **Vigencia de ruta** (`vigilarRuta()`, v=174/v=195): después de cada `await`, con la ruta ya no vigente, `return` sin tocar el DOM; la
+  escritura en vuelo termina pero sin DOM ni toasts. (La barra de progreso, global, se queda hasta su cierre por inactividad, como en `#sync`.)
+- **Lo que NO hace**: no borra nada, no saca nada de ninguna playlist, no reordena, no repasa varias a la vez, no recuerda la elegida (ningún
+  `localStorage` ni IndexedDB nuevo). **Ninguna hoja de CSS cambió** (estilo en línea con `--color-text-secondary`; botones `btn-secondary`,
+  nada de blanco sobre el acento). `api.js`, `likes-de-la-obra.js`, `playlist-add.js`, `components.js`, `sync.js`, `wthree.js` y
+  `playlist-picker.js`, byte a byte como en `5fed848`.
+- **Contraste** de los textos nuevos (la línea de arriba / las saltadas / la de otra edición), fondo compuesto: Violeta 6,99 / 6,36 / 6,99 ·
+  Ámbar 6,87 / 6,20 / 6,87 · Aguamarina 6,82 / 6,27 / 6,82 · Papel 6,51 / 7,08 / 6,51; el peor, Ámbar saltadas, 6,20.
+- **Costo**: abrir = `/me` + `/me/playlists` en frío, **0** en caliente; «Repasar» = 1 snapshot + `ceil(N/100)` items + `ceil(R/40)` `contains`;
+  «Dar like a M» = `ceil(M/40)` `PUT` + `ceil(M/40)` `contains`; cancelar = 0. Ver la tabla de costos.
+- ⚠️ `toLocaleString('es-ES')` **no agrupa cuatro cifras** (ICU: 1234 → «1234», 12345 → «12.345»): el encargo decía «1.234». Los números van
+  con `toLocaleString('es-ES')` igual que en el resto de la app; el test afirma lo que da.
+
+Guardas: **`tests/repaso-likes.test.mjs`** (`RAIZ_T153`; el módulo REAL con datos inventados: clasificar, faltantes, otra edición, el nombre por
+defecto, los textos; y la lectura estática: la vista no importa nada que borre ni pide `DELETE`, llama a `vigilarRuta`, `render()` no repasa, y los
+siete módulos de arriba byte a byte contra `git show 5fed848`). Contra `5fed848`, rojo en **23 de 30** (con assert, no con un `import` que revienta);
+verde, **78 de 78**. Y el banco **`tests/banco/repaso-likes.html`** (+ `-caso.html` y `-datos.mjs`, en `prepush`): la app entera con la Spotify
+simulada, un usuario que no es el owner y tres playlists propias más una ajena, todo inventado; puertas A (abrir, y en caliente) · B (repasar) · C
+(dar like) · D (cancelar) · E (`contains` en 500) · F (salir a mitad con los items retenidos: 0 cambios en la vista vieja) · G (contraste) · H (1366×591
+y 390×844 sin desbordar); ningún `DELETE` en todo el banco; `?medir=1` vuelca sin afirmar. Contra `5fed848`, **3 de 3 rojas** en A («la vista
+#repaso-likes no aparece … «? Página no encontrada»»); con v=389, **10 de 10 verdes**, reloj virtual 29.193-29.415 ms (dentro de los 45 s por
+defecto: sin `PRESUPUESTO`). Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Ningún candado ajeno cambió (`app.js` no tiene
+`sha256` fijado en ningún test; las hojas no se tocaron). ⚠️ `guardar-verificado` (punto 7) exige que **solo `api.js` escriba `library/contains`**
+fuera de comentarios: el primer `npm test` dio rojo por un texto de `console.warn` de la vista que nombraba la ruta. Se cambió el texto, no el
+candado.
+
 ## El botón de orden elegido, con anillo (tanda 152, v=388)
 
 `.sort-btn.sort-active` (`components.css`, en su lugar, dentro del bloque `/* T152 (v=388): `) ya no pinta blanco sobre el acento: va con el
@@ -6572,6 +6634,9 @@ fila sobrevivió así desde que se armó la tabla.
 | ↳ **caliente, con el cruce VENCIDO (más de 24 h)**: **2 + (0–2) + N** ≈ **36–38** | | | lo de arriba + `scanPlaylists()`: **1** `/playlists/{id}?fields=snapshot_id` por cada playlist a cruzar (**N ≈ 34** = 42 propias − 2 excluidas de fábrica, «anothertwo» y «w three» − 6 de ocultos), más **todas las páginas** de cada una cuyo snapshot cambió | nº de playlists a cruzar y cuáles cambiaron | **leída del código el 2026-10-15**, no medida. N sale del censo del 08/10 (42 propias, 6 de ocultos) y de `DEFAULT_EXCLUDED_NAMES`: si Ian excluyó o creó otras, N es otro |
 | ↳ **al pulsar «Actualizar»** (en la misma carga): **(0–2) + N** ≈ **34–36** | | | borra el cruce (`idbDel(CROSS_KEY)`, `:630`) y repite `load({ force: true })`: el `/me` y el almacén de ocultos ya están en memoria (0); `/me/playlists` 0 o 2 según su caché; y el escaneo de arriba | ídem | **leída del código el 2026-10-15**, no medida |
 | `#skips` | **2 + ceil(Hk/100)** | ídem | **1 `/me` propio** + 1 `/playlists/{id}` + la playlist de ocultos («skips») | **nº de ocultos de esta vista** | ✅ **confirmada el 2026-10-08, leída del código**: `render()` → `analyze()` → `Promise.all([getBestAvailableLikes(), loadSkipStats()])` + `hiddenTracks.ready()`, mismo memo. La fila ya estaba bien |
+| `#repaso-likes` (v=389) | **1 `/me` + `ceil(P/50)` `/me/playlists`** = **2** en el banco | **0** (dentro del minuto del memo de `getOwnPlaylists()`) · pasado el minuto, `ceil(P/50)` otra vez (el memo vencido relee con `force` y se salta la caché de 24 h) | `getOwnPlaylists()`: `/me` + `/me/playlists`. **Ningún item ni `contains`: abrir no repasa** | nº de playlists (las tuyas y las que sigues) | **medida en el banco el 2026-12-17** (`tests/banco/repaso-likes.html`, puerta A, 10 de 10 iguales): frío = `GET /me` + `GET /me/playlists?limit=50&offset=0`, también a los 5 s; volver a abrir = 0. Lo de pasado el minuto, **leído del código** (`playlist-add.js:38-43`), no medido |
+| ↳ **al pulsar «Repasar»**: **1 snapshot + `ceil(N/100)`** págs. de items en frío (**1**, el snapshot, con su caché de items al día) **+ `ceil(R/40)`** `contains` | — | 1 + `ceil(R/40)` | `GET /playlists/{id}?fields=snapshot_id` + `GET /playlists/{id}/items` + `GET /me/library/contains?uris=` de a 40 (300 ms entre lotes). La caché de me gusta, 0 | **N** = items de la playlist · **R** = repasables (sin locales, episodios ni repetidas) | **medida en el banco** (puerta B): 12 items, 10 repasables = snapshot + 1 pág. + **1** `contains` de 10. Con `contains` en 500, 1 + 5 reintentos de `spotifyFetch` y ninguna lista (puerta E) |
+| ↳ **al confirmar «Dar like a M»**: **`ceil(M/40)` `PUT` + `ceil(M/40)` `contains`** · «Cancelar», Escape o clic afuera: **0** | — | ídem | `PUT /me/library?uris=` (vía `anadirLikes`) + `GET /me/library/contains?uris=` con las mismas, para verificar | **M** = marcadas | **medida en el banco** (puertas C y D): M = 2 → 1 `PUT` + 1 `contains`; cancelar = 0 |
 
 **La ficha de canción (v=311, no es una vista del menú: la abren diez)**: abrirla cuesta lo de siempre y
 **0 a lrclib.net**. Tocar «Letra» = **1** `GET lrclib.net/api/get` (**2** si el primero es un 503: el único
@@ -6895,6 +6960,7 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#zombies` | ✅ | — | anda | leída del código |
 | `#versions` | ✅ | — | anda | leída del código |
 | `#sin-clasificar` | ✅ | — | anda | leída del código |
+| `#repaso-likes` (v=389) | ✅ | — (la caché de me gusta solo suma la marca de «otra edición»; sin ella, una línea lo dice y todas las faltantes van marcadas) | anda con solo el login: tus playlists y `contains` son de Spotify | **medida en el banco el 2026-12-17** con un usuario inventado que no es el owner |
 | `#menos-salteas` (v=342) | — | **historial** (`skip` v5 con completas y saltos, y `years` para la línea base); caché de me gusta opcional para los nombres | sin datos, candado de `#records`; con BYOH viejo o sin `skip`, pide volver a importar; si falta un nombre, enseña «Sin nombre en tus datos» | **leída de la sección v=342 el 2026-10-28** |
 | `#mosaico` | — | **base de colores** (`mosaico_colores_v1`), y antes **el caché de likes**: sin él el catálogo da **0 portadas** (ver el censo de arriba) | «Todavía no hay base de colores»; se construye en `#debug` (que no está en el menú), sin cuota de Spotify | leída del código **y medida el 2026-10-07** |
 | `#search` | — | caché de likes | cartel: «No hay likes cacheados» + link al Dashboard | leída del código |

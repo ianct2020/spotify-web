@@ -1,54 +1,55 @@
-import { isLoggedIn, loginWithSpotify, logout } from './auth.js?v=388';
-import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=388';
-import { getValidToken } from './auth.js?v=388';
-import { cacheClearAll } from './storage.js?v=388';
-import { idbClearAll } from './idb.js?v=388';
-import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=388';
-import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=388';
-import { showToast } from './ui/toast.js?v=388';
-import { pageHeader, escapeHtml } from './ui/components.js?v=388';
-import { installCrashGuard } from './ui/crash-guard.js?v=388';
-import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=388';
-import { getStack } from './ui/modal-stack.js?v=388';
-import { installBackToTop } from './ui/back-to-top.js?v=388';
-import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=388';
-import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=388';
+import { isLoggedIn, loginWithSpotify, logout } from './auth.js?v=389';
+import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=389';
+import { getValidToken } from './auth.js?v=389';
+import { cacheClearAll } from './storage.js?v=389';
+import { idbClearAll } from './idb.js?v=389';
+import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=389';
+import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=389';
+import { showToast } from './ui/toast.js?v=389';
+import { pageHeader, escapeHtml } from './ui/components.js?v=389';
+import { installCrashGuard } from './ui/crash-guard.js?v=389';
+import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=389';
+import { getStack } from './ui/modal-stack.js?v=389';
+import { installBackToTop } from './ui/back-to-top.js?v=389';
+import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=389';
+import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=389';
 
-import { render as renderSync } from './features/sync.js?v=388';
-import { render as renderDedupe } from './features/dedupe.js?v=388';
-import { render as renderDupalbums } from './features/duplicate-albums.js?v=388';
-import { render as renderZombies } from './features/zombies.js?v=388';
-import { render as renderVersions } from './features/versions.js?v=388';
-import { render as renderDashboard } from './features/dashboard.js?v=388';
-import { render as renderSmart } from './features/smart.js?v=388';
-import { render as renderSimilar } from './features/similar-artists.js?v=388';
-import { render as renderRabbit } from './features/rabbit-hole.js?v=388';
-import { render as renderByGenre } from './features/by-genre.js?v=388';
-import { render as renderByArtist } from './features/by-artist.js?v=388';
-import { render as renderRecs } from './features/recommendations.js?v=388';
-import { render as renderListened } from './features/listened.js?v=388';
-import { render as renderWrapped } from './features/wrapped.js?v=388';
-import { render as renderRecords } from './features/records.js?v=388';
-import { render as renderCalendario } from './features/calendario.js?v=388';
-import { render as renderMapa } from './features/mapa.js?v=388';
-import { render as renderPuertas } from './features/puertas.js?v=388';
-import { render as renderMenosSalteas } from './features/menos-salteas.js?v=388';
-import { render as renderGeneros } from './features/generos.js?v=388';
-import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=388';
-import { render as renderLluvia } from './features/lluvia.js?v=388';
-import { openImportHistory } from './features/import-history.js?v=388';
-import { bindOwnerLockedButtons } from './features/history-data.js?v=388';
-import { render as renderZeroPlays } from './features/zero-plays.js?v=388';
-import { render as renderSkips } from './features/skips.js?v=388';
-import { render as renderSearchLikes } from './features/search-likes.js?v=388';
-import { render as renderWthree } from './features/wthree.js?v=388';
-import { render as renderCovers } from './features/covers.js?v=388';
-import { render as renderMosaico } from './features/mosaico.js?v=388';
-import { render as renderDiscoverArtists } from './features/discover-artists.js?v=388';
-import { render as renderFollowArtists } from './features/follow-artists.js?v=388';
-import { render as renderNewReleases } from './features/new-releases.js?v=388';
-import { render as renderSinClasificar } from './features/sin-clasificar.js?v=388';
-import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=388';
+import { render as renderSync } from './features/sync.js?v=389';
+import { render as renderDedupe } from './features/dedupe.js?v=389';
+import { render as renderDupalbums } from './features/duplicate-albums.js?v=389';
+import { render as renderZombies } from './features/zombies.js?v=389';
+import { render as renderVersions } from './features/versions.js?v=389';
+import { render as renderDashboard } from './features/dashboard.js?v=389';
+import { render as renderSmart } from './features/smart.js?v=389';
+import { render as renderSimilar } from './features/similar-artists.js?v=389';
+import { render as renderRabbit } from './features/rabbit-hole.js?v=389';
+import { render as renderByGenre } from './features/by-genre.js?v=389';
+import { render as renderByArtist } from './features/by-artist.js?v=389';
+import { render as renderRecs } from './features/recommendations.js?v=389';
+import { render as renderListened } from './features/listened.js?v=389';
+import { render as renderWrapped } from './features/wrapped.js?v=389';
+import { render as renderRecords } from './features/records.js?v=389';
+import { render as renderCalendario } from './features/calendario.js?v=389';
+import { render as renderMapa } from './features/mapa.js?v=389';
+import { render as renderPuertas } from './features/puertas.js?v=389';
+import { render as renderMenosSalteas } from './features/menos-salteas.js?v=389';
+import { render as renderGeneros } from './features/generos.js?v=389';
+import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=389';
+import { render as renderLluvia } from './features/lluvia.js?v=389';
+import { openImportHistory } from './features/import-history.js?v=389';
+import { bindOwnerLockedButtons } from './features/history-data.js?v=389';
+import { render as renderZeroPlays } from './features/zero-plays.js?v=389';
+import { render as renderSkips } from './features/skips.js?v=389';
+import { render as renderSearchLikes } from './features/search-likes.js?v=389';
+import { render as renderWthree } from './features/wthree.js?v=389';
+import { render as renderCovers } from './features/covers.js?v=389';
+import { render as renderMosaico } from './features/mosaico.js?v=389';
+import { render as renderDiscoverArtists } from './features/discover-artists.js?v=389';
+import { render as renderFollowArtists } from './features/follow-artists.js?v=389';
+import { render as renderNewReleases } from './features/new-releases.js?v=389';
+import { render as renderSinClasificar } from './features/sin-clasificar.js?v=389';
+import { render as renderRepasoLikes } from './features/repaso-likes.js?v=389';
+import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=389';
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
 //
@@ -590,6 +591,9 @@ function showApp(profile) {
           <a class="nav-link" data-route="skips" href="#skips">
             <span class="nav-link-icon">${ICONS.skips}</span> Skips crónicos
           </a>
+          <a class="nav-link" data-route="repaso-likes" href="#repaso-likes">
+            <span class="nav-link-icon">${ICONS.repasolikes}</span> Repaso de me gusta
+          </a>
         </div>
         <!-- El footer (avatar + acciones) vive DENTRO de .sidebar-nav, no como
              hermano después de </nav>: así los dos comparten el mismo
@@ -789,6 +793,7 @@ function showApp(profile) {
   registerRoute('new-releases', renderNewReleases);
   registerRoute('follow-artists', renderFollowArtists);
   registerRoute('sin-clasificar', renderSinClasificar);
+  registerRoute('repaso-likes', renderRepasoLikes);
 
   // «Volver arriba»: se instala una sola vez para toda la app y descubre solo
   // qué elemento scrollea en cada vista. Va después de initRouter para que la
@@ -837,6 +842,9 @@ const ICONS = {
   discoverartists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
   followartists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>',
   newreleases: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  // Tanda 153: un corazón con un visto dentro (la «heart» de Lucide más el visto de «badge-check»), para #repaso-likes: lo de una
+  // playlist tuya que todavía no tiene like. Ninguna otra ruta lo usa.
+  repasolikes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="m9 11 2 2 4-4"/></svg>',
 };
 
 const HOME_SECTIONS = [
@@ -889,6 +897,7 @@ const HOME_SECTIONS = [
       { hash: 'zeroplays', icon: ICONS.zeroplays, name: 'Sin plays', desc: 'Likes que nunca reprodujiste según tu historial de Spotify.' },
       { hash: 'sin-clasificar', icon: ICONS.sinclasificar, name: 'Sin clasificar', desc: 'Likes que no están en ninguna de tus playlists temáticas.' },
       { hash: 'skips', icon: ICONS.skips, name: 'Skips crónicos', desc: 'Likes que reproduces seguido pero casi siempre le das next.' },
+      { hash: 'repaso-likes', icon: ICONS.repasolikes, name: 'Repaso de me gusta', desc: 'Lo de una playlist tuya que todavía no tiene like.' },
     ],
   },
 ];
@@ -1130,7 +1139,7 @@ async function montarBaseMosaico() {
   const parar = document.getElementById('debug-mosaico-parar');
   let mod;
   try {
-    mod = await import('./features/mosaico-colores.js?v=388');
+    mod = await import('./features/mosaico-colores.js?v=389');
   } catch (err) {
     estado.textContent = `No he podido cargar el módulo: ${err.message}`;
     return;
