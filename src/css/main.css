@@ -3584,7 +3584,11 @@ h3 { font-size: 18px; font-weight: 600; }
 .wthree-track-check { cursor: pointer; accent-color: var(--color-accent); }
 .wthree-track-num { color: var(--color-text-muted); font-size: 11px; text-align: right; font-variant-numeric: tabular-nums; }
 .wthree-track-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }
+/* T154 (v=390): el ♥ LLENO, con la misma mezcla que el hueco marcado de la T149 (`.wt-like-btn[aria-pressed="true"]`): los dos se
+   distinguen por el relleno, no por el color. Es un ícono y pide 3:1; con el acento a secas, Violeta daba 2,89 contra la fila, 2,98 con
+   hover, 2,84 sugerida, 2,96 con pick y 2,51 con el hover del botón de quitar. Ahora 4,00 · 4,13 · 3,93 · 4,09 · 3,47, y ese 3,47 es el
+   peor de los cuatro presets. Solo cambia el `color`: la celda sigue en 16 px (v=170). */
+.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: color-mix(in srgb, var(--color-accent) 80%, var(--color-text)); }
 .wthree-track-plays { font-size: 11px; color: var(--color-text-muted); font-variant-numeric: tabular-nums; }
 .wthree-track-tag {
   font-size: 10px;

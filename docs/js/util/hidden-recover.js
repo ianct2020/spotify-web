@@ -56,9 +56,9 @@
 // Spotify. Con la congelación y sin este número, ese arreglo no habría servido.
 export const REGLAS_VERSION = 1;
 
-import { spotifyFetch } from '../api.js?v=389';
-import { albumKey } from './album-key.js?v=389';
-import { limpiaParaQuery } from './track-match.js?v=389';
+import { spotifyFetch } from '../api.js?v=390';
+import { albumKey } from './album-key.js?v=390';
+import { limpiaParaQuery } from './track-match.js?v=390';
 
 /**
  * ⚠️ `porFirmaDelAlbum` (v=210). Los dos stores de álbumes NO leen la playlist

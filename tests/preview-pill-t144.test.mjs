@@ -321,7 +321,10 @@ for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.cs
   // T151 (v=387): main.css cambia además la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). Se vuelve a la
   // de antes: el bloque `/* T151 (v=387): …` y su regla pasan a ser la línea de siempre.
   if (f === 'main.css') hoy = hoy.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, '.disco-chip.is-on { background: var(--color-accent); color: white; }');
-  igual(`8 src/css/${f} como en ${BASE}${f === 'components.css' ? ' (sin la regla de la T144)' : f === 'main.css' ? ' (sin el bloque de la T149 y con la regla de antes de la T151)' : ' byte a byte'}`, sha(hoy), sha(deBase(`src/css/${f}`)));
+  // T154 (v=390): main.css cambia además la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
+  const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
+  if (f === 'main.css') hoy = sinT154(hoy);
+  igual(`8 src/css/${f} como en ${BASE}${f === 'components.css' ? ' (sin la regla de la T144)' : f === 'main.css' ? ' (sin el bloque de la T149 y con las reglas de antes de la T151 y la T154)' : ' byte a byte'}`, sha(hoy), sha(deBase(`src/css/${f}`)));
 }
 igual(`8 api/preview-providers.js byte a byte como en ${BASE}`, sha(readFileSync(join(RAIZ, 'src/js/api/preview-providers.js'))), sha(deBase('src/js/api/preview-providers.js')));
 const textoHoy = readFileSync(join(RAIZ, 'src/js/ui/preview-player.js'), 'utf8');

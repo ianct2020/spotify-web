@@ -1,5 +1,38 @@
 # spotify-web — Notas técnicas
 
+## El ♥ lleno de W-Three, a 3:1 (tanda 154, v=390)
+
+`.wthree-track-like` (`main.css`, en su lugar, dentro del bloque `/* T154 (v=390): `) cambia SOLO el `color`: del acento a secas a
+`color-mix(in srgb, var(--color-accent) 80%, var(--color-text))`, la misma mezcla, carácter por carácter, que el ♥ hueco marcado de la T149
+(`.wt-like-btn[aria-pressed="true"]`). Es el corazón de una pista que ya está en tus me gusta, en el modal de un álbum de `#wthree`: el botón
+de quitar (`.wt-unlike-btn`) y el `<span>` de «otra versión». Los dos corazones se distinguen por el relleno, no por el color.
+
+- **Contraste** (es un ícono: el umbral es 3:1, WCAG 1.4.11), antes → después. Los fondos con alfa, compuestos sobre `--color-surface` (el de
+  `.modal`); el hover del botón, sobre la fila:
+  | preset | la fila | fila con hover | sugerida | con pick | hover del botón de quitar |
+  |---|---|---|---|---|---|
+  | Violeta | **2,89** → 4,00 | **2,98** → 4,13 | **2,84** → 3,93 | **2,96** → 4,09 | **2,51** → 3,47 |
+  | Ámbar | 5,71 → 6,71 | 5,67 → 6,67 | 5,17 → 6,07 | 5,89 → 6,93 | 4,34 → 5,10 |
+  | Aguamarina | 8,53 → 9,22 | 8,19 → 8,84 | 7,19 → 7,76 | 8,80 → 9,50 | 5,83 → 6,30 |
+  | Papel | 6,01 → 7,45 | 6,24 → 7,73 | 5,63 → 6,98 | 6,78 → 8,40 | 4,51 → 5,59 |
+  El peor después: Violeta, el hover del botón, 3,47. Es la cuenta conservadora: con el mouse sobre el botón la fila también está en hover, y
+  contra ese fondo da 3,55 (antes, 2,57).
+- `.wt-like-btn` va DESPUÉS en la hoja con la misma especificidad: si se reordenan, el hueco sin marcar pierde su `--color-text-secondary`
+  (lo vigila el test).
+- **No cambió**: `display`, `align-items` y `justify-content` (la celda de 16 px, v=170), `.wt-unlike-btn[aria-pressed="true"]` (en
+  `--color-error`), `.wthree-track-tag`, las reglas de la T149, ningún archivo de `src/js/`, `components.css` ni `theme.css`. **0 peticiones
+  nuevas**: la tabla de costos no cambia.
+
+Guardas: **`tests/wthree-corazon-t154.test.mjs`** (`RAIZ_T154`; saca los colores de la hoja y de `PRESETS`/`expandTheme`, y resuelve `color-mix`
+con el alfa premultiplicado; la conservación vuelve la regla a la de antes y compara con `git show 66c7274`). Contra `66c7274`, rojo en **8 de
+32** (los cinco fondos de Violeta y tres de la regla); verde, **32 de 32**. Y la **puerta E** del banco `wthree-me-gusta`, que ahora mide también
+el ♥ lleno de la pista 1.1 (con pick). Contra `66c7274`, **3 de 3 rojas** en E («violeta lleno 2.96:1»); con v=390, **10 de 10 verdes** (Violeta
+lleno 4,09), reloj virtual 3.494-3.605 ms. Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Cambió a propósito, con su
+comentario «T154»: el `sha256` de `main.css`, de `8f4a7fb9…` a `67abce76…`, en `ficha-artista-play`, `guardar-tira-biblioteca`,
+`likes-sin-cargar`, `lluvia-dia-detalle`, `preview-adelantar-t137`, `preview-player-t115`, `preview-siguiente-t136`, `recs-un-artista-corte`,
+`skips-pill-t138` y `tamano-fijo-t130`; en `likes-de-la-obra`, `preview-pill-t144`, `recs-estilo-candado`, `disco-chip-anillo-t151` y
+`sort-btn-anillo-t152`, que comparan contra un commit viejo, la regla T154 se vuelve a la de antes.
+
 ## Repaso de me gusta (tanda 153, v=389)
 
 Pedido 9(c) de Ian: su playlist «w five» (las cinco mejores de cada artista) tiene una regla, «sí o sí tienen que tener like», y no había
@@ -239,6 +272,7 @@ las marcas se quedan.
 - **Contraste del corazón** contra la fila (sin marcar / marcada): Violeta 5,83/4,00, Ámbar 5,64/6,71, Aguamarina 5,67/9,22, Papel
   5,99/7,45; el peor, Violeta marcada, 4,00. Con el acento puro, Violeta marcada daba 2,89: por eso la mezcla. ⚠️ El ♥ LLENO de
   siempre (`.wthree-track-like`, acento puro) da esos mismos 2,89 en Violeta: viene de antes y no se tocó (en `PENDIENTES.md`).
+  ➜ Desde v=390 pasa: ver «El ♥ lleno de W-Three, a 3:1 (tanda 154, v=390)».
 - **Costo**: `ceil(N/40)` `PUT /me/library` al confirmar, 0 al cancelar (ver la tabla de costos).
 
 Guardas: **`tests/wthree-anadir-likes-t149.test.mjs`** (`RAIZ_T149`). Carga el `wthree.js` REAL como `data:`, con un `export` de

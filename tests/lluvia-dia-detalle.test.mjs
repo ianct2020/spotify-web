@@ -63,7 +63,8 @@ const SHA = {
   ],
   // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a878…5693849fecf07.
   // T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec…a8a9e20976.
-  mainCss: '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098',
+  // T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). El anterior era 8f4a7fb9…cbf8de1c098.
+  mainCss: '67abce7677a847c90eefcfa110f172656f61fa44dcf793e0ef47adcf1a4939fe',
 };
 
 console.log(`raíz bajo prueba: ${RAIZ}`);

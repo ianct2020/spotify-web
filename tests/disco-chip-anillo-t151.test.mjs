@@ -141,7 +141,9 @@ else {
 console.log('6 · conservación');
 const ANTES = '.disco-chip.is-on { background: var(--color-accent); color: white; }';
 const sinT151 = (t) => t.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, ANTES);
-ok(sha(sinT151(css)) === sha(deLaBase('src/css/main.css')), `main.css, con la regla T151 vuelta a la de antes, es la de ${BASE} byte a byte`);
+// T154 (v=390): main.css cambia además la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
+const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
+ok(sha(sinT154(sinT151(css))) === sha(deLaBase('src/css/main.css')), `main.css, con las reglas T151 y T154 vueltas a las de antes, es la de ${BASE} byte a byte`);
 for (const f of ['src/js/features/new-releases.js', 'src/js/features/discover-artists.js']) {
   ok(sha(leer(f)) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte`);
 }

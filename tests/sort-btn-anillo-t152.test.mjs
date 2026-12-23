@@ -152,8 +152,11 @@ const COMENTARIO_ANTES = '(la regla de v=219). `.disco-chip.is-on` pinta\n   bla
 const sinT152 = (t) => t.replace(/\/\* T152 \(v=388\): [\s\S]*?\*\/\n\.sort-btn\.sort-active \{[^}]*\}/, REGLA_ANTES).replace(COMENTARIO_HOY, COMENTARIO_ANTES);
 ok(comp.includes(COMENTARIO_HOY) && !comp.includes(COMENTARIO_ANTES),'el comentario de los chips de «📚 Por escuchar» ya no dice que `.disco-chip.is-on` pinta blanco');
 ok(sha(sinT152(comp)) === sha(deLaBase('src/css/components.css')), `components.css, con la regla T152 y el comentario vueltos a los de antes, es la de ${BASE} byte a byte`);
+// T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
+const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {
-  ok(sha(leer(f)) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte`);
+  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : leer(f);
+  ok(sha(hoy) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
 }
 
 console.log(`\n${pasaron} asserts OK · ${fallaron} fallaron`);

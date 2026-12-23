@@ -279,7 +279,9 @@ const shaMain = createHash('sha256').update(readFileSync(join(RAIZ, 'src/css/mai
 // El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
 // T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro).
 // El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
-igual('11l main.css byte a byte (sha256 de v=387)', shaMain, '8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098');
+// T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1).
+// El anterior era 8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098.
+igual('11l main.css byte a byte (sha256 de v=390)', shaMain, '67abce7677a847c90eefcfa110f172656f61fa44dcf793e0ef47adcf1a4939fe');
 
 console.log(`preview-adelantar-t137: ${ok} asserts OK · ${fallos} fallos (de ${ok + fallos})`);
 process.exit(fallos ? 1 : 0);

@@ -307,7 +307,9 @@ const sinT149 = (t) => t.replace(/\n\/\* T149 \(v=385\): el ♥[\s\S]*?\.wthree-
 // T151 (v=387): main.css cambia además la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). Se vuelve a la de
 // antes: el bloque `/* T151 (v=387): …` y su regla pasan a ser la línea de siempre.
 const sinT151 = (t) => t.replace(/\/\* T151 \(v=387\): [\s\S]*?\*\/\n\.disco-chip\.is-on \{[^}]*\}/, '.disco-chip.is-on { background: var(--color-accent); color: white; }');
-ok(sha(sinT151(sinT149(fuente('css/main.css')))) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE} (sin el bloque de la T149 y con la regla de antes de la T151)`);
+// T154 (v=390): main.css cambia además la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
+const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
+ok(sha(sinT154(sinT151(sinT149(fuente('css/main.css'))))) === sha(deBase('css/main.css')), `main.css igual byte a byte que en ${BASE} (sin el bloque de la T149 y con las reglas de antes de la T151 y la T154)`);
 
 console.log(`\n${bien} asserts OK · ${mal} fallos`);
 process.exit(mal ? 1 : 0);

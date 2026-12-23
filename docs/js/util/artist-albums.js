@@ -15,11 +15,11 @@
 //      «¥$», medido en producción).
 // Ninguna de las dos pide nada a la red: las dos ya están en el navegador.
 
-import { albumKey } from './album-key.js?v=389';
-import { loadTrackPlays, loadListenedAlbums } from '../features/history-data.js?v=389';
-import { lookupAlbumStats } from './album-stats.js?v=389';
-import { getBestAvailableLikes } from '../api.js?v=389';
-import { coverUrl } from './cover-size.js?v=389';
+import { albumKey } from './album-key.js?v=390';
+import { loadTrackPlays, loadListenedAlbums } from '../features/history-data.js?v=390';
+import { lookupAlbumStats } from './album-stats.js?v=390';
+import { getBestAvailableLikes } from '../api.js?v=390';
+import { coverUrl } from './cover-size.js?v=390';
 
 let _imgs = null;   // albumKey(name, artist) → url   +   albumKey(name, '') → url
 

@@ -16,13 +16,14 @@
 //   D. «Cancelar» = 0 peticiones (otro iframe).
 //   E. El alto de las filas y del modal no cambia al tener el botón ni al marcarlo (el presupuesto de v=170), y el contraste del corazón
 //      sin marcar y marcado contra el fondo de la fila, en los cuatro presets, ≥ 3:1 (es un ícono): se dice el peor.
+//      T154 (v=390): mide además el ♥ LLENO (el `.wt-unlike-btn` de la pista 1.1, que tiene pick), con el mismo umbral.
 //
 // `?medir=1` vuelca lo que ve SIN afirmar: así se mide el «antes» contra 6d453c2. `?solo=A,C` corre esas.
 // ⚠️ Todas las esperas van con `esperarReal` (ver PRESUPUESTO en `scripts/correr-banco.mjs`).
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
-import { DISCO_1, SIN_LIKE, ESPERADO, PLAYLIST_ID } from '/banco/wthree-me-gusta-datos.mjs';
+import { DISCO_1, SIN_LIKE, ESPERADO, PLAYLIST_ID, PISTAS_PLAYLIST } from '/banco/wthree-me-gusta-datos.mjs';
 
 const q = new URLSearchParams(location.search);
 const MEDIR = q.get('medir') === '1';
@@ -162,8 +163,9 @@ try {
       btn.click(); terminar();
       const sinMarcar = ratio(btn);
       btn.click(); terminar();
-      medidos.push(`${id} ${sinMarcar.toFixed(2)}/${marcada.toFixed(2)}`);
-      for (const [r, cual] of [[sinMarcar, 'sin marcar'], [marcada, 'marcada']]) {
+      const lleno = ratio(fila(f, PISTAS_PLAYLIST[0].id).querySelector('.wt-unlike-btn'));
+      medidos.push(`${id} ${sinMarcar.toFixed(2)}/${marcada.toFixed(2)}/${lleno.toFixed(2)}`);
+      for (const [r, cual] of [[sinMarcar, 'sin marcar'], [marcada, 'marcada'], [lleno, 'lleno']]) {
         if (!peor || r < peor.r) peor = { r, que: `${id} ${cual}` };
         if (r < 3) fallos.push(`${id} ${cual} ${r.toFixed(2)}:1`);
       }
@@ -171,7 +173,7 @@ try {
     await anclar(win(f).__ponerTema('violeta'));
     terminar();
     afirmar(fallos.length === 0, `E: contraste del corazón < 3:1: ${fallos.join(' · ')}`);
-    datos.e += ` · contraste sin marcar/marcada: ${medidos.join(', ')} · el peor ${peor.que} ${peor.r.toFixed(2)}`;
+    datos.e += ` · contraste sin marcar/marcada/lleno: ${medidos.join(', ')} · el peor ${peor.que} ${peor.r.toFixed(2)}`;
     progreso('E');
   }
 

@@ -1,16 +1,16 @@
-import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=389';
-import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=389';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=389';
-import { showToast } from '../ui/toast.js?v=389';
-import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=389';
-import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=389';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=389';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=389';
-import { armRevealAll } from '../ui/reveal.js?v=389';
-import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=389';
-import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey } from '../api/lastfm.js?v=389';
-import { prefKey, migratePrefKey } from '../storage.js?v=389';
-import { alpha } from '../ui/theme-panel.js?v=389';
+import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=390';
+import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=390';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=390';
+import { showToast } from '../ui/toast.js?v=390';
+import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=390';
+import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=390';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=390';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=390';
+import { armRevealAll } from '../ui/reveal.js?v=390';
+import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=390';
+import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey } from '../api/lastfm.js?v=390';
+import { prefKey, migratePrefKey } from '../storage.js?v=390';
+import { alpha } from '../ui/theme-panel.js?v=390';
 
 // Tres estados posibles, no dos: puede haber una key propia, la del código, o
 // —si algún día la constante queda vacía— ninguna. El hint del ⚙ tiene que
@@ -20,16 +20,16 @@ function estadoLastfm() {
   if (localStorage.getItem(prefKey('lastfm_api_key'))) return 'propia';
   return lastfmIsDefaultKey() ? 'la del código' : 'sin configurar';
 }
-import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=389';
-import { openArtistCard } from './artist-card.js?v=389';
-import { openAlbumCard } from './album-card.js?v=389';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=389';
-import { isJunkTrack } from '../util/junk.js?v=389';
-import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=389';
-import { nombreArchivo } from '../util/copia-completa.js?v=389';
-import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=389';
-import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=389';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=389';
+import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=390';
+import { openArtistCard } from './artist-card.js?v=390';
+import { openAlbumCard } from './album-card.js?v=390';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=390';
+import { isJunkTrack } from '../util/junk.js?v=390';
+import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=390';
+import { nombreArchivo } from '../util/copia-completa.js?v=390';
+import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=390';
+import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=390';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=390';
 
 let charts = [];
 let _loadController = null;
