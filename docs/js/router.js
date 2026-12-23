@@ -1,5 +1,5 @@
-import { guardRoute, marcarCambioDeRuta, abrirRender, cerrarRender } from './ui/crash-guard.js?v=391';
-import { skelPage } from './ui/skeleton.js?v=391';
+import { guardRoute, marcarCambioDeRuta, abrirRender, cerrarRender } from './ui/crash-guard.js?v=392';
+import { skelPage } from './ui/skeleton.js?v=392';
 
 const routes = {};
 

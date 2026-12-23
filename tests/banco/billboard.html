@@ -1,0 +1,368 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco billboard — temas del Hot 100 que no escuchaste</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 156, v=392) ─────────────────────────────────
+//
+// La app ENTERA (`billboard-caso.html`, uno por iframe) con la Spotify simulada y una década de 60 temas INVENTADOS
+// (`billboard-datos.mjs`). La vista nueva `#billboard`:
+//
+//   A. Abrir = 1 `/me` y nada más en 5 s (0 `/search`, 0 playlists); la cuenta = la hecha a mano. Otra década = 0 peticiones a Spotify.
+//   B. «Buscar 25» = 25 `/search`, en orden, ninguna del tema con me gusta ni del que tiene 3 escuchas; la de otra versión, sin marcar.
+//   C. Recargar y volver = 0 `/search` y lo encontrado sigue; «Buscar 25» otra vez = 25 DISTINTOS.
+//   D. Un 429 en la 5.ª: 5 pedidas, 0 en los 10 s siguientes, el cartel, 4 guardadas.
+//   E. «Crear playlist» (doble clic) = 1 POST de crear y 1 de items con las marcadas; salen de la lista; después, «Añadir» va a la misma.
+//      Cancelar = 0 POST. Con la playlist borrada en Spotify, 0 POST de items a ella.
+//   F. Salir a mitad de una búsqueda: 0 `/search` más, 0 escrituras en el DOM, y la respuesta que venía en camino queda guardada.
+//   G. Dos pestañas: una busca y la otra lo dice, con 0 `/search`; cuando le toca, no repite lo que buscó la primera.
+//   H. «Limpiar caché»: lo buscado sigue.
+//   I. Contraste ≥ 4,5 de los textos en los cuatro presets (se dice el peor) y nada desborda a 1366×591 ni a 390×844.
+//   Y en todo el banco: ningún DELETE ni PUT, 0 rutas sin simular, 0 hosts externos, 0 `/me/tracks`, 0 errores.
+//
+// `?medir=1` vuelca lo que ve SIN afirmar. `?solo=A,D` corre esas (B, C, E, H e I van sobre el iframe de A). `?foto=abierta|tanda` deja
+// UN iframe a pantalla completa, para la captura.
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { ESPERADO, VERSION_CINCO, uriDe, titulo } from '/banco/billboard-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const MEDIR = q.get('medir') === '1';
+const FOTO = q.get('foto');
+const afirmar = (c, msg) => { if (!c && !MEDIR) throw new Error('BANCO: ' + msg); };
+const pasos = [];
+const progreso = (t) => { pasos.push(`${t} @${Math.round(performance.now())}`); document.getElementById('progreso').textContent = pasos.join(' · '); };
+const VUELTAS = 3000;
+const SOLO = (q.get('solo') || '').split(',').filter(Boolean);
+const corre = (g) => !SOLO.length || SOLO.includes(g);
+
+const marcos = [];
+function abrirMarco(nombre, extra = '', ancho = 1366, alto = 591) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/billboard-caso.html?marco=${nombre}${extra}`;
+  document.getElementById('marcos').appendChild(f);
+  marcos.push([nombre, f]);
+  return f;
+}
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const llamadas = (f) => win(f).__sim.reg.llamadas;
+const desde = (f, n) => llamadas(f).slice(n).map((l) => `${l.metodo} ${l.ruta}`);
+const posts = (f, n) => win(f).__sim.reg.escrituras.slice(n);
+const texto = (el) => el?.textContent.replace(/\s+/g, ' ').trim() ?? '';
+const asentar = async () => { for (let i = 0; i < 20; i++) await anclar(fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((r) => r.text())); };
+const reloj = async (ms) => { await new Promise((r) => setTimeout(r, ms)); await asentar(); };
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const cuenta = (f) => texto($(f, '#bb-cuenta'));
+const filas = (f) => $$(f, '#bb-lista .bb-fila');
+const elegir = (f, sel, v) => { const s = $(f, sel); s.value = String(v); s.dispatchEvent(new (win(f).Event)('change', { bubbles: true })); };
+const guardados = (f) => anclar(win(f).__guardados());
+
+async function abrirVista(f, que) {
+  await esperarReal(() => win(f)?.__listo, { que: `que arranque ${que}`, vueltas: VUELTAS });
+  await asentar();
+  const l0 = llamadas(f).length;
+  win(f).location.hash = '#billboard';
+  try {
+    await esperarReal(() => $(f, '#bb-cuenta'), { que: `la vista #billboard (${que})`, vueltas: 400 });
+  } catch {
+    throw new Error(`BANCO: ${que}: la vista #billboard no aparece (hash ${win(f).location.hash}; en pantalla: «${texto($(f, '#main-content')).slice(0, 120)}»)`);
+  }
+  await esperarReal(() => !$(f, '#bb-decada').disabled, { que: `los datos de la vista (${que})`, vueltas: VUELTAS });
+  await asentar();
+  return l0;
+}
+const quieta = (f) => /^Buscar/.test(texto($(f, '#bb-buscar'))) && !$(f, '#bb-decada').disabled;
+async function buscar(f, cuantas, que) {
+  const antes = win(f).__buscadas.length;
+  elegir(f, '#bb-cuantas', cuantas);
+  $(f, '#bb-buscar').click();
+  await esperarReal(() => quieta(f), { que: `el final de la tanda (${que})`, vueltas: VUELTAS });
+  await asentar();
+  return win(f).__buscadas.slice(antes);
+}
+
+// ── contraste (la cuenta de `repaso-likes`, v=389) ───────────────────────────
+const colorDe = (css) => {
+  const s = String(css);
+  let m = s.match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+  if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+  m = s.match(/rgba?\(([^)]+)\)/);
+  if (!m) return null;
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return [p[0], p[1], p[2], p[3] ?? 1];
+};
+const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const contraste = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+const sobre = (arriba, abajo) => { const a = arriba[3]; return [0, 1, 2].map((i) => arriba[i] * a + abajo[i] * (1 - a)).concat(1); };
+function ratioTexto(f, el) {
+  const cs = (n) => win(f).getComputedStyle(n);
+  const capas = []; let opacidad = 1, opaco = false;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    opacidad *= Number(cs(n).opacity || 1);
+    const c = colorDe(cs(n).backgroundColor);
+    if (c && c[3] > 0 && !opaco) { capas.push(c); if (c[3] >= 1) opaco = true; }
+  }
+  let fondo = opaco ? capas.pop() : [255, 255, 255, 1];
+  while (capas.length) fondo = sobre(capas.pop(), fondo);
+  const t = colorDe(cs(el).color);
+  return contraste(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo), fondo);
+}
+function anchos(f) {
+  const main = $(f, '#main-content');
+  const doc = f.contentDocument.documentElement;
+  return { main: [main.scrollWidth, main.clientWidth], doc: [doc.scrollWidth, doc.clientWidth] };
+}
+const sinDesborde = (a) => a.main[0] <= a.main[1] && a.doc[0] <= a.doc[1];
+const deAnchos = (a) => `main ${a.main.join('/')}, doc ${a.doc.join('/')}`;
+
+const datos = {};
+try {
+  if (FOTO) {
+    document.getElementById('progreso').remove();
+    const f = q.get('ancho') === '390' ? abrirMarco('foto', '', 390, 844) : abrirMarco('foto');
+    await abrirVista(f, 'la foto');
+    if (FOTO === 'tanda') await buscar(f, 25, 'la foto');
+    listo('foto');
+  } else {
+  let f = null;
+  const conA = ['A', 'B', 'C', 'E', 'H', 'I'].some(corre);
+  if (conA) {
+    f = abrirMarco('a');
+    const l0 = await abrirVista(f, 'A');
+    await reloj(5000);
+    const pedidas = desde(f, l0);
+    const fuente = $(f, '.bb-fuente-linea')?.dataset.fuente;
+    datos.a = `abrir pide ${pedidas.join(' , ') || '(nada)'} · «${cuenta(f)}» · fuente ${fuente} · botón «${texto($(f, '#bb-buscar'))}»`;
+    afirmar(igual(pedidas, ['GET /me']), `A: abrir = 1 /me y nada más (${pedidas.join(' , ')})`);
+    afirmar(cuenta(f) === ESPERADO.cuentaA, `A: la cuenta («${cuenta(f)}»)`);
+    afirmar(fuente === 'dias', `A: el filtro sale del detalle por día (${fuente})`);
+    afirmar(texto($(f, '#bb-buscar')) === 'Buscar 50' && filas(f).length === 0, 'A: «Buscar 50» y ninguna fila');
+    elegir(f, '#bb-decada', 1990);
+    await esperarReal(() => quieta(f) && /^1 tema/.test(cuenta(f)), { que: 'los años 90 (A)', vueltas: VUELTAS });
+    const noventa = cuenta(f);
+    elegir(f, '#bb-decada', 1980);
+    await esperarReal(() => quieta(f) && cuenta(f) !== noventa, { que: 'los años 80 otra vez (A)', vueltas: VUELTAS });
+    elegir(f, '#bb-rango', 'top10');
+    const top = cuenta(f);
+    elegir(f, '#bb-rango', 'joyitas');
+    datos.a += ` · años 90 «${noventa}» · top 10 «${top}» · pide ${desde(f, l0).length - pedidas.length}`;
+    afirmar(noventa === '1 tema · falta 1 por buscar.' && top === '4 temas · faltan 4 por buscar.', `A: los controles («${noventa}», «${top}»)`);
+    afirmar(desde(f, l0).length === 1, 'A: cambiar de década, año o puesto = 0 peticiones a Spotify');
+    progreso('A');
+  }
+
+  if (conA && ['B', 'C', 'E', 'H', 'I'].some(corre)) {
+    const l0 = llamadas(f).length;
+    const buscadas = await buscar(f, 25, 'B');
+    const otras = desde(f, l0).filter((x) => !x.startsWith('GET /search'));
+    const fs = filas(f);
+    const cinco = fs.find((x) => x.textContent.includes(titulo(5)));
+    const marcadas = fs.filter((x) => x.querySelector('.bb-check').checked).length;
+    datos.b = `buscadas ${buscadas.length} (${buscadas.join(',')}) · «${cuenta(f)}» · ${fs.length} filas, ${marcadas} marcadas · «${texto(cinco?.querySelector('.bb-otra-version'))}» · «${texto($(f, '#bb-crear'))}» · «${texto($(f, '#bb-no-encontrados summary'))}»`;
+    afirmar(igual(buscadas, ESPERADO.tanda1), `B: las 25 que tocan, en orden (${buscadas.join(',')})`);
+    afirmar(otras.length === 0, `B: ninguna otra petición (${otras.join(' , ')})`);
+    afirmar(cuenta(f) === ESPERADO.cuentaB, `B: la cuenta se mueve («${cuenta(f)}»)`);
+    afirmar(fs.length === 23 && marcadas === 22, `B: 23 filas, 22 marcadas (${fs.length}, ${marcadas})`);
+    afirmar(cinco && !cinco.querySelector('.bb-check').checked && texto(cinco.querySelector('.bb-otra-version')) === `Es otra versión: «${VERSION_CINCO}».`, 'B: la de otra versión, sin marcar y dicho');
+    const vacios = $$(f, '#main-content button').filter((b) => b.getClientRects().length && !texto(b) && !b.getAttribute('aria-label'));
+    afirmar(vacios.length === 0, `B: ningún botón vacío a la vista (${vacios.map((b) => b.id).join(', ')})`);
+    afirmar(texto($(f, '#bb-crear')) === 'Crear playlist con 22' && texto($(f, '#bb-no-encontrados summary')) === 'No encontrados (2)', 'B: el botón y los no encontrados');
+    progreso('B');
+  }
+
+  if (conA && corre('I')) {
+    const a = anchos(f);
+    const terminar = () => f.contentDocument.getAnimations().forEach((x) => { try { x.finish(); } catch { /* las infinitas */ } });
+    const medidos = [], fallosI = [];
+    let peor = null;
+    $(f, '#bb-no-encontrados').open = true;
+    for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+      await anclar(win(f).__ponerTema(id));
+      terminar();
+      let menor = null;
+      for (const sel of ['.bb-intro', '#bb-cuenta', '.bb-fuente-linea', '.bb-coste', '.bb-artista', '.bb-otra-version', '.bb-puesto', '#bb-pie', '#bb-no-encontrados li div', '#bb-crear', '#bb-buscar']) {
+        const el = $(f, sel);
+        afirmar(!!el, `I: no hay ${sel}`);
+        if (!el) continue;
+        const r = ratioTexto(f, el);
+        if (!menor || r < menor.r) menor = { r, sel };
+        if (r < 4.5) fallosI.push(`${id} ${sel} ${r.toFixed(2)}`);
+      }
+      medidos.push(`${id} ${menor.r.toFixed(2)} (${menor.sel})`);
+      if (!peor || menor.r < peor.r) peor = { ...menor, id };
+    }
+    await anclar(win(f).__ponerTema('violeta'));
+    terminar();
+    datos.i = `el menor por preset: ${medidos.join(' · ')} · el peor ${peor.id} ${peor.r.toFixed(2)} · 1366×591: ${deAnchos(a)}`;
+    afirmar(fallosI.length === 0, `I: contraste < 4,5: ${fallosI.join(' · ')}`);
+    afirmar(sinDesborde(a), `I: a 1366 nada desborda (${deAnchos(a)})`);
+    const chico = abrirMarco('i', '&sigue=1', 390, 844);
+    await abrirVista(chico, 'I a 390');
+    const b = anchos(chico);
+    datos.i += ` · 390×844: ${deAnchos(b)}, ${filas(chico).length} filas`;
+    afirmar(filas(chico).length === 23 && sinDesborde(b), `I: a 390 nada desborda (${deAnchos(b)}, ${filas(chico).length} filas)`);
+    progreso('I');
+  }
+
+  if (conA && ['C', 'E', 'H'].some(corre)) {
+    f = abrirMarco('c', '&sigue=1');
+    const l0 = await abrirVista(f, 'C');
+    await reloj(1000);
+    const alVolver = desde(f, l0);
+    const quedaron = filas(f).length;
+    const buscadas = await buscar(f, 25, 'C');
+    datos.c = `volver pide ${alVolver.join(' , ')} · ${quedaron} filas · la segunda tanda ${buscadas.length} (${buscadas.join(',')}) · «${cuenta(f)}» · botón «${texto($(f, '#bb-buscar'))}»`;
+    afirmar(igual(alVolver, ['GET /me']) && quedaron === 23, `C: volver = 0 /search y lo encontrado sigue (${alVolver.join(' , ')}; ${quedaron} filas)`);
+    afirmar(igual(buscadas, ESPERADO.tanda2), `C: 25 distintos (${buscadas.join(',')})`);
+    afirmar(cuenta(f) === ESPERADO.cuentaC && texto($(f, '#bb-buscar')) === 'Buscar 4', `C: la cuenta y «Buscar 4» («${cuenta(f)}»)`);
+    progreso('C');
+  }
+
+  if (conA && corre('E')) {
+    const crear = async () => { $(f, '#bb-crear').click(); await esperarReal(() => $(f, '#playlist-name-input'), { que: 'el nombre de la playlist (E)', vueltas: VUELTAS }); };
+    const cerrar = async (sel) => { $(f, sel).click(); await esperarReal(() => !$(f, '#modal-confirm'), { que: 'que se cierre el modal (E)', vueltas: VUELTAS }); await esperarReal(() => quieta(f), { que: 'la vista libre (E)', vueltas: VUELTAS }); await asentar(); };
+    const e0 = win(f).__sim.reg.escrituras.length;
+    await crear();
+    const sugerido = $(f, '#playlist-name-input').value;
+    await cerrar('#modal-cancel');
+    afirmar(posts(f, e0).length === 0, 'E: cancelar = 0 POST');
+    $(f, '#bb-crear').click(); $(f, '#bb-crear').click();
+    await esperarReal(() => $(f, '#playlist-name-input'), { que: 'el nombre de la playlist (E)', vueltas: VUELTAS });
+    const modales = $$(f, '#playlist-name-input').length;
+    await cerrar('#modal-confirm');
+    const p1 = posts(f, e0);
+    const lista = win(f).__playlists[0]?.id;
+    datos.e = `sugiere «${sugerido}» · crear: ${p1.map((p) => `${p.metodo} ${p.ruta}${p.cuerpo.uris ? ` (${p.cuerpo.uris.length})` : ''}`).join(' , ')} · «${cuenta(f)}» · botón «${texto($(f, '#bb-anadir'))}»`;
+    afirmar(sugerido === ESPERADO.nombre && modales === 1, `E: el nombre sugerido y un solo modal (${sugerido}, ${modales})`);
+    afirmar(igual(p1.map((p) => p.ruta), ['/me/playlists', `/playlists/${lista}/items`]), `E: 1 POST de crear y 1 de items (${p1.map((p) => p.ruta).join(' , ')})`);
+    afirmar(igual(p1[1]?.cuerpo.uris, ESPERADO.marcadasE.map(uriDe)), 'E: exactamente las marcadas');
+    afirmar(cuenta(f) === ESPERADO.cuentaE && filas(f).length === 1, `E: salen de la lista («${cuenta(f)}», ${filas(f).length} filas)`);
+
+    // La que queda (otra versión, sin marcar): marcarla y añadirla a la MISMA.
+    $(f, '#bb-lista .bb-check').click();
+    afirmar(texto($(f, '#bb-anadir')) === `Añadir 1 a «${ESPERADO.nombre}»` && $(f, '#bb-anadir').getClientRects().length > 0 && texto($(f, '#bb-crear')) === 'Otra playlist', `E: los botones («${texto($(f, '#bb-anadir'))}», «${texto($(f, '#bb-crear'))}»)`);
+    const e1 = win(f).__sim.reg.escrituras.length;
+    const anadir = async () => { $(f, '#bb-anadir').click(); await esperarReal(() => $(f, '#modal-confirm'), { que: 'la confirmación de añadir (E)', vueltas: VUELTAS }); };
+    await anadir();
+    await cerrar('#modal-cancel');
+    afirmar(posts(f, e1).length === 0, 'E: cancelar «Añadir» = 0 POST');
+    await anadir();
+    await cerrar('#modal-confirm');
+    const p2 = posts(f, e1);
+    datos.e += ` · añadir: ${p2.map((p) => `${p.metodo} ${p.ruta} (${p.cuerpo.uris?.length})`).join(' , ')}`;
+    afirmar(p2.length === 1 && p2[0].ruta === `/playlists/${lista}/items` && igual(p2[0].cuerpo.uris, [uriDe(5)]), 'E: va a la misma playlist');
+
+    // Con la playlist borrada en Spotify.
+    await buscar(f, 25, 'E, las 4 que faltan');
+    win(f).__playlists.length = 0;
+    const e2 = win(f).__sim.reg.escrituras.length;
+    await anadir();
+    const aviso = texto($(f, '.modal'));
+    await cerrar('#modal-cancel');
+    datos.e += ` · borrada: «${aviso.slice(0, 90)}», ${posts(f, e2).length} POST`;
+    afirmar(/Esa playlist ya no está/.test(aviso) && posts(f, e2).length === 0, `E: con la playlist borrada, lo dice y 0 POST («${aviso.slice(0, 90)}»)`);
+    progreso('E');
+  }
+
+  if (conA && corre('H')) {
+    const antes = await guardados(f);
+    win(f).location.hash = '#home';
+    await esperarReal(() => $(f, '.home-card'), { que: '#home (H)', vueltas: VUELTAS });
+    $(f, '#refresh-all-btn').click();
+    await esperarReal(() => $$(f, '.toast').some((t) => /Caché limpiada/.test(t.textContent)), { que: 'el toast de «Limpiar caché» (H)', vueltas: VUELTAS });
+    const despues = await guardados(f);
+    datos.h = `guardados ${antes.length} → ${despues.length}`;
+    afirmar(antes.length >= 50 && igual(antes, despues), `H: lo buscado sobrevive a «Limpiar caché» (${datos.h})`);
+    progreso('H');
+  }
+
+  if (corre('D')) {
+    const d = abrirMarco('d', '&falla=5');
+    await abrirVista(d, 'D');
+    const buscadas = await buscar(d, 25, 'D');
+    const l1 = llamadas(d).length;
+    const aviso = texto($(d, '.bb-error'));
+    const g = await guardados(d);
+    await reloj(10000);
+    const luego = desde(d, l1);
+    datos.d = `pedidas ${buscadas.length} · en 10 s más ${luego.length} · guardadas ${g.length} · «${aviso}» · «${cuenta(d)}»`;
+    afirmar(buscadas.length === 5 && luego.length === 0, `D: 5 pedidas y nada después (${buscadas.length}, ${luego.join(' , ')})`);
+    afirmar(g.length === 4, `D: 4 guardadas (${g.length})`);
+    afirmar(aviso.startsWith('Spotify dejó de contestar después de 5 búsquedas. Lo encontrado queda guardado: sigue mañana desde aquí.') && /429/.test(aviso), `D: el cartel con el error crudo («${aviso}»)`);
+    progreso('D');
+  }
+
+  if (corre('F')) {
+    const x = abrirMarco('f', '&retiene=3');
+    await abrirVista(x, 'F');
+    $(x, '#bb-buscar').click();
+    await esperarReal(() => win(x).__buscadas.length === 3, { que: 'la tercera búsqueda (F)', vueltas: VUELTAS });
+    const vieja = ['#bb-cuenta', '#bb-aviso', '#bb-resultado', '#bb-buscar', '#bb-progreso'].map((s) => $(x, s));
+    win(x).location.hash = '#home';
+    await esperarReal(() => $(x, '.home-card'), { que: '#home (F)', vueltas: VUELTAS });
+    await asentar();
+    let cambios = 0;
+    const obs = new (win(x).MutationObserver)((ms) => { cambios += ms.length; });
+    for (const n of [...vieja, $(x, '#main-content')]) obs.observe(n, { childList: true, subtree: true, characterData: true, attributes: true });
+    win(x).__soltar();
+    await reloj(3000);
+    obs.disconnect();
+    const g = await guardados(x);
+    datos.f = `buscadas ${win(x).__buscadas.length} · cambios en el DOM ${cambios} · guardadas ${g.length}`;
+    afirmar(win(x).__buscadas.length === 3, `F: 0 /search después de salir (${win(x).__buscadas.length})`);
+    afirmar(cambios === 0, `F: 0 escrituras en el DOM (${cambios})`);
+    afirmar(g.length === 3, `F: la que venía en camino queda guardada (${g.length})`);
+    progreso('F');
+  }
+
+  if (corre('G')) {
+    const g1 = abrirMarco('g1', '&retiene=2');
+    await abrirVista(g1, 'G, la primera');
+    const g2 = abrirMarco('g2', '&sigue=1');
+    await abrirVista(g2, 'G, la segunda');
+    $(g1, '#bb-buscar').click();
+    await esperarReal(() => win(g1).__buscadas.length === 2, { que: 'la búsqueda retenida (G)', vueltas: VUELTAS });
+    const bloqueadas = await buscar(g2, 25, 'G, con la otra buscando');
+    const aviso = texto($(g2, '.bb-error'));
+    $(g1, '#bb-buscar').click();   // «Parar»
+    win(g1).__soltar();
+    await esperarReal(() => quieta(g1), { que: 'que pare la primera (G)', vueltas: VUELTAS });
+    await asentar();
+    const avisoParada = texto($(g1, '.bb-error'));
+    const luego = await buscar(g2, 25, 'G, con la otra libre');
+    datos.g = `la segunda, ${bloqueadas.length} búsquedas y «${aviso}» · la primera buscó ${win(g1).__buscadas.join(',')} («${avisoParada}») · después la segunda: ${luego.join(',')}`;
+    afirmar(bloqueadas.length === 0 && aviso.startsWith('Otra pestaña está buscando'), `G: la segunda lo dice y no busca (${bloqueadas.length}, «${aviso}»)`);
+    afirmar(igual(win(g1).__buscadas, [1, 2]) && avisoParada.startsWith('Has parado después de 2 búsquedas'), `G: «Parar» corta (${win(g1).__buscadas.join(',')}, «${avisoParada}»)`);
+    afirmar(luego.length === 25 && !luego.includes(1) && !luego.includes(2), `G: no repite lo que buscó la primera (${luego.join(',')})`);
+    progreso('G');
+  }
+
+  const junta = (fn) => marcos.flatMap(([n, m]) => fn(m).map((x) => `${n}: ${x}`));
+  const errores = junta((m) => win(m).__errores);
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  const ajenas = junta((m) => win(m).__sim.reg.desconocidas);
+  afirmar(ajenas.length === 0, `0 rutas sin simular (${ajenas.join(', ')})`);
+  const externas = junta((m) => win(m).__sim.reg.externas);
+  afirmar(externas.length === 0, `0 peticiones a hosts externos (${externas.join(', ')})`);
+  const borran = junta((m) => win(m).__sim.reg.escrituras.filter((e) => e.metodo !== 'POST').map((e) => `${e.metodo} ${e.ruta}`));
+  afirmar(borran.length === 0, `ningún DELETE ni PUT (${borran.join(', ')})`);
+  const meTracks = junta((m) => llamadas(m).filter((l) => l.ruta.startsWith('/me/tracks')).map((l) => l.ruta));
+  afirmar(meTracks.length === 0, `0 GET /me/tracks (${meTracks.join(', ')})`);
+  const otros = junta((m) => win(m).__datosAjenos);
+  afirmar(otros.length === 0, `ningún otro JSON del repo (${otros.join(', ')})`);
+  const resumen = (MEDIR ? 'medido' : 'ok') + ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((k) => (datos[k] ? ` · ${k.toUpperCase()}: ${datos[k]}` : '')).join('')
+    + ` · errores=${errores.length} · externas=${externas.length} · sin simular=${ajenas.length} · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen);
+  document.getElementById('progreso').textContent = resumen;
+  listo(resumen);
+  }
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

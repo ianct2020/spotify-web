@@ -37,6 +37,7 @@ const SIMILARES_VERSION = 3;  // v1 (v=315, tanda 64): `history-artist-similares
 const ARTIST_TRACKS_VERSION = 4;  // v4: contenido del export nuevo (tanda 84), mismo formato. v3 (v=308): `totals` suma [6] el tema de entrada y [7] el día del segundo tema (`#puertas`). La lista de `OWNER_PREV_KEYS.artistTracks` sigue VACÍA: el v2 pasa el `sanityCheck` y migrarlo pintaría `#puertas` sin los campos. v2: `totals` lleva el día de la primera play válida del artista
 const DAYS_LOCAL_VERSION = 1;  // v1 (v=358, tanda 117): `history-days-local.json`, los minutos por día en hora de Mar del Plata (`#lluvia`). Lo emite `gen-stats.py`; el import BYOH no lo produce: es solo del owner. `OWNER_PREV_KEYS.daysLocal` VACÍA
 const LLUVIA_VERSION = 1;  // El `?v=` de la URL de `lluvia-mar-del-plata.json` (la tanda 116). No arma ninguna clave: la lluvia no es historial y no va a IndexedDB
+const HOT100_VERSION = 1;  // El `?v=` de la URL de `billboard/hot100-<década>.json` (tanda 156, `#billboard`). No arma ninguna clave: no es historial y no va a IndexedDB. Subirlo al rehornear con `scripts/hornear-billboard.mjs`
 
 const OWNER_KEYS = {
   stats: `history_stats_v${STATS_VERSION}`,
@@ -66,5 +67,5 @@ export {
   OWNER_KEYS, OWNER_KEY_LIST, LOCAL_HISTORY_PREFIX,
   STATS_VERSION, PLAYS_VERSION, LISTENED_VERSION, SKIP_VERSION,
   DETAIL_VERSION, RECORDS_VERSION, ARTIST_TRACKS_VERSION, SIMILARES_VERSION,
-  DAYS_LOCAL_VERSION, LLUVIA_VERSION,
+  DAYS_LOCAL_VERSION, LLUVIA_VERSION, HOT100_VERSION,
 };

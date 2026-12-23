@@ -158,6 +158,7 @@ const CLASE1_LS = CENSO.filter((c) => c.clase === 1 && c.donde === 'ls');
 const ESPERADAS = [
   'discover_escuchados', 'discover_escuchados_uris', 'listened_unreg_dismissed', 'listened_dupes_dismissed',
   'listened_history_dismissed', 'versions_dismissed', 'genre_hidden_tags', 'discoverart_elegidos', 'newrel_elegidos',
+  'billboard_enviados_v1', 'billboard_playlists_v1',   // T156: las dos de `#billboard`
   'likes_borrados_log_v1', 'versions_supervivientes_perdidas_v1',
 ];
 {

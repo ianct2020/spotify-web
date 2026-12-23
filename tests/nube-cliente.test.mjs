@@ -160,7 +160,8 @@ decir('· util/nube.js');
 // ── 2. Las dos filas del CENSO ──────────────────────────────────────────────────────────────────────────────────────
 decir('· las dos filas del CENSO');
 {
-  ok(C.CENSO_VERSION === '2026-11-06', `CENSO_VERSION = '2026-11-06' (${C.CENSO_VERSION})`);
+  // T156: la fecha sube con las tres filas de `#billboard` (era '2026-11-06').
+  ok(C.CENSO_VERSION === '2026-12-23', `CENSO_VERSION = '2026-12-23' (${C.CENSO_VERSION})`);
   const url = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_url_v1');
   const tok = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_token_v1');
   ok(url.length === 1 && url[0].donde === 'ls' && url[0].clase === 'preferencia' && url[0].entra === true && url[0].porUsuario === 'pref' && url[0].fusion === 'la tuya gana', `la dirección: preferencia, entra, prefKey, «la tuya gana» (${JSON.stringify(url[0] && { clase: url[0].clase, entra: url[0].entra, porUsuario: url[0].porUsuario, fusion: url[0].fusion })})`);

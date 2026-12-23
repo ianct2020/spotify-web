@@ -154,7 +154,11 @@ const EXTRA = { mosaico: 'auto=1' };
 // `recs-estilo` (v=369, tanda 132) abre la app ENTERA en seis iframes y espera las etiquetas de Last.fm a 1 s cada una (10 + 2
 // en B, 4 en G), más 5 s de reloj quieto al abrir y los 5 + 3 s de G: con el defecto de 45 s se cortaba (la primera pasada iba
 // por 44,5 s antes de las puertas H e I). El tope se puso con margen y lo medido está en el informe de la tanda 132.
-const PRESUPUESTO = { 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
+// `billboard` (v=392, tanda 156) abre la app ENTERA en seis iframes y espera quieto 5 s (puerta A), 10 s (D) y 3 s (F) para ver que no
+// salga nada, más los 120 ms entre búsqueda y búsqueda. Con el defecto de 45 s se cortaba antes de G. Medido a tasa de acierto con 180 s
+// de tope: diez corridas seguidas gastaron 47.509-47.905 ms de reloj virtual (10/10). El doble de la más lenta, redondeado hacia arriba a
+// múltiplo de 15 s: 105 s.
+const PRESUPUESTO = { 'billboard': 105000, 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
 // `XQ="&peor=1"` agrega parámetros a la URL del banco sin tocar este archivo: sirve
 // para medir (p. ej. el ancho mínimo en que la barra de novedades sigue en una fila).
 

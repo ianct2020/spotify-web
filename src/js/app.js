@@ -49,6 +49,7 @@ import { render as renderFollowArtists } from './features/follow-artists.js';
 import { render as renderNewReleases } from './features/new-releases.js';
 import { render as renderSinClasificar } from './features/sin-clasificar.js';
 import { render as renderRepasoLikes } from './features/repaso-likes.js';
+import { render as renderBillboard } from './features/billboard.js';
 import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js';
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
@@ -567,6 +568,9 @@ function showApp(profile) {
           <a class="nav-link" data-route="new-releases" href="#new-releases">
             <span class="nav-link-icon">${ICONS.newreleases}</span> Novedades de tus artistas
           </a>
+          <a class="nav-link" data-route="billboard" href="#billboard">
+            <span class="nav-link-icon">${ICONS.billboard}</span> Billboard por época
+          </a>
         </div>
         <div class="sidebar-section">
           <div class="sidebar-section-title">Limpieza</div>
@@ -794,6 +798,7 @@ function showApp(profile) {
   registerRoute('follow-artists', renderFollowArtists);
   registerRoute('sin-clasificar', renderSinClasificar);
   registerRoute('repaso-likes', renderRepasoLikes);
+  registerRoute('billboard', renderBillboard);
 
   // «Volver arriba»: se instala una sola vez para toda la app y descubre solo
   // qué elemento scrollea en cada vista. Va después de initRouter para que la
@@ -842,6 +847,8 @@ const ICONS = {
   discoverartists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>',
   followartists: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><line x1="19" y1="8" x2="19" y2="14"/><line x1="22" y1="11" x2="16" y2="11"/></svg>',
   newreleases: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>',
+  // Tanda 156: una lista numerada (la «list-ordered» de Lucide), para #billboard: los puestos del Hot 100. Ninguna otra ruta la usa.
+  billboard: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11"/><path d="M10 12h11"/><path d="M10 18h11"/><path d="M4 6h1v4"/><path d="M4 10h2"/><path d="M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/></svg>',
   // Tanda 153: un corazón con un visto dentro (la «heart» de Lucide más el visto de «badge-check»), para #repaso-likes: lo de una
   // playlist tuya que todavía no tiene like. Ninguna otra ruta lo usa.
   repasolikes: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/><path d="m9 11 2 2 4-4"/></svg>',
@@ -885,6 +892,7 @@ const HOME_SECTIONS = [
       { hash: 'discover-artists', icon: ICONS.discoverartists, name: 'Sin escuchar de tus artistas', desc: 'Discografía de tus artistas favoritos que aún no escuchaste.' },
       { hash: 'follow-artists', icon: ICONS.followartists, name: 'Seguir artistas', desc: 'Elige a quién seguir para sus recomendaciones y avisos.' },
       { hash: 'new-releases', icon: ICONS.newreleases, name: 'Novedades de tus artistas', desc: 'Lanzamientos recientes, filtrando lo que ya oíste.' },
+      { hash: 'billboard', icon: ICONS.billboard, name: 'Billboard por época', desc: 'Temas del Hot 100 de otra época que no has escuchado.' },
     ],
   },
   {

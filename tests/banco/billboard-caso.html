@@ -1,0 +1,93 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco billboard — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `billboard.html` (tanda 156, v=392) ──────────────────
+//
+// La forma de `repaso-likes-caso.html`: la app ENTERA contra la Spotify simulada, con un usuario, sus me gusta, su detalle por día y una
+// década de 60 temas INVENTADOS (`billboard-datos.mjs`). Por la URL:
+//   · `sigue=1`: NO borra lo guardado (es «recargar» o «la otra pestaña»). Sin él, arranca de cero;
+//   · `falla=N`: la búsqueda número N contesta 429;
+//   · `retiene=N`: la búsqueda número N no contesta hasta que la madre llame a `window.__soltar()`.
+// `/data/billboard/*` lo contesta el caso; cualquier otro `/data/*`, 404 y anotado. Arranca en `#home`.
+
+import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { UID, DECADAS, LIKES, DAYS, contesta, titulo } from '/banco/billboard-datos.mjs';
+
+window.__errores = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+
+const q = new URLSearchParams(location.search);
+const FALLA = Number(q.get('falla')) || 0;
+const RETIENE = Number(q.get('retiene')) || 0;
+const sim = instalarRedSimulada();
+window.__sim = sim;
+sim.ruta('GET', /^\/me$/, () => ({ id: UID, display_name: 'Banco' }));
+localStorage.setItem('fonoteca_last_user_id', UID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+
+// Las playlists de la cuenta simulada: crear suma una; la madre puede vaciar la lista (= la borraste en Spotify).
+window.__playlists = [];
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: window.__playlists, total: window.__playlists.length, limit: 50, offset: 0, next: null }));
+sim.ruta('POST', /^\/me\/playlists$/, ({ cuerpo }) => {
+  const p = { id: `T156inventadaLista${String(window.__playlists.length + 1).padStart(4, '0')}`, name: cuerpo.name, owner: { id: UID }, snapshot_id: 's1' };
+  window.__playlists.push(p);
+  return p;
+});
+sim.ruta('POST', /^\/playlists\/[^/]+\/items$/, () => ({ snapshot_id: 's2' }));
+
+window.__buscadas = [];
+const soltar = [];
+window.__soltar = () => soltar.splice(0).forEach((f) => f());
+sim.ruta('GET', /^\/search\?/, async ({ url }) => {
+  const consulta = url.searchParams.get('q');
+  const n = Array.from({ length: 60 }, (_, i) => i + 1).find((i) => consulta.includes(`track:"${titulo(i)}"`)) || 0;
+  window.__buscadas.push(n);
+  const cual = window.__buscadas.length;
+  if (cual === FALLA) return { __status: 429, body: { error: { status: 429, message: 'banco: sin cuota' } } };
+  if (cual === RETIENE) await new Promise((r) => soltar.push(r));
+  return { tracks: { items: contesta(n) } };
+});
+
+window.__datosAjenos = [];
+const debajo = window.fetch;
+window.fetch = async (entrada, opciones = {}) => {
+  const url = typeof entrada === 'string' ? entrada : (entrada instanceof URL ? entrada.href : entrada.url);
+  const abs = new URL(url, location.href);
+  if (abs.origin === location.origin && /\/data\//.test(abs.pathname)) {
+    const d = DECADAS[(abs.pathname.match(/\/billboard\/hot100-(\d{4})\.json$/) || [])[1]];
+    if (!d) window.__datosAjenos.push(abs.pathname);
+    return new Response(JSON.stringify(d || {}), { status: d ? 200 : 404, headers: { 'content-type': 'application/json' } });
+  }
+  return debajo(url === entrada ? entrada : url, opciones);
+};
+window.Chart = class { destroy() {} resize() {} update() {} };
+
+const { prefKey } = await import('/js/storage.js');
+localStorage.setItem(prefKey('fonoteca_anim_v1'), 'nunca');
+const idb = await import('/js/idb.js');
+window.__guardados = async () => (await idb.idbEntriesEnRango('billboard_tema_v1_')).map(([k]) => k);
+if (q.get('sigue') !== '1') {
+  await anclar(idb.idbDelByPrefix('billboard_'));
+  for (const k of ['billboard_enviados_v1', 'billboard_playlists_v1']) localStorage.removeItem(prefKey(k));
+  localStorage.removeItem('spc_all_user_playlists');
+}
+await anclar(idb.idbSetCached('all_liked_tracks', LIKES, null));
+await anclar(idb.idbSetCached(`local_${UID}_history_days`, DAYS, null));
+
+location.hash = '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && document.querySelector('.home-card'), { que: 'que la app arranque', vueltas: 4000 });
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+window.__listo = true;
+</script>
+</body></html>

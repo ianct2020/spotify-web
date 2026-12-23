@@ -1,5 +1,36 @@
 # spotify-web — Notas técnicas
 
+## Billboard por época (tanda 156, v=392)
+
+Vista nueva **`#billboard`** (sección «Descubrir», después de «Novedades de tus artistas»): los temas del Hot 100 de un año o una década que
+todavía no has escuchado, y una playlist con ellos. Por defecto, los años 80 y los puestos 51 a 100 («joyitas»).
+
+- **El dato**: `src/data/billboard/hot100-<década>.json`, ocho archivos (1.631.692 bytes, 32.778 temas), horneados con
+  `scripts/hornear-billboard.mjs` del CSV de `utdata/rwd-billboard-data` (MIT, `LICENCIA.md` al lado), con el `sha256` del CSV fijo: el
+  mismo CSV da los mismos bytes. Un tema es `[titulo, artista, año, mejor puesto, semanas]`, una vez, en su año de entrada. Si se
+  rehornea, sube `HOT100_VERSION` (`history-keys.js`). Son los únicos nombres reales que admite el repo.
+- **La regla, pura: `util/billboard.js`.** Fuera lo que tiene ≥ 3 escuchas (`ESCUCHAS_PARA_SACAR`) o un me gusta, **antes** de gastar una
+  búsqueda. Las escuchas salen de `loadDays()` (`dias`, nunca `diasLocal`: contaría doble); sin él, del respaldo `loadArtistTracks()`
+  (solo tu top por artista); la vista dice cuál usó. Con los tres JSON sin leer, `avisoHistorialIlegibleHtml()`.
+- 🔴 **Abrir no busca nada.** «Buscar N» = N `/search`, de una en una, con `{ _maxRetries: 0 }`, y **para en el primer error**, sea cual sea
+  (`util/billboard-busqueda.js`): la cuota de `/search` la comparte toda la app. ⚠️ Si Spotify contestara siempre un error a UN tema
+  concreto, la cola se quedaría en él: la regla es parar, no saltarlo.
+- **Se guarda lo que contestó Spotify** (hasta 10 candidatos) en `billboard_tema_v1_<titulo|artista>` (IndexedDB, sin caducidad), antes de
+  pedir el siguiente; qué candidato se elige se recalcula al pintar, así que mejorar la regla no gasta cuota. Vacío se guarda; ilegible, no.
+  «Limpiar caché» lo conserva y la copia completa lo lleva, junto con `billboard_enviados_v1` y `billboard_playlists_v1`
+  (`localStorage`, con `prefKey()`): lo ya mandado a una playlist y la playlist de cada selección.
+- **Un candado** (`navigator.locks`, `fonoteca-billboard`): dos pestañas no buscan a la vez.
+- **La playlist**: se anota apenas existe, y cada lote de 100 que sale bien pasa sus temas a «enviados»: un corte no los repite. Antes de
+  añadir a una existente se mira que siga entre las tuyas (`getOwnPlaylists({ force: true })`). No borra nada en Spotify.
+- ⚠️ `hidden` no esconde un `.btn` (trae su propio `display`): «Añadir» se esconde con `style.display`. La primera versión enseñaba un botón
+  vacío y el banco no lo veía, porque preguntaba por `.hidden`; ahora mira lo que se pinta.
+- **Lo no medido**: cuántos encuentra la Spotify de verdad y cuánto dura la cuota.
+
+Guardas: `tests/billboard.test.mjs` (`RAIZ_T156`; contra `9426027`, rojo en 44 de 49; verde, 169 de 169) y el banco `billboard`
+(en `prepush`, puertas A-I; contra `9426027`, 3 de 3 rojas en A; con v=392, 10 de 10 verdes, 47.509-47.905 ms de reloj virtual,
+`PRESUPUESTO` 105 s). Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Contraste: el peor, Ámbar, 6,20. Cambiaron a
+propósito, con su comentario «T156»: `CENSO_VERSION` en `nube-cliente` y la lista de clase 1 de `reset-login`.
+
 ## El ♥ lleno de W-Three, a 3:1 (tanda 154, v=390)
 
 `.wthree-track-like` (`main.css`, en su lugar, dentro del bloque `/* T154 (v=390): `) cambia SOLO el `color`: del acento a secas a
@@ -6672,6 +6703,9 @@ fila sobrevivió así desde que se armó la tabla.
 | `#repaso-likes` (v=389) | **1 `/me` + `ceil(P/50)` `/me/playlists`** = **2** en el banco | **0** (dentro del minuto del memo de `getOwnPlaylists()`) · pasado el minuto, `ceil(P/50)` otra vez (el memo vencido relee con `force` y se salta la caché de 24 h) | `getOwnPlaylists()`: `/me` + `/me/playlists`. **Ningún item ni `contains`: abrir no repasa** | nº de playlists (las tuyas y las que sigues) | **medida en el banco el 2026-12-17** (`tests/banco/repaso-likes.html`, puerta A, 10 de 10 iguales): frío = `GET /me` + `GET /me/playlists?limit=50&offset=0`, también a los 5 s; volver a abrir = 0. Lo de pasado el minuto, **leído del código** (`playlist-add.js:38-43`), no medido |
 | ↳ **al pulsar «Repasar»**: **1 snapshot + `ceil(N/100)`** págs. de items en frío (**1**, el snapshot, con su caché de items al día) **+ `ceil(R/40)`** `contains` | — | 1 + `ceil(R/40)` | `GET /playlists/{id}?fields=snapshot_id` + `GET /playlists/{id}/items` + `GET /me/library/contains?uris=` de a 40 (300 ms entre lotes). La caché de me gusta, 0 | **N** = items de la playlist · **R** = repasables (sin locales, episodios ni repetidas) | **medida en el banco** (puerta B): 12 items, 10 repasables = snapshot + 1 pág. + **1** `contains` de 10. Con `contains` en 500, 1 + 5 reintentos de `spotifyFetch` y ninguna lista (puerta E) |
 | ↳ **al confirmar «Dar like a M»**: **`ceil(M/40)` `PUT` + `ceil(M/40)` `contains`** · «Cancelar», Escape o clic afuera: **0** | — | ídem | `PUT /me/library?uris=` (vía `anadirLikes`) + `GET /me/library/contains?uris=` con las mismas, para verificar | **M** = marcadas | **medida en el banco** (puertas C y D): M = 2 → 1 `PUT` + 1 `contains`; cancelar = 0 |
+| `#billboard` (v=392) | **1** `/me` | **0** (el memo de `getCurrentUserId()`) | `/me`. **Ningún `/search` ni playlist**: el JSON de la década es del propio sitio. Cambiar de década, año o puesto, **0** | — | **medida en el banco el 2026-12-23** (`tests/banco/billboard.html`, puertas A y C, 10 de 10 iguales, también a los 5 s). Lo de caliente, **leído del código**, no medido |
+| ↳ **al pulsar «Buscar N»** (25, 50 o 100): **N `/search`** · con un error en la k-ésima, **k** y ninguna más | — | ídem, siempre temas nuevos | `GET /search?type=track&limit=10`, sin reintentos, 120 ms entre una y otra. 🔴 La cuota de `/search` la comparte toda la app | **N**; nunca un tema con ≥ 3 escuchas, con me gusta o ya buscado | **medida en el banco** (puertas B, C y D): 25 = 25; otros 25 = 25 distintos; 429 en la 5.ª = 5 |
+| ↳ **«Crear playlist con M»**: **1 POST de crear + `ceil(M/100)`** · **«Añadir M»**: **`ceil(P/50)`** `/me/playlists` **+ `ceil(M/100)`** · cancelar: 0 escrituras | — | ídem | `POST /me/playlists`, `POST /playlists/{id}/items`; añadir relee antes tus playlists (`force`) | **M** = marcadas · **P** = tus playlists y las que sigues | **medida en el banco** (puerta E): M = 47 → 1 + 1; añadir 1 → 1; con la playlist borrada, 0 POST |
 
 **La ficha de canción (v=311, no es una vista del menú: la abren diez)**: abrirla cuesta lo de siempre y
 **0 a lrclib.net**. Tocar «Letra» = **1** `GET lrclib.net/api/get` (**2** si el primero es un 503: el único
@@ -6996,6 +7030,7 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#versions` | ✅ | — | anda | leída del código |
 | `#sin-clasificar` | ✅ | — | anda | leída del código |
 | `#repaso-likes` (v=389) | ✅ | — (la caché de me gusta solo suma la marca de «otra edición»; sin ella, una línea lo dice y todas las faltantes van marcadas) | anda con solo el login: tus playlists y `contains` son de Spotify | **medida en el banco el 2026-12-17** con un usuario inventado que no es el owner |
+| `#billboard` (v=392) | ✅ | historial (`days`, o `artistTracks` de respaldo) y caché de me gusta, los dos **opcionales**: son el filtro | anda, pero sin historial no descarta lo que ya escuchaste y sin me gusta no descarta lo que ya te gusta; dos líneas lo dicen | con historial y me gusta, **medida en el banco el 2026-12-23** (un usuario que no es el owner); sin ellos, solo la regla en Node: la vista, **leída del código** |
 | `#menos-salteas` (v=342) | — | **historial** (`skip` v5 con completas y saltos, y `years` para la línea base); caché de me gusta opcional para los nombres | sin datos, candado de `#records`; con BYOH viejo o sin `skip`, pide volver a importar; si falta un nombre, enseña «Sin nombre en tus datos» | **leída de la sección v=342 el 2026-10-28** |
 | `#mosaico` | — | **base de colores** (`mosaico_colores_v1`), y antes **el caché de likes**: sin él el catálogo da **0 portadas** (ver el censo de arriba) | «Todavía no hay base de colores»; se construye en `#debug` (que no está en el menú), sin cuota de Spotify | leída del código **y medida el 2026-10-07** |
 | `#search` | — | caché de likes | cartel: «No hay likes cacheados» + link al Dashboard | leída del código |

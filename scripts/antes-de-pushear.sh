@@ -48,7 +48,7 @@ if npm test --silent 2>&1 | tail -4 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -e
 # `mosaico` y `toasts` entraron en v=273:
 # estaban en rojo desde antes del 04/10 y justamente por no estar acá nadie los
 # miraba, igual que le había pasado a `barra` entre v=241 y v=261.
-echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta · repaso-likes · nube)"
+echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta · repaso-likes · billboard · nube)"
 # Los dos de `ocultar-artista` entraron en v=276: las TRES vistas que ocultan
 # artistas, reales, contra una Spotify simulada. Es el único sitio donde se puede
 # probar ocultar sin escribir en la cuenta de Ian, y el de `-disco` es el que
@@ -222,6 +222,9 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # tracklist); la pista sin like tiene su ♥ hueco, marcarla dice «Añadir 1 a me gusta» y no tilda el pick; confirmar = exactamente 1
 # `PUT /me/library?uris=` con esa uri, la celda pasa a quitar y el meta suma; «Cancelar» = 0; las filas y el modal no cambian de alto
 # y el corazón pasa 3:1 en los cuatro presets. Rojo contra 6d453c2 (puerta B: no hay botón).
+# `billboard` entró en v=392 (tanda 156): la vista nueva #billboard en la app ENTERA, con una década de 60 temas inventados. Abrir = 1
+# `/me` y 0 `/search`; «Buscar 25» = 25, nunca de lo que ya conoces ni de lo ya buscado; un 429 para todo; crear y añadir a la playlist;
+# salir a mitad; dos pestañas; «Limpiar caché»; contraste y desborde. Espera 18 s quieta a propósito: ver su `PRESUPUESTO`.
 # `repaso-likes` entró en v=389 (tanda 153): la vista nueva #repaso-likes en la app ENTERA con la Spotify simulada, un usuario, sus
 # playlists y sus me gusta INVENTADOS: abrir = /me + /me/playlists (0 en caliente) y ningún item ni contains; «Repasar» «w five» = snapshot +
 # items + 1 contains, 3 faltan (1 con like de otra edición, sin marcar), 1 local y 1 episodio saltados; «Dar like a 2» = 1 PUT + 1 contains;
@@ -233,7 +236,7 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # /sesion + 1 GET /v1/me del Worker; guardar (doble clic) = 1 PUT; ver y bajar = 1 GET cada uno, y lo bajado = «Exportar todo»;
 # 403, secreto (0 PUT), 500/rechazo/HTML (nunca «guardada»), «Cerrar sesión» (el token se va, la dirección queda), contraste en
 # los cuatro presets y sin desborde a 1366×591 y 390×844, y la lista de KV atrasada. Con preflight y CORS como el navegador.
-for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes nube; do
+for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes billboard nube; do
   if node scripts/correr-banco.mjs "$B" 2>&1 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -eq 0 ]; then
     ok "banco $B en verde"
   else

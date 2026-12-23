@@ -24,7 +24,7 @@ import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } f
 import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js';
 
 export const COPIA_VERSION = 3;
-export const CENSO_VERSION = '2026-11-06';   // (tanda 123) + el token propio y la dirección del Worker de la nube
+export const CENSO_VERSION = '2026-12-23';   // (tanda 156) + lo buscado, lo enviado y las playlists de `#billboard`
 export const LIKES_CLAVE = 'all_liked_tracks';
 export const LIKES_LEGADO_LS = 'spc_all_liked_tracks';
 export const ULTIMO_USUARIO = 'fonoteca_last_user_id';
@@ -95,6 +95,7 @@ export const CENSO = [
   p('idb', 'mapa_area_v1_', 2, true, 'features/mapa.js:227', 'cada área de MusicBrainz y su país', { fusion: TUYA }),
   p('idb', PREFIJO_GENEROS, 2, true, 'util/generos-artista.js:137, 174, 212', 'las etiquetas de género por artista, por fuente', { porUsuario: 'clave', deUsuario: (u) => prefijoGeneros(u), fusion: TUYA }),
   e('idb', CLAVE_MIGRADO, 'registro', true, 'util/generos-artista.js:137', 'la marca de que el blob viejo de etiquetas ya se migró', { fusion: TUYA }),
+  p('idb', 'billboard_tema_v1_', 2, true, 'features/billboard.js (guardarTema)', 'lo que contestó Spotify por cada tema del Hot 100 (una búsqueda cada uno; es dato público, sin usuario)', { fusion: TUYA }),
   p('idb', 'mapa_ritmo_v1_', 4, false, 'features/mapa.js:220', 'el ritmo medido del escaneo del mapa (una medición)', { porUsuario: 'clave', deUsuario: (u) => `mapa_ritmo_v1_${u}` }),
   p('idb', 'generos_ritmo_v1_', 4, false, 'features/generos.js:212', 'el ritmo medido del escaneo de géneros (una medición)', { porUsuario: 'clave', deUsuario: (u) => `generos_ritmo_v1_${u}` }),
   p('idb', 'letras_v1_', 4, false, 'ui/letra-ficha.js:93', 'las letras de lrclib, una por tema'),
@@ -121,6 +122,8 @@ export const CENSO = [
   e('ls', 'genre_hidden_tags', 1, true, 'features/by-genre.js:93', 'los géneros ocultos en «Por género»', { porUsuario: 'pref', fusion: 'conjunto' }),
   e('ls', 'discoverart_elegidos', 1, true, 'util/cola-escaneo.js:31 (discover-artists.js:499)', 'los artistas elegidos a mano para escanear en Descubrir', { porUsuario: 'pref', fusion: 'conjunto' }),
   e('ls', 'newrel_elegidos', 1, true, 'util/cola-escaneo.js:31 (new-releases.js)', 'los artistas elegidos a mano para escanear en Novedades', { porUsuario: 'pref', fusion: 'conjunto' }),
+  e('ls', 'billboard_enviados_v1', 1, true, 'features/billboard.js (anotarEnviados)', 'los temas de Billboard que ya mandaste a una playlist', { porUsuario: 'pref', fusion: 'conjunto' }),
+  e('ls', 'billboard_playlists_v1', 1, true, 'features/billboard.js (anotarPlaylist)', 'la playlist de cada selección de Billboard', { porUsuario: 'pref', fusion: 'mapa' }),
   e('ls', 'likes_borrados_log_v1', 1, true, 'api.js:1304', 'los últimos 20 borrados de me gusta (para volver a darles me gusta)', { porUsuario: 'pref', fusion: 'registro', fechaCampo: 'fecha' }),
   e('ls', 'versions_supervivientes_perdidas_v1', 1, true, 'features/versions.js:846', 'las últimas 20 veces que #versions perdió la que se quedaba', { porUsuario: 'pref', fusion: 'registro', fechaCampo: 'fecha' }),
 
@@ -314,8 +317,8 @@ export const LEEME = {
   tags: 'Las etiquetas de género de cada artista, ya decididas (de las claves «generos_artista_v1_…» de IndexedDB).',
   _config: 'Siete preferencias de localStorage: la playlist «listened albums», tus usuarios de Last.fm y stats.fm, y los órdenes de «Por género» y «Por artista».',
   navegador: 'Todo lo demás que vale la pena guardar, tal cual está en el navegador: «idb» son las claves de IndexedDB (base «spotify-tools») con su valor, y «localStorage» las de localStorage con su texto. Lo que la app vuelve a pedir sola (cachés) no está.',
-  'navegador.idb': 'La base de discografías («discover_disco_base_v1_<artista>»), la base de colores del mosaico («mosaico_colores_v1»), el historial que importaste («local_<usuario>_history_<tipo>», incluido el detalle por día), los países del mapa («mapa_artista_v1_…» y «mapa_area_v1_…») y las etiquetas de género con lo que contestó cada fuente («generos_artista_v1_…»).',
-  'navegador.localStorage': 'Lo que solo vive aquí (los discos que marcaste como ya escuchados, lo que quitaste de las listas de #listened y de #versions, los géneros ocultos, los artistas que elegiste a mano para escanear, los últimos me gusta borrados), los seis almacenes de ocultos con su playlist espejo, tus preferencias y algunos registros. Las claves que terminan en «__<usuario>» son tuyas; las demás, de antes de que la app supiera tu usuario.',
+  'navegador.idb': 'La base de discografías («discover_disco_base_v1_<artista>»), la base de colores del mosaico («mosaico_colores_v1»), el historial que importaste («local_<usuario>_history_<tipo>», incluido el detalle por día), los países del mapa («mapa_artista_v1_…» y «mapa_area_v1_…»), las etiquetas de género con lo que contestó cada fuente («generos_artista_v1_…») y lo que contestó Spotify por cada tema de Billboard que buscaste («billboard_tema_v1_…»).',
+  'navegador.localStorage': 'Lo que solo vive aquí (los discos que marcaste como ya escuchados, lo que quitaste de las listas de #listened y de #versions, los géneros ocultos, los artistas que elegiste a mano para escanear, los temas de Billboard que ya mandaste a una playlist —«billboard_enviados_v1»— y a cuál —«billboard_playlists_v1»—, los últimos me gusta borrados), los seis almacenes de ocultos con su playlist espejo, tus preferencias y algunos registros. Las claves que terminan en «__<usuario>» son tuyas; las demás, de antes de que la app supiera tu usuario.',
   'valores binarios': 'Un valor {"__tipo": "Uint8Array", "base64": "…"} es un bloque de bytes (los colores del mosaico) en base64. {"__tipo": "Map"} y {"__tipo": "Set"} llevan sus entradas en «entradas».',
   _censo: 'De qué tipo es cada clave exportada: «irrecuperable» (solo vive aquí), «rehacible» (se rehace con tu ZIP, con horas de consultas o con cuota de Spotify), «respaldada» (tiene su playlist en Spotify), «preferencia» o «registro». «sinCensar» son nombres de claves que esta versión no conoce y que por eso no se han copiado.',
   _errores: 'Las claves que no se pudieron leer. Si la lista no está vacía, la copia NO está completa.',
