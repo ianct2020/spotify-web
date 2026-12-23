@@ -151,7 +151,9 @@ const COMENTARIO_HOY = '(la regla de v=219). Hasta v=386 `.disco-chip.is-on`\n  
 const COMENTARIO_ANTES = '(la regla de v=219). `.disco-chip.is-on` pinta\n   blanco sobre el acento y falla AA en Ámbar y Aguamarina: el elegido va con el molde de `.covers-chip.is-on` (v=290), el anillo del';
 const sinT152 = (t) => t.replace(/\/\* T152 \(v=388\): [\s\S]*?\*\/\n\.sort-btn\.sort-active \{[^}]*\}/, REGLA_ANTES).replace(COMENTARIO_HOY, COMENTARIO_ANTES);
 ok(comp.includes(COMENTARIO_HOY) && !comp.includes(COMENTARIO_ANTES),'el comentario de los chips de «📚 Por escuchar» ya no dice que `.disco-chip.is-on` pinta blanco');
-ok(sha(sinT152(comp)) === sha(deLaBase('src/css/components.css')), `components.css, con la regla T152 y el comentario vueltos a los de antes, es la de ${BASE} byte a byte`);
+// T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. Se compara sin él.
+const sinT155 = (s) => s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboard \(tanda 123\)[\s\S]*$/, '');
+ok(sha(sinT152(sinT155(comp))) === sha(deLaBase('src/css/components.css')), `components.css, con la regla T152 y el comentario vueltos a los de antes, es la de ${BASE} byte a byte`);
 // T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
 const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {

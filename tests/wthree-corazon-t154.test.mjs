@@ -127,8 +127,10 @@ console.log('5 · conservación');
 const ANTES = '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }';
 const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, ANTES);
 ok(sha(sinT154(css)) === sha(deLaBase('src/css/main.css')), `main.css, con la regla T154 vuelta a la de antes, es la de ${BASE} byte a byte`);
+// T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. Se compara sin él.
+const sinT155 = (s) => s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboard \(tanda 123\)[\s\S]*$/, '');
 for (const f of ['src/js/features/wthree.js', 'src/css/components.css', 'src/css/theme.css', 'src/js/ui/theme-panel.js']) {
-  ok(sha(leer(f)) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte`);
+  ok(sha(f === 'src/css/components.css' ? sinT155(leer(f)) : leer(f)) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte`);
 }
 
 console.log(`\n${pasaron} asserts OK · ${fallaron} fallaron`);

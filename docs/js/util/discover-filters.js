@@ -19,15 +19,15 @@
 // Normalizar más agresivamente `albumKey` fusionaría American Football LP3/LP4,
 // Crystal Castles I/II y Ed Sheeran ÷ vs =, que ya costó caro dos veces.
 
-import { albumKey } from './album-key.js?v=390';
-import { songKey, songKeysCandidatas, songKeyBase } from './song-identity.js?v=390';
-import { baseDeEdicion } from './edition-suffix.js?v=390';
-import { EP_MIN_TRACKS } from './release-size.js?v=390';
-import { getSavedAlbums, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=390';
-import { getOwnPlaylists } from './playlist-add.js?v=390';
-import { loadListenedAlbums } from '../features/history-data.js?v=390';
-import { buildAlbumHeardIndex } from './album-heard.js?v=390';
-import { prefKey, migratePrefKey } from '../storage.js?v=390';
+import { albumKey } from './album-key.js?v=391';
+import { songKey, songKeysCandidatas, songKeyBase } from './song-identity.js?v=391';
+import { baseDeEdicion } from './edition-suffix.js?v=391';
+import { EP_MIN_TRACKS } from './release-size.js?v=391';
+import { getSavedAlbums, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=391';
+import { getOwnPlaylists } from './playlist-add.js?v=391';
+import { loadListenedAlbums } from '../features/history-data.js?v=391';
+import { buildAlbumHeardIndex } from './album-heard.js?v=391';
+import { prefKey, migratePrefKey } from '../storage.js?v=391';
 
 const LS_KEY = 'discover_filtros_v1';
 

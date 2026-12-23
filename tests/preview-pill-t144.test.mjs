@@ -304,6 +304,9 @@ const BLOQUE_T144 = /\/\* \(v=381, tanda 144\) El motivo del fallo en el pill de
 for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.css')).sort()) {
   let hoy = readFileSync(join(RAIZ, 'src/css', f), 'utf8');
   if (f === 'components.css') {
+    // T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. Se compara sin él.
+    const sinT155 = (s) => s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboard \(tanda 123\)[\s\S]*$/, '');
+    hoy = sinT155(hoy);
     const reglas = hoy.match(new RegExp(BLOQUE_T144.source, 'g')) || [];
     comprobar('8 components.css trae la regla del motivo del fallo, una sola vez', reglas.length === 1, `trae ${reglas.length}`);
     comprobar('8 la regla mezcla --color-error con --color-text y nada más', /\{ color: color-mix\(in srgb, var\(--color-error\) 75%, var\(--color-text\)\); \}/.test(reglas[0] || ''));

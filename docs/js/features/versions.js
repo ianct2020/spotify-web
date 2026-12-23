@@ -1,15 +1,15 @@
-import { getAllLikedTracks, removeLikedTracks, checkLibraryContains } from '../api.js?v=390';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=390';
-import { normalizeKey, esFantasma, guardaUltimoEjemplar, indexarBiblioteca } from '../util/versions-guard.js?v=390';
-import { showProgress, hideProgress, progressController, isCancelled, typeConfirmModal, infoModal, renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=390';
-import { showToast } from '../ui/toast.js?v=390';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=390';
-import { coverUrl } from '../util/cover-size.js?v=390';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=390';
-import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=390';
-import { prefKey, migratePrefKey } from '../storage.js?v=390';
-import { propuestaDeGrupo, resumenDeFaltantes } from '../util/deluxe-propuesta.js?v=390';
-import { SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from '../util/topes-registros.js?v=390';
+import { getAllLikedTracks, removeLikedTracks, checkLibraryContains } from '../api.js?v=391';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=391';
+import { normalizeKey, esFantasma, guardaUltimoEjemplar, indexarBiblioteca } from '../util/versions-guard.js?v=391';
+import { showProgress, hideProgress, progressController, isCancelled, typeConfirmModal, infoModal, renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=391';
+import { showToast } from '../ui/toast.js?v=391';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=391';
+import { coverUrl } from '../util/cover-size.js?v=391';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=391';
+import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=391';
+import { prefKey, migratePrefKey } from '../storage.js?v=391';
+import { propuestaDeGrupo, resumenDeFaltantes } from '../util/deluxe-propuesta.js?v=391';
+import { SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from '../util/topes-registros.js?v=391';
 
 // ── «Borrar sobrantes» REHABILITADO (2026-08-28) ─────────────────────────────
 //

@@ -1,6 +1,6 @@
-import { prefKey, migratePrefKey } from '../storage.js?v=390';
-import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=390';
-import { crearAlmacenGeneros, CLAVE_MIGRADO, filtrarEtiquetasLastfm } from '../util/generos-artista.js?v=390';
+import { prefKey, migratePrefKey } from '../storage.js?v=391';
+import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=391';
+import { crearAlmacenGeneros, CLAVE_MIGRADO, filtrarEtiquetasLastfm } from '../util/generos-artista.js?v=391';
 
 const LASTFM_KEY_STORAGE = 'lastfm_api_key';
 const LASTFM_USER_STORAGE = 'lastfm_username';

@@ -227,7 +227,8 @@ ok(sha(join(raiz, 'src', 'css', 'main.css')) === '67abce7677a847c90eefcfa110f172
 // hoja. El anterior era b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5.
 // T152 (v=388): el hash cambia SOLO por la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo) y el comentario de los
 // chips de «📚 Por escuchar» corregido. El anterior era 756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138.
-ok(sha(join(raiz, 'src', 'css', 'components.css')) === '1eb80d4715365e4af06158c2f00be35e9c43708154b9e82e20dc499182cec167','7: components.css igual byte a byte');
+// T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. El anterior era 1eb80d47….
+ok(sha(join(raiz, 'src', 'css', 'components.css')) === 'daa7600022adf4415f7dd50899269d94975aea25f8a7fc3b1228acaa402a131d','7: components.css igual byte a byte');
 
 decir(`\n${pasaron} asserts OK · ${fallaron} fallaron`);
 process.exit(fallaron ? 1 : 0);

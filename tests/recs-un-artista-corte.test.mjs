@@ -47,7 +47,8 @@ const SHA_MAIN_CSS = '67abce7677a847c90eefcfa110f172656f61fa44dcf793e0ef47adcf1a
 // El anterior era b99340a577cf842d7e2c279c37d159d8b9081c4592e4fbc162985e41ad36b0b5.
 // T152 (v=388): cambia SOLO por la regla `.sort-btn.sort-active` (el botón de orden elegido con el anillo) y el comentario de los chips de
 // «📚 Por escuchar» corregido. El anterior era 756b20e792eae46ad0941843e72228238cb8fa2bdcaa96edbb5c262857955138.
-const SHA_COMPONENTS_CSS = '1eb80d4715365e4af06158c2f00be35e9c43708154b9e82e20dc499182cec167';
+// T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. El anterior era 1eb80d47….
+const SHA_COMPONENTS_CSS = 'daa7600022adf4415f7dd50899269d94975aea25f8a7fc3b1228acaa402a131d';
 // El `sha256` de `util/resolver-tema.js` sin sus líneas de comentario ni las vacías, en c627756 (lo imprime
 // este test): en esta tanda solo cambió su comentario de cabecera.
 const SHA_RESOLVER_SIN_COMENTARIOS = '1b9ce462c86555eedf1d71431865c3f6c431388a385a523376022b5c2987a4ff';

@@ -1,21 +1,21 @@
-import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=390';
-import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=390';
-import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=390';
-import { esEPoAlbum } from '../util/release-size.js?v=390';
-import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=390';
-import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=390';
-import { showToast } from '../ui/toast.js?v=390';
-import { isJunkTrack } from '../util/junk.js?v=390';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=390';
-import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=390';
-import { openAlbumCard } from './album-card.js?v=390';
-import { prefKey, migratePrefKey } from '../storage.js?v=390';
-import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=390';
-import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=390';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=390';
-import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=390';
-import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=390';
-import { tapaParaCelda } from '../util/cover-size.js?v=390';
+import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=391';
+import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=391';
+import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=391';
+import { esEPoAlbum } from '../util/release-size.js?v=391';
+import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=391';
+import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=391';
+import { showToast } from '../ui/toast.js?v=391';
+import { isJunkTrack } from '../util/junk.js?v=391';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=391';
+import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=391';
+import { openAlbumCard } from './album-card.js?v=391';
+import { prefKey, migratePrefKey } from '../storage.js?v=391';
+import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=391';
+import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=391';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=391';
+import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=391';
+import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=391';
+import { tapaParaCelda } from '../util/cover-size.js?v=391';
 
 const SORT_KEY = 'listened_sort_mode';
 const VALID_SORTS = new Set(['recent', 'year-desc', 'year-asc', 'artist-asc', 'likes-desc', 'name-asc']);
@@ -83,7 +83,7 @@ function dismissHistory(key) {
 // Solo lo bajamos si el user logueado es el dueño (Ian): son sus datos personales.
 async function loadHistoryData() {
   if (historyAlbums) return historyAlbums;
-  const { isOwner } = await import('./history-data.js?v=390');
+  const { isOwner } = await import('./history-data.js?v=391');
   if (!(await isOwner())) { historyAlbums = []; return historyAlbums; }
   try {
     const cached = await idbGetCached(HISTORY_CACHE_KEY);

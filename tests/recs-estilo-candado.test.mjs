@@ -249,7 +249,9 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   const sinT152 = (f, s) => (f === 'components.css' ? s.replace(/\/\* T152 \(v=388\): [\s\S]*?\*\/\n\.sort-btn\.sort-active \{[^}]*\}/, '.sort-btn.sort-active {\n  background: var(--color-accent);\n  color: white;\n  border-color: var(--color-accent);\n}') : s);
   // T154 (v=390): `main.css` cambia además la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
   const sinT154 = (f, s) => (f === 'main.css' ? s.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }') : s);
-  const distintas = hojas.filter((f) => sha(sinT154(f, sinT152(f, sinT151(f, sinT150(f, sinT149(f, sinT144(f, leer('src/css/' + f)))))))) !== sha(deBase('src/css/' + f)));
+  // T155 (v=391): `components.css` suma SOLO el bloque `.modal-nube`, al final. Se compara sin él.
+  const sinT155 = (f, s) => (f === 'components.css' ? s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboard \(tanda 123\)[\s\S]*$/, '') : s);
+  const distintas = hojas.filter((f) => sha(sinT154(f, sinT152(f, sinT151(f, sinT150(f, sinT149(f, sinT144(f, sinT155(f, leer('src/css/' + f))))))))) !== sha(deBase('src/css/' + f)));
   ok(hojas.length > 0 && distintas.length === 0, `ninguna hoja de src/css/ cambió (${hojas.length} hojas; distintas: ${JSON.stringify(distintas)})`);
 }
 

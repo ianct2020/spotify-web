@@ -6594,6 +6594,7 @@ fila sobrevivió así desde que se armó la tabla.
 | ↳ **al pulsar «Usar los de la caché»**: **1 + ceil(n/100)** = **27** | — | **1** | `1 /playlists/{P}?fields=snapshot_id` + págs. de `/playlists/{P}/items` | **n** = pistas de la playlist de álbumes escuchados (**2.509** el 07/10) | **leída del código 2026-10-07** |
 | ↳ lo que decía antes (**0/0**, y después **1 `/me` + 1 `/playlists` + 1 `/items`**) era FALSO | | | | | ver la nota de abajo |
 | ↳ **al apretar ⚙ → «Rehacer me gusta desde Spotify» y «Rehacer»** (v=349): **`ceil(L/50)`** a `/me/tracks` (**186** con 9.281), más lo de pintar el Dashboard al terminar (lo de «Usar los de la caché»). «Cancelar», Escape o clic afuera: **0** | — | ídem (con `force` no lee la caché) | `GET /me/tracks?limit=50&offset=…`, de 0 al final | **L** = me gusta en Spotify | **medida en el banco el 2026-10-31** (`tests/banco/rehacer-me-gusta.html`, caso C: 130 inventados → **3** peticiones a `/me/tracks`). En vivo, no: Ian no lo apretó |
+| ↳ **⚙ → «Nube…»** (v=391): abrir el modal, **0**; «Conectar», **1 `POST`** al Worker, que hace **1 `GET /v1/me`** (cuenta en la cuota de la app); «Guardar copia en la nube», **1 `PUT`**; «Ver copias guardadas» y «Bajar», **1 `GET`** cada uno. **0 a Spotify desde el navegador** | — | ídem | el Worker de Cloudflare del usuario: `/sesion`, `/copias` y `/copias/<fecha>` (más el preflight `OPTIONS` del navegador) | fijo | **medida en el banco** (`tests/banco/nube.html`), con el Worker real corriendo dentro del banco; hecha en la tanda 123, publicada el 2026-12-23 |
 | `#wrapped` | **1 `/me`** (+1 del arranque = **2** medidos) | ídem | `getCurrentUserId()` de `loadOne()`, vía `loadHistoryStats()` en `render()` | **fijo** | **medida en vivo el 2026-10-07** · desglose **leído del código el 2026-10-08** |
 | ↳ lo que decía antes (**0/0**) era FALSO: es el MISMO par que `#dashboard` | | | | | ver la nota de abajo |
 | ↳ sin historial (`renderLite`) | **2** | **2** | 2 × `/me/top/{artists,tracks}` | fijo | leída del código |
@@ -7066,7 +7067,8 @@ descarga `fonoteca-copia-<AAAA-MM-DD>.json` (fecha local) con lo que la app guar
 sacar. 🔴 **Solo exporta: el import llega con la 79** (fusionar sin pisar, la guarda del owner sobre `local_*`, el uid
 del archivo contra `/me`; nada de eso está hecho). El «Exportar JSON» (v2), `exportAllData`, `importAllData`,
 «Exportar base» y «Limpiar caché» no se tocaron. → **El import llegó en v=334 (tanda 79): ver «Importar todo (v=334)»,
-al final de esta sección.**
+al final de esta sección.** → **Desde v=391 esta misma copia se puede guardar en la nube: ver «☁️ La copia en la nube (v=391; hecha en la
+tanda 123)».**
 
 | archivo | qué |
 |---|---|
@@ -7369,3 +7371,86 @@ módulos; la copia rota no se commitea), el oráculo da rojo: 44 (chico) y 1.629
 son tiempo de pared**: cada vuelta de `esperarReal` suma sus 8 ms de `setTimeout` adelantados; con el destino lleno dan
 26.430 + 21.034 ms. Para el tiempo, `PARED_MS=400000`: Chrome sin reloj virtual y el corredor pregunta por DevTools
 (`--remote-debugging-pipe`) si el banco terminó.
+
+## ☁️ La copia en la nube (v=391; hecha en la tanda 123)
+
+La tanda 123 (S1 del plan `fonoteca-migracion/investigaciones/SINCRONIZACION-CLOUDFLARE-2026-11-06.md`): una copia de
+seguridad en un Worker de Cloudflare del usuario, con su almacén KV. **Se sube con un botón y se baja como archivo. No
+sincroniza nada ni importa nada solo** (la unión de tres vías, la base, bajar al arrancar y subir solo son S2-S4).
+El Worker está desplegado (lo hizo Ian con `worker/LEEME.md`; la guía con el porqué, en
+`fonoteca-migracion/investigaciones/DESPLEGAR-WORKER-NUBE.md`). 🔴 Su dirección no se escribe en este repo. `worker/wrangler.jsonc` es de
+cada máquina (lleva el id del almacén) y está en el `.gitignore`. ⚠️ **Todavía no es un respaldo**: falta que Ian guarde su copia real y
+la baje.
+
+**El Worker** (`worker/index.js`, fuera de `src/`: `build.sh` no lo lleva a `docs/`; sin dependencias). El entorno:
+`COPIAS` (el KV), `FIRMA` y `PERMITIDOS` (secretos), `ORIGENES` (variable). Sin `FIRMA` o `PERMITIDOS`, 500
+`falta-configuracion` en todo menos el preflight. Las rutas:
+
+| ruta | qué hace |
+|---|---|
+| `OPTIONS *` | 204 con CORS si el `Origin` está en `ORIGENES` (exacto); si no, 403 sin cabeceras CORS. `Vary: Origin` siempre |
+| `POST /sesion` | token de Spotify → UNA `GET /v1/me`: 401 → 401 `spotify-rechazo`; fuera de `PERMITIDOS` → 403 `no-permitido`; 429, 5xx, otra cosa o corte → 502 `spotify-no-contesta`; si vale, `{ token, uid, vence }` |
+| `PUT /copias` | token propio; el gzip tal cual (no lo abre); > 24 MiB → 413; no gzip → 400; `copia/<uid>/<fecha ISO>` con `{ bytes, fecha }`; poda a 5 |
+| `GET /copias` | `[{ fecha, bytes }]`, la más nueva primero |
+| `GET /copias/<fecha>` | los bytes, `application/gzip`; 404 si no está |
+
+- **El token propio**: `base64url(JSON {uid, vence, v: 1}).base64url(HMAC-SHA256(FIRMA, …))`, 30 días, verificado con
+  `crypto.subtle.verify`. El uid de cada ruta sale SOLO del token. 🔴 El token de Spotify no se guarda ni se loguea (el
+  `catch` loguea la ruta y `e.name`, nunca el mensaje).
+- **KV es eventualmente consistente**: cada copia es una clave NUEVA y ninguna se pisa (dos `PUT` en el mismo milisegundo
+  van a `+1 ms`). La poda borra solo las más viejas de lo que LISTA y nunca la recién escrita: con la lista atrasada quedan 6
+  un rato. Lo peor de ese minuto: que la lista no la traiga todavía o que bajarla dé 404, y la app lo dice.
+
+**El cliente**: `util/nube.js` (PURO, sin imports: validar la dirección —`https:`, `….workers.dev`, sin ruta, query ni `#`—,
+leer el token propio SIN verificarlo, los textos y el nombre del archivo) y `api/nube.js` (`conectarNube`,
+`guardarCopiaEnNube`, `listarCopiasDeNube`, `bajarCopiaDeNube`, `leerConexion`). El modal es el `alertModal` con
+`.modal-nube`, desde el ítem «Nube…» del ⚙ del Dashboard (debajo de «Importar todo»).
+- **Lo que se sube es `exportarCopiaCompleta()`**, no otra copia. 🔴 Si `secretos` o `contieneSecreto` dan algo, no hay
+  NINGÚN `fetch`. Si el gzip pasa de 24 MiB, tampoco. Dos «Guardar» = un `PUT`. «Bajar» descarga
+  `fonoteca-copia-<AAAA-MM-DD>.json` y NO importa: para cargarla, «Importar todo».
+- **Las dos claves nuevas del `CENSO`** (`CENSO_VERSION` `'2026-11-06'`), las dos con `prefKey()`:
+  `fonoteca_nube_url_v1` (preferencia, entra, «la tuya gana») y `fonoteca_nube_token_v1` (clase 5, no entra:
+  `contieneSecreto` busca su valor sin que se haya tocado esa función). Ninguna otra escritura local.
+- **`logout()`** borra además `fonoteca_nube_token_v1` (la de `prefKey()` y la pelada): seis claves. La dirección queda, y el
+  token de OTRA cuenta del navegador también. Lo vigila `tests/reset-login.test.mjs`.
+- El token propio vale solo con el uid de ahora (`fonoteca_last_user_id` al abrir el modal, `getCurrentUserId()` memoizado
+  antes de cada petición); si no, se borra. Un 401 del Worker, igual.
+- Los errores, sin silencio: «No se ha podido hablar con tu Worker.» (red, 500, 200 que no es JSON) con el crudo a
+  `console.warn('[nube] …')`; 403, «… (PERMITIDOS).»; 401, «… ha caducado: vuelve a conectar.»; 413, lo que pesa. Nunca
+  «guardada» sin un 200 con JSON. La fecha del último `PUT` se recuerda EN MEMORIA: si la lista no la trae, «La que acabas de
+  guardar (…) todavía no aparece: puede tardar un minuto.».
+- ⚠️ En `.modal-nube`, el «Cerrar» del `alertModal` va con el aspecto del secundario y el ícono con `--color-text`: el
+  `.btn-primary` (blanco sobre el acento) no llega a 4,5:1 en Ámbar ni en Aguamarina, y el acento sobre su tinte tampoco en
+  Violeta. La regla general NO se tocó.
+
+**Costos**: abrir el Dashboard, igual que antes (y abrir el modal, 0, con o sin dirección guardada: `render()` no llama a
+nada de `api/nube.js`). «Conectar» = 1 `POST` al Worker + 1 `GET /v1/me` del Worker a Spotify (cuenta en la cuota de la
+app). «Guardar» = 1 `PUT`. «Ver copias» y «Bajar» = 1 `GET` cada uno. **0 a Spotify desde el navegador** (con el Dashboard
+abierto, `getCurrentUserId()` ya está memoizado). El navegador además hace el preflight `OPTIONS` de cada una (lo cachea
+600 s según `Max-Age`; cuánto lo cachea Chrome de verdad, no medido).
+
+**La CPU, medida en Cloudflare** (tanda 155, 2026-12-23): este mismo `worker/index.js` en un Worker y un almacén de prueba, ya
+borrados, con gzip de bytes al azar; `PUT` en serie y la CPU del `cpuTime` de `wrangler tail`:
+
+| tamaño comprimido | `PUT` | fallos | tiempo mediana / máx | CPU mediana / máx | pasaron de 10 ms |
+|---|---|---|---|---|---|
+| 1,3 MB (la copia SEMBRADA del tamaño de la de Ian) | 20 | 0 | 2,92 / 7,68 s | 3,5 / 6 ms | 0 |
+| 5 MB | 20 | 0 | 5,73 / 9,03 s | 8 / 23 ms | 8 |
+| 10 MB | 5 | 0 | 6,96 / 7,94 s | 8 / 15 ms | 1 |
+| 23,5 MB | 3 | 0 | 9,73 / 10,09 s | 19 / 19 ms | 3 |
+
+- Con 0 fallos en 20, la tasa de ese tamaño puede ser hasta 3/20 (la regla del tres). ⚠️ Desde 5 MB hay peticiones que pasan de los
+  10 ms del plan gratis y Cloudflare las toleró: no hay garantía de que lo haga siempre. No se comprobó el plan de la cuenta.
+- **Bajar la recién guardada**: 200 en el primer `GET` y el mismo `sha256`, una vez por tamaño y desde la misma compu que la escribió (el
+  404 de KV no apareció; desde otro lugar, no medido). **La lista** la trajo a los 10,7-32,0 s (una vez por tamaño, mirando cada 5 s).
+- `wrangler` 4.86.0 (el actual pide Node 22) acepta la `compatibility_date` del ejemplo.
+
+**No medido**: el peso comprimido de la copia real de Ian; la CPU de los `GET` que bajan una copia; si los logs de la plataforma guardan
+las cabeceras de la petición.
+
+Guardas: `tests/nube-worker.test.mjs` (el Worker REAL en Node con el KV y Spotify doblados), `tests/nube-cliente.test.mjs`
+(los módulos REALES con `fetch` doblado), `tests/reset-login.test.mjs` y el banco `tests/banco/nube.html` (en `prepush`: la
+app ENTERA contra el Worker REAL corriendo dentro del banco, con el preflight y el CORS como el navegador; el dev-server
+monta `/worker/` —solo los `.js`—; con `BASE_SRC=<src viejo>`, `correr-banco.mjs` levanta un segundo origen y la puerta A
+cuenta las dos versiones en la misma corrida). La siembra del banco `copia-completa` vive desde la 123 en
+`tests/banco/copia-completa-datos.mjs`, que reusan los dos.
