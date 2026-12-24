@@ -1,16 +1,16 @@
-import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=392';
-import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=392';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=392';
-import { showToast } from '../ui/toast.js?v=392';
-import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=392';
-import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=392';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=392';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=392';
-import { armRevealAll } from '../ui/reveal.js?v=392';
-import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=392';
-import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey } from '../api/lastfm.js?v=392';
-import { prefKey, migratePrefKey } from '../storage.js?v=392';
-import { alpha } from '../ui/theme-panel.js?v=392';
+import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=393';
+import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=393';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=393';
+import { showToast } from '../ui/toast.js?v=393';
+import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=393';
+import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=393';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=393';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=393';
+import { armRevealAll } from '../ui/reveal.js?v=393';
+import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=393';
+import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey } from '../api/lastfm.js?v=393';
+import { prefKey, migratePrefKey } from '../storage.js?v=393';
+import { alpha } from '../ui/theme-panel.js?v=393';
 
 // Tres estados posibles, no dos: puede haber una key propia, la del código, o
 // —si algún día la constante queda vacía— ninguna. El hint del ⚙ tiene que
@@ -20,19 +20,21 @@ function estadoLastfm() {
   if (localStorage.getItem(prefKey('lastfm_api_key'))) return 'propia';
   return lastfmIsDefaultKey() ? 'la del código' : 'sin configurar';
 }
-import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=392';
-import { openArtistCard } from './artist-card.js?v=392';
-import { openAlbumCard } from './album-card.js?v=392';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=392';
-import { isJunkTrack } from '../util/junk.js?v=392';
-import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=392';
-import { nombreArchivo } from '../util/copia-completa.js?v=392';
-import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=392';
-import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=392';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=392';
-import { leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=392';
-import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=392';
-import { fmtDiaCorto } from '../util/fecha.js?v=392';
+import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=393';
+import { openArtistCard } from './artist-card.js?v=393';
+import { openAlbumCard } from './album-card.js?v=393';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=393';
+import { isJunkTrack } from '../util/junk.js?v=393';
+import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=393';
+import { nombreArchivo } from '../util/copia-completa.js?v=393';
+import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=393';
+import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=393';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=393';
+import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=393';
+import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=393';
+import { TEXTOS_AUTO } from '../util/nube-auto.js?v=393';
+import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=393';
+import { fmtDiaCorto } from '../util/fecha.js?v=393';
 
 let charts = [];
 let _loadController = null;
@@ -568,7 +570,9 @@ async function handleExportTodo() {
 }
 
 // «Nube…» (tanda 123): la copia de «Exportar todo» en un Worker de Cloudflare del usuario (`api/nube.js`, `worker/`).
-// Se sube con un botón y se baja como archivo; para cargarla, «Importar todo». NO sincroniza ni importa nada solo.
+// Desde la tanda 157 se guarda sola (`api/nube-auto.js`, que arranca `app.js`) y «Traer la última copia» la importa entera en
+// otro navegador, con la confirmación de «Importar todo»; una anterior se baja como archivo. Nada se importa sin preguntar.
+// Guardar, con el botón o sola, pasa siempre por la misma regla: este navegador tiene que contener la última copia.
 // - 🔴 Abrir el modal no pide nada, ni sin dirección ni con dirección y token guardados (`leerConexion()` solo lee
 //   `localStorage`): la lista se pide al apretar «Ver copias guardadas». Abrir el Dashboard cuesta lo mismo que antes:
 //   `render()` no llama a nada de `api/nube.js` (lo vigila `tests/nube-cliente.test.mjs`).
@@ -606,8 +610,10 @@ function abrirNube() {
         <button type="button" class="btn btn-secondary btn-sm" id="nube-conectar">Conectar</button>
       </div>
       <p class="nube-estado" id="nube-estado" hidden></p>
+      <div id="nube-sola" hidden></div>
       <div class="nube-acciones" id="nube-acciones" hidden>
         <button type="button" class="btn btn-secondary btn-sm nube-guardar" id="nube-guardar">Guardar copia en la nube</button>
+        <button type="button" class="btn btn-secondary btn-sm" id="nube-traer">Traer la última copia</button>
         <button type="button" class="btn btn-secondary btn-sm" id="nube-ver">Ver copias guardadas</button>
       </div>
       <p class="nube-msg" id="nube-msg" role="status" aria-live="polite" hidden></p>
@@ -633,13 +639,16 @@ function abrirNube() {
     const est = $n('nube-estado');
     est.textContent = c ? textoConectado(c.uid, fmtDiaCorto(c.vence)) : '';
     est.hidden = !c;
+    const sola = $n('nube-sola');
+    sola.innerHTML = c ? lineasDeNube().map((l) => `<p class="nube-estado">${escapeHtml(l)}</p>`).join('') : '';
+    sola.hidden = !c;
     $n('nube-acciones').hidden = !c;
     if (!c) { lista.hidden = true; lista.innerHTML = ''; }
   };
   // Un error de la nube trae su texto; cualquier otra cosa es un error de programación: se dice igual y va crudo a la consola.
   const fallo = (e, que) => {
     if (!e?.texto) console.warn(`[nube] ${que}`, e);
-    if (e?.codigo === 'caducada' || e?.codigo === 'sin-conexion') pintarConexion(null);
+    pintarConexion(leerConexion().conexion);   // sin token (caducado, de otra cuenta), se van los botones; y la base pudo cambiar
     decir(e?.texto || TEXTOS_NUBE.RED, 'error');
   };
 
@@ -680,15 +689,39 @@ function abrirNube() {
     btnGuardar.disabled = true;   // en el mismo paso del clic: el segundo clic no llega a nada
     decir(TEXTOS_NUBE.GUARDANDO, 'info');
     try {
-      const g = await guardarCopiaEnNube();
+      const g = await guardarEnNube();
       _nubeUltimaGuardada = g.fecha;
       if (!vivo()) return;
+      pintarConexion(leerConexion().conexion);   // la línea de «Al día»
       decir(textoGuardada({ fecha: fechaDeCopia(g.fecha), bytes: g.bytes, bytesSinComprimir: g.bytesSinComprimir, errores: g.errores }), g.errores ? 'error' : 'ok');
     } catch (e) {
       if (!vivo()) return;
       fallo(e, 'guardar');
     } finally {
       if (vivo()) btnGuardar.disabled = false;
+    }
+  };
+
+  // «Traer la última copia» (tanda 157): se baja, se cierra este modal y sigue el import de siempre, con su confirmación.
+  const btnTraer = $n('nube-traer');
+  btnTraer.onclick = async () => {
+    if (btnTraer.disabled) return;
+    btnTraer.disabled = true;
+    decir(TEXTOS_AUTO.TRAYENDO, 'info');
+    showProgress(TEXTOS_AUTO.TRAYENDO, 0, 0);
+    try {
+      await traerUltimaCopia(async (texto, opciones) => {
+        hideProgress();
+        if (!vivo()) return;
+        closeTop();
+        await cargarCopia(texto, opciones);
+      });
+    } catch (e) {
+      hideProgress();
+      if (!vivo()) return;
+      fallo(e, 'traer');
+    } finally {
+      if (vivo()) btnTraer.disabled = false;
     }
   };
 
@@ -745,9 +778,25 @@ async function handleImportTodo(e) {
   const file = e.target.files?.[0];
   e.target.value = '';
   if (!file) return;
+  let texto;
+  try {
+    texto = await file.text();
+  } catch (err) {
+    console.warn('[import-todo]', err);
+    showToast(`No se ha podido leer la copia: ${err?.message || err}`, 'error');
+    return;
+  }
+  await cargarCopia(texto);
+}
+
+// Desde que se tiene el texto (tanda 157): lo usan «Importar todo», sin opciones, y «Traer la última copia» de «Nube…», con dos:
+//   nota        una línea más en la confirmación (qué vuelve además: los me gusta);
+//   alAplicar   se llama SOLO si el import salió bien, antes del modal del resultado y de la recarga. Lo que devuelva, si
+//               devuelve algo, se dice en ese modal.
+async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
   let plan;
   try {
-    ({ plan } = await importarCopiaCompleta(await file.text()));
+    ({ plan } = await importarCopiaCompleta(texto));
   } catch (err) {
     console.warn('[import-todo]', err);
     showToast(`No se ha podido leer la copia: ${err?.message || err}`, 'error');
@@ -765,7 +814,7 @@ async function handleImportTodo(e) {
   const ok = await alertModal('Importar todo', `
     <p>Copia del <strong>${escapeHtml(fecha)}</strong>, del usuario <strong>${escapeHtml(plan.meta.usuario || '')}</strong>.</p>
     <p>Solo se agrega lo que te falta y se unen las listas: no se borra ni se cambia nada de lo que ya tienes.</p>
-    ${clases(plan.resumen)}
+    ${clases(plan.resumen)}${nota ? `<p class="import-todo-nota">${escapeHtml(nota)}</p>` : ''}
     <p class="import-todo-ocultos">${OCULTOS_CUANDO}</p>
     ${fuera.length ? `<details class="import-todo-fuera"><summary>Lo que no entra (${fuera.length.toLocaleString('es-ES')})</summary><ul>${fuera.map(f => `<li><code>${escapeHtml(f.clave)}</code>: ${escapeHtml(f.motivo)}</li>`).join('')}</ul></details>` : ''}
   `, { confirmText: 'Importar', cancelText: 'Cancelar', variant: 'info' });
@@ -806,6 +855,10 @@ async function handleImportTodo(e) {
     else showToast(`No se ha importado nada: ${r.texto || r.error || r.motivo}`, 'error');
     return;
   }
+  let aviso = '';
+  if (alAplicar) {
+    try { aviso = await alAplicar(); } catch (err) { console.warn('[import-todo] después de importar:', err); }
+  }
   const s = r.resumen.claves;
   // (v=335) La recarga es OBLIGADA: los almacenes de ocultos (y
   // `discover_escuchados`) tienen su conjunto de antes en memoria y, si se tocan
@@ -815,7 +868,7 @@ async function handleImportTodo(e) {
   // recibieron el aviso de `aplicarPlan` (`util/canal-copia.js`).
   await alertModal('Copia importada', `
     <p>Hecho: ${s.agregan.length.toLocaleString('es-ES')} ${s.agregan.length === 1 ? 'clave agregada' : 'claves agregadas'} y ${s.unen.length.toLocaleString('es-ES')} ${s.unen.length === 1 ? 'unida' : 'unidas'} con lo tuyo. No se ha borrado ni cambiado nada de lo que ya tenías.</p>
-    ${clases(r.resumen)}
+    ${clases(r.resumen)}${aviso ? `<p class="import-todo-nota">${escapeHtml(aviso)}</p>` : ''}
     <p>La página se recarga ahora para que todas las vistas lo vean: hasta entonces, algunas siguen con lo de antes en memoria, y si cambias algo en ellas podrían no contar lo importado.</p>
   `, { confirmText: 'Recargar ahora', cancelText: null, variant: 'info' });
   location.reload();

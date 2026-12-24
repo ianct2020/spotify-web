@@ -1,5 +1,5 @@
-import { prefKey } from './storage.js?v=392';
-import { NUBE_TOKEN_KEY } from './util/nube.js?v=392';
+import { prefKey } from './storage.js?v=393';
+import { NUBE_TOKEN_KEY } from './util/nube.js?v=393';
 
 const AUTH = {
   CLIENT_ID: '0c8c92ad128e4b89be7097c6b8082797',

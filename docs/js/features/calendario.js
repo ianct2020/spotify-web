@@ -45,22 +45,22 @@
 
 import {
   loadHistoryStats, loadDays, isOwner, ownerLockedMessage, motivoSinImportCompleto,
-} from './history-data.js?v=392';
-import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=392';
-import { showToast } from '../ui/toast.js?v=392';
-import { openModal, closeModal } from '../ui/modal-stack.js?v=392';
+} from './history-data.js?v=393';
+import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=393';
+import { showToast } from '../ui/toast.js?v=393';
+import { openModal, closeModal } from '../ui/modal-stack.js?v=393';
 // v=368 (tanda 131): las listas del día, `fmtMinutes` y `num` viven en `ui/dia-escuchado.js`, que también
 // usa `#lluvia`. El panel de acá es byte a byte el de v=367 (`tests/lluvia-dia-detalle.test.mjs`).
 import {
   fmtMinutes, num, armarDia, temasConVeces as soloLosQueSonaron, listasDelDiaHtml, conectarListasDelDia,
-} from '../ui/dia-escuchado.js?v=392';
-import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=392';
-import { fmtDia } from '../util/fecha.js?v=392';
-import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=392';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=392';
-import { prefKey, migratePrefKey } from '../storage.js?v=392';
-import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=392';
-import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=392';
+} from '../ui/dia-escuchado.js?v=393';
+import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=393';
+import { fmtDia } from '../util/fecha.js?v=393';
+import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=393';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=393';
+import { prefKey, migratePrefKey } from '../storage.js?v=393';
+import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=393';
+import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=393';
 
 const PREF_ANIO = 'fonoteca_calendario_anio_v1';
 
@@ -352,7 +352,7 @@ function abrirDia(i, ruta) {
             ? 'No hay nada que detallar: ese día no sonó ninguna canción.'
             : 'Los minutos de este día salen del historial horneado, pero <strong>qué</strong> sonó vive solo en tu navegador y todavía no está cargado.'}</p>
          ${nadaSono ? '' : `
-         <p class="cal-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador y nunca sale de tu ordenador.</p>
+         <p class="cal-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador, y solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».</p>
          <button class="btn btn-primary btn-sm" data-cal-cargar>Cargar el detalle por día desde tu export</button>
          ${importCompletoBloqueado ? '' : '<button class="btn btn-secondary btn-sm" data-cal-import-completo>Importar mi historial entero</button>'}`}
        </div>`

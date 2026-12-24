@@ -52,7 +52,13 @@ const afirmar = (c, msg) => { if (!c) throw new Error(msg); };
 // Los textos, escritos a mano (no se importan de la app: el banco no puede darle la razón a la app con sus propios textos).
 const T = {
   NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.',
-  PARA_CARGAR: 'Para cargarla, usa «Importar todo» con el archivo.',
+  PARA_CARGAR: 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.',   // T157
+  SIN_UNIR: 'Este navegador todavía no se guarda solo. Si ya tienes una copia, tráela; si no, guarda la primera.',
+  UNIDO: /^Se guarda sola, como mucho una vez al día\. Al día el .+\.$/,
+  VISTA: /^Hay una copia más nueva, de otro navegador \(.+\): tráela y esta volverá a guardarse sola\.$/,
+  FALTA: /^La copia del .+ tiene cosas que aquí faltan\. Tráela primero: no borra nada, y después ya podrás guardar\.$/,
+  TOAST: 'Hay una copia más nueva en la nube, de otro navegador. Tráela desde el ⚙ del Dashboard → «Nube…».',
+  ME_GUSTA: 'Tus 40 me gusta también vuelven: este navegador no tiene ninguno.',
   PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).',
   RED: 'No se ha podido hablar con tu Worker.',
   SECRETO: 'No se ha subido la copia: llevaba un dato de tu sesión de Spotify, y eso no puede salir del navegador.',
@@ -66,7 +72,8 @@ async function worker() {
   return W.default;
 }
 const envs = {};
-const envDe = (marco) => (envs[marco] ??= { COPIAS: crearKV({ listaAtrasada: marco === 'h' ? 2 : 0 }), FIRMA, PERMITIDOS: UID_A, ORIGENES: `${ORIGENES_FIJOS},${location.origin}` });
+const nubeDe = {};                           // (T157) dos marcos con la misma nube: { marco: nombre de la nube }
+const envDe = (nombre, marco = nubeDe[nombre] ?? nombre) => (envs[marco] ??= { COPIAS: crearKV({ listaAtrasada: marco === 'h' ? 2 : 0 }), FIRMA, PERMITIDOS: UID_A, ORIGENES: `${ORIGENES_FIJOS},${location.origin}` });
 const identidad = { c: UID_FUERA };          // con qué id contesta el /me del Worker en cada marco
 const fallo = {};                            // '500' | 'rechazo' | 'html' en el PUT de ese marco
 const spotifyDelWorker = [];                 // cada GET /v1/me que hizo el Worker
@@ -148,7 +155,56 @@ const delWorker = (f, desde) => win(f).__red.slice(desde).filter((l) => l.donde 
 const aSpotify = (f, desde) => win(f).__red.slice(desde).filter((l) => l.donde === 'spotify').map((l) => `${l.metodo} ${l.ruta}`);
 const preflights = (f, desde) => win(f).__red.slice(desde).filter((l) => l.donde === 'preflight').length;
 const lsNube = () => Object.fromEntries(Object.keys(localStorage).filter((k) => k.startsWith('fonoteca_nube_')).map((k) => [k, localStorage.getItem(k)]));
-const sinFecha = (texto) => { const o = JSON.parse(texto); delete o._exportedAt; return JSON.stringify(o); };
+// ── T157: lo que se guarda solo y lo que se trae ────────────────────────────
+const BASE_KEY = `fonoteca_nube_base_v1__${UID_A}`, OCULTOS = `discover_ocultos__${UID_A}`;
+const HORA = 3600000;
+const reloj = (ms) => new Promise((r) => setTimeout(r, ms));
+const baseNube = () => JSON.parse(localStorage.getItem(BASE_KEY) || 'null');
+const cambiarBase = (c) => localStorage.setItem(BASE_KEY, JSON.stringify({ ...baseNube(), ...c }));
+const lineasSola = (f) => (visible($(f, '#nube-sola')) ? $$(f, '#nube-sola p').map((p) => p.textContent.trim()) : []);
+const agregarOculto = (x) => localStorage.setItem(OCULTOS, JSON.stringify([...JSON.parse(localStorage.getItem(OCULTOS) || '[]'), x]));
+const cuantas = (l, que) => l.filter((x) => x === que).length;
+/** Un marco nuevo sobre la nube de otro: `recarga` (lo que dejó el anterior) o `vacio` (el otro navegador). */
+async function marcoEn(nombre, nube, como) {
+  nubeDe[nombre] = nube;
+  const f = abrirMarco(nombre, { extra: como === 'recarga' ? '&conservar=1' : '&perfil=vacio' });
+  await arrancado(f);
+  return f;
+}
+/** Lo que entra en la copia de este navegador, clave por clave, más los me gusta. */
+async function volcar() {
+  const C = await import('/js/util/copia-completa.js');
+  const out = {};
+  for (const k of Object.keys(localStorage)) if (C.entradaDe('ls', k)?.entra) out[`ls:${k}`] = localStorage.getItem(k);
+  const [claves, valores] = await anclar(new Promise((res, rej) => {
+    const r = indexedDB.open('spotify-tools', 1);
+    r.onerror = () => rej(r.error);
+    r.onsuccess = () => {
+      const t = r.result.transaction('kv').objectStore('kv'), a = t.getAllKeys(), b = t.getAll();
+      b.onsuccess = () => { r.result.close(); res([a.result, b.result]); };
+      b.onerror = () => rej(b.error);
+    };
+  }), { vueltas: VUELTAS });
+  claves.forEach((k, i) => { if (k === 'all_liked_tracks') out.likes = C.serializar(valores[i].value); else if (C.entradaDe('idb', k)?.entra) out[`idb:${k}`] = C.serializar(valores[i]); });
+  return out;
+}
+/** «Traer la última copia» hasta la recarga. Devuelve la línea de los me gusta de la confirmación. */
+async function traer(f) {
+  afirmar($(f, '#nube-traer'), `${f.dataset.marco}: no hay botón «Traer la última copia» (#nube-traer)`);
+  $(f, '#nube-traer').click();
+  await esperarReal(() => $(f, '.import-todo-clases') || $(f, '#nube-msg')?.dataset.tipo === 'error', { que: `${f.dataset.marco}: la confirmación de traer`, vueltas: VUELTAS * 2 });
+  afirmar($(f, '.import-todo-clases'), `${f.dataset.marco}: traer dio error («${msg(f)}»)`);
+  afirmar(!$(f, '#nube-modal'), `${f.dataset.marco}: «Nube…» se cierra`);
+  const nota = $(f, '.import-todo-nota')?.textContent.trim() || '';
+  $(f, '#modal-confirm').click();
+  await esperarReal(() => /Copia importada/.test($(f, '.modal h2')?.textContent || ''), { que: `${f.dataset.marco}: «Copia importada»`, vueltas: VUELTAS * 2 });
+  $(f, '#modal-confirm').click();
+  await esperarReal(() => { try { return win(f).__recargado; } catch { return false; } }, { que: `${f.dataset.marco}: la recarga`, vueltas: VUELTAS });
+  return nota;
+}
+// (T157) Tampoco `_censo.fuera`, cuántas claves quedaron afuera: guardar anota la base (`fonoteca_nube_base_v1`), que no entra, y el
+// «Exportar todo» de después cuenta una más.
+const sinFecha = (texto) => { const o = JSON.parse(texto); delete o._exportedAt; delete o._censo.fuera; return JSON.stringify(o); };
 const gunzip = async (bytes) => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 const gzip = async (texto) => new Uint8Array(await new Response(new Blob([texto]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 
@@ -237,7 +293,8 @@ try {
       const n2 = win(f).__red.length;
       await guardar(f, { dobleClic: true });
       const w2 = delWorker(f, n2);
-      afirmar(JSON.stringify(w2) === JSON.stringify(['PUT /copias']), `«Guardar» con doble clic = 1 PUT (${w2.join(', ')})`);
+      // T157: antes de guardar se mira si este navegador contiene la última copia (la nube está vacía: 1 GET y nada más).
+      afirmar(JSON.stringify(w2) === JSON.stringify(['GET /copias', 'PUT /copias']), `«Guardar» con doble clic = 1 GET y 1 PUT (${w2.join(', ')})`);
       afirmar(/^Copia guardada/.test(msg(f)) && $(f, '#nube-msg').dataset.tipo === 'ok', `el mensaje de guardada («${msg(f)}»)`);
       afirmar(aSpotify(f, n2).length === 0, 'guardar: 0 a Spotify');
       const kv = envDe('b').COPIAS;
@@ -295,9 +352,11 @@ try {
       const n0 = win(f).__red.length;
       await guardar(f);
       afirmar(msg(f) === T.SECRETO && $(f, '#nube-msg').dataset.tipo === 'error', `el porqué en pantalla («${msg(f)}»)`);
-      afirmar(delWorker(f, n0).length === 0 && win(f).__red.slice(n0).length === 0, `🔴 0 PUT y ninguna petición (${win(f).__red.slice(n0).map((l) => `${l.donde} ${l.metodo} ${l.ruta}`).join(', ') || '0'})`);
+      // T157: la regla mira la lista antes de hacer la copia; de la copia no sale nada.
+      const lineas = win(f).__red.slice(n0).filter((l) => l.donde !== 'preflight').map((l) => `${l.donde} ${l.metodo} ${l.ruta}`);
+      afirmar(JSON.stringify(lineas) === JSON.stringify(['worker GET /copias']), `🔴 0 PUT y nada más que la lista (${lineas.join(', ') || '0'})`);
       afirmar(envDe('d').COPIAS.datos.size === 0, 'el KV sigue vacío');
-      datos.D = `«${msg(f)}», 0 peticiones`;
+      datos.D = `«${msg(f)}», 0 PUT`;
     });
 
     // ── E ─────────────────────────────────────────────────────────────────────
@@ -428,6 +487,15 @@ try {
         afirmar($(f, '#nube-msg').dataset.tipo === 'error', `G ${ancho}: el error se ve`);
         desborde('con un error');
         await contraste('con un error');
+        // T157: las líneas de lo automático más largas, la copia más nueva y el último fallo.
+        cambiarBase({ vista: new Date(Date.now() + 60000).toISOString(), fallo: { cuando: Date.now(), texto: T.RED } });
+        $(f, '#modal-confirm').click();
+        await esperarReal(() => !$(f, '#nube-modal'), { que: `G ${ancho}: cerrar`, vueltas: VUELTAS });
+        await abrirModal(f);
+        const lineas = lineasSola(f);
+        afirmar(lineas.length === 2 && T.VISTA.test(lineas[0]) && lineas[1] === `El último intento no salió: ${T.RED}`, `G ${ancho}: las dos líneas (${lineas.join(' | ')})`);
+        desborde('con las líneas de lo automático');
+        await contraste('con las líneas de lo automático');
       }
       afirmar(fallos.length === 0, fallos.join(' · '));
       datos.G = `${medidas.join(' · ')} · ${anchos.join(' · ')}`;
@@ -436,7 +504,9 @@ try {
     // ── H ─────────────────────────────────────────────────────────────────────
     await puerta('H', async () => {
       const kv = envDe('h').COPIAS;
-      const viejas = [['2026-11-01T10:00:00.000Z', '{"copia":"vieja inventada 1","n":1}'], ['2026-11-02T10:00:00.000Z', '{"copia":"vieja inventada 2","n":2}']];
+      // T157: son copias de verdad, vacías (este navegador las contiene): con otra cosa, la regla no dejaría guardar.
+      const vieja = (n) => JSON.stringify({ _format: 'spotify-tools-data', _version: 3, _exportedAt: `2026-11-0${n}T10:00:00.000Z`, spotifyUserId: UID_A, _likesSource: 'empty', likes: { totalAtExport: 0, items: [] }, tags: { entries: {} }, _config: {}, _leeme: {}, navegador: { idb: {}, localStorage: {} }, _censo: { version: 'inventada', clases: { idb: {}, localStorage: {} }, fuera: 0, deOtroUsuario: 0, sinCensar: [] }, _errores: [], n });
+      const viejas = [['2026-11-01T10:00:00.000Z', vieja(1)], ['2026-11-02T10:00:00.000Z', vieja(2)]];
       for (const [fecha, texto] of viejas) { const b = await anclar(gzip(texto), { vueltas: VUELTAS }); kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } }); }
       const f = abrirMarco('h');
       await arrancado(f);
@@ -467,6 +537,135 @@ try {
       await esperarReal(() => $$(f, '#nube-lista .nube-copia').length === 3, { que: 'H: la segunda lista, con las 3', vueltas: VUELTAS });
       afirmar(!T.TODAVIA.test($(f, '#nube-lista').textContent), 'en la segunda lectura ya aparece y el aviso se fue');
       datos.H = `aviso «${aviso}» · ${bajadas.join(' · ')} · la segunda lectura trae las 3`;
+    });
+
+    // ── I (T157) ──────────────────────────────────────────────────────────────
+    await puerta('I', async () => {
+      let f = abrirMarco('i');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      afirmar(JSON.stringify(lineasSola(f)) === JSON.stringify([T.SIN_UNIR]), `sin unir, lo dice (${lineasSola(f).join(' | ') || 'ninguna línea'})`);
+      await quieto();
+      let n = win(f).__red.length;
+      await reloj(120000);
+      afirmar(delWorker(f, n).length === 0 && aSpotify(f, n).length === 0, `sin unir, 2 minutos: 0 al Worker y 0 a Spotify (${[...delWorker(f, n), ...aSpotify(f, n)].join(', ')})`);
+      await guardar(f);
+      afirmar(lineasSola(f).length === 1 && T.UNIDO.test(lineasSola(f)[0]), `unido al guardar (${lineasSola(f).join(' | ')})`);
+      // Unido, con algo cambiado y la última hace 21 h: solo.
+      cambiarBase({ alDia: Date.now() - 21 * HORA });
+      agregarOculto('disco nuevo||artista inventado');
+      f = await marcoEn('i2', 'i', 'recarga');
+      await quieto();
+      n = win(f).__red.length;
+      await reloj(65000);
+      await esperarReal(() => Date.now() - baseNube().alDia < HORA, { que: 'I: que se guarde sola', vueltas: VUELTAS });
+      const w1 = delWorker(f, n), s1 = aSpotify(f, n);
+      afirmar(JSON.stringify(w1) === JSON.stringify(['GET /copias', 'PUT /copias']) && s1.length === 0, `🔴 sola: 1 GET y 1 PUT, 0 a Spotify (${[...w1, ...s1].join(', ')})`);
+      afirmar(!$$(f, '.toast').length, 'sin toast');
+      f = await marcoEn('i3', 'i', 'recarga');
+      await quieto();
+      n = win(f).__red.length;
+      await reloj(75000);
+      // El ciclo se carga con `import()`, red de verdad: el reloj virtual puede ganarle. Se espera el GET, y después un rato más.
+      await esperarReal(() => delWorker(f, n).length > 0, { que: 'I: el GET de la recarga', vueltas: VUELTAS });
+      await quieto(80);
+      await reloj(5000);
+      const w2 = delWorker(f, n), s2 = aSpotify(f, n);
+      afirmar(JSON.stringify(w2) === JSON.stringify(['GET /copias']) && s2.length === 0, `recargar: 1 GET y 0 PUT (${[...w2, ...s2].join(', ')})`);
+      datos.I = `sin unir, 0 · con cambios y 21 h, ${w1.join(' + ')} · recargar, ${w2.join(' + ')} · a Spotify, 0`;
+    });
+
+    // ── J (T157) ──────────────────────────────────────────────────────────────
+    await puerta('J', async () => {
+      let f = abrirMarco('j');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      const primero = await volcar();
+      const kv = envDe('j').COPIAS, antes = [...kv.datos.keys()].join();
+      afirmar(kv.datos.size === 1 && primero.likes, `el primero guardó («${msg(f)}»)`);
+      f = await marcoEn('j2', 'j', 'vacio');
+      await abrirModal(f);
+      await conectar(f);
+      const n = win(f).__red.length, red = win(f).__red;
+      const nota = await traer(f);
+      afirmar(nota === T.ME_GUSTA, `la confirmación dice que vuelven los me gusta («${nota}»)`);
+      const segundo = await volcar();
+      // Las trampas de la siembra son de otro usuario: esas no viajan.
+      const distintas = Object.keys(primero).filter((k) => !k.includes('usuario-otro-inventado') && primero[k] !== segundo[k]);
+      afirmar(!Object.keys(segundo).some((k) => k.includes('usuario-otro-inventado')), 'nada de otro usuario viajó');
+      afirmar(distintas.length === 0, `🔴 cada clave que entra, igual a la del primero: ${distintas.length} distintas (${distintas.slice(0, 5).join(', ')})`);
+      const pedidas = red.slice(n).filter((l) => l.donde === 'worker' || l.donde === 'spotify').map((l) => `${l.metodo} ${l.ruta}`);
+      afirmar(!pedidas.some((r) => r.includes('/me/tracks')) && cuantas(pedidas, 'PUT /copias') === 0, `traer: 0 /me/tracks y 0 PUT (${pedidas.join(', ')})`);
+      f = await marcoEn('j3', 'j', 'recarga');
+      await abrirModal(f);
+      afirmar(T.UNIDO.test(lineasSola(f)[0]), `después de recargar, unido (${lineasSola(f).join(' | ')})`);
+      const paginas = aSpotify(f, 0).filter((r) => r.startsWith('GET /me/tracks'));
+      afirmar(paginas.length === 0, `🔴 después de recargar, 0 /me/tracks (${paginas.join(', ')})`);
+      afirmar([...kv.datos.keys()].join() === antes, 'la nube sigue igual');
+      datos.J = `${Object.keys(primero).length} claves iguales, los me gusta también · traer: ${pedidas.map((r) => r.replace(/\/copias\/.+/, '/copias/<fecha>')).join(' + ')}`;
+    });
+
+    // ── K (T157) ──────────────────────────────────────────────────────────────
+    await puerta('K', async () => {
+      let f = abrirMarco('k');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      f = await marcoEn('k2', 'k', 'vacio');
+      await abrirModal(f);
+      await conectar(f);
+      let n = win(f).__red.length;
+      await guardar(f);
+      afirmar(T.FALTA.test(msg(f)) && $(f, '#nube-msg').dataset.tipo === 'error', `vacío y sin traer: el texto («${msg(f)}»)`);
+      afirmar(cuantas(delWorker(f, n), 'PUT /copias') === 0 && envDe('k').COPIAS.datos.size === 1, `🔴 0 PUT (${delWorker(f, n).join(', ')})`);
+      const texto = msg(f);
+      await traer(f);
+      f = await marcoEn('k3', 'k', 'recarga');
+      await abrirModal(f);
+      n = win(f).__red.length;
+      await guardar(f);
+      const w = delWorker(f, n);
+      afirmar(/^Copia guardada/.test(msg(f)) && cuantas(w, 'PUT /copias') === 1, `después de traer, 1 PUT (${w.join(', ')}; «${msg(f)}»)`);
+      datos.K = `«${texto}» · después de traer: ${w.join(' + ')}`;
+    });
+
+    // ── L (T157) ──────────────────────────────────────────────────────────────
+    await puerta('L', async () => {
+      let f = abrirMarco('l');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      const kv = envDe('l').COPIAS;
+      const c = JSON.parse(await anclar(gunzip([...kv.datos.values()][0].bytes), { vueltas: VUELTAS }));
+      c.navegador.localStorage[OCULTOS] = JSON.stringify([...JSON.parse(c.navegador.localStorage[OCULTOS]), 'del otro navegador||artista inventado']);
+      const b = await anclar(gzip(JSON.stringify(c)), { vueltas: VUELTAS }), fecha = new Date().toISOString();
+      kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } });
+      cambiarBase({ alDia: Date.now() - 21 * HORA });
+      f = await marcoEn('l2', 'l', 'recarga');
+      await quieto();
+      let n = win(f).__red.length;
+      await reloj(61000);
+      await esperarReal(() => $$(f, '.toast').some((t) => t.textContent.includes(T.TOAST)), { que: 'L: el aviso de la copia más nueva', vueltas: VUELTAS });
+      afirmar(cuantas(delWorker(f, n), 'PUT /copias') === 0 && kv.datos.size === 2, `0 PUT (${delWorker(f, n).join(', ')})`);
+      await abrirModal(f);
+      afirmar(lineasSola(f).length === 1 && T.VISTA.test(lineasSola(f)[0]), `la línea (${lineasSola(f).join(' | ')})`);
+      const linea = lineasSola(f)[0];
+      await traer(f);
+      afirmar(JSON.parse(localStorage.getItem(OCULTOS)).includes('del otro navegador||artista inventado'), 'lo del otro llegó');
+      cambiarBase({ alDia: Date.now() - 21 * HORA });
+      agregarOculto('otro más||artista inventado');
+      f = await marcoEn('l3', 'l', 'recarga');
+      await quieto();
+      n = win(f).__red.length;
+      await reloj(65000);
+      await esperarReal(() => Date.now() - baseNube().alDia < HORA, { que: 'L: que vuelva a guardarse sola', vueltas: VUELTAS });
+      afirmar(JSON.stringify(delWorker(f, n)) === JSON.stringify(['GET /copias', 'PUT /copias']), `y vuelve a guardarse sola (${delWorker(f, n).join(', ')})`);
+      datos.L = `«${linea}» · se trae y vuelve a guardarse`;
     });
 
     cerrarMarco();

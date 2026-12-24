@@ -185,7 +185,8 @@ console.log('· el censo');
 console.log('· el modal del resultado');
 {
   const dash = sinComentarios(fuente('src/js/features/dashboard.js'));
-  const handler = (dash.match(/async function handleImportTodo\([\s\S]*?\n}\n/) || [''])[0];
+  // T157: el cuerpo, desde que tiene el texto, vive en `cargarCopia()`: se miran las dos.
+  const handler = ['handleImportTodo', 'cargarCopia'].map((f) => (dash.match(new RegExp(`async function ${f}\\([\\s\\S]*?\\n}\\n`)) || [''])[0]).join('\n');
   const resultado = (handler.match(/await alertModal\('Copia importada'[\s\S]*?\}\);\s*location\.reload\(\);/) || [''])[0];
   ok(resultado.length > 100, 'el modal «Copia importada» va seguido de `location.reload()` sin condición');
   ok(/confirmText: 'Recargar ahora', cancelText: null/.test(resultado) && !/Cerrar/.test(resultado), 'un único botón, «Recargar ahora»: sin «Cerrar» (`cancelText: null`)');

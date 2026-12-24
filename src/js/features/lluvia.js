@@ -163,7 +163,7 @@ export function panelDelDia(fila, detalle) {
   } else if (!detalle) {
     caso = 'sin-detalle';
     cuerpo = `${parrafo(TEXTO_SIN_DETALLE)}
-      <p class="lluvia-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador y nunca sale de tu ordenador.</p>
+      <p class="lluvia-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador, y solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».</p>
       ${BOTON_CARGAR}`;
   } else if (!detalle.diasLocal || typeof detalle.diasLocal !== 'object') {
     caso = 'version-anterior';

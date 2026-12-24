@@ -82,7 +82,8 @@ await api.getCurrentUserId();
 
 // ── El `handleImportTodo` REAL, sacado del fuente ───────────────────────────────────────────────────
 const dash = fuente('src/js/features/dashboard.js');
-const textoHandler = (dash.match(/async function handleImportTodo\(e\) \{[\s\S]*?\n}\n/) || [''])[0];
+// T157: desde que tiene el texto, el cuerpo vive en `cargarCopia()` (lo comparte «Traer la última copia»): se sacan las dos.
+const textoHandler = ['handleImportTodo', 'cargarCopia'].map((f) => (dash.match(new RegExp(`async function ${f}\\([^\\n]*\\{\\n[\\s\\S]*?\\n}\\n`)) || [''])[0]).join('\n');
 const textoOcultos = (dash.match(/const OCULTOS_CUANDO = '[^\n]*';/) || [''])[0];
 ok(textoHandler.length > 500 && textoOcultos.length > 50, '`handleImportTodo` y `OCULTOS_CUANDO` se encuentran en dashboard.js');
 const DEPS = ['importarCopiaCompleta', 'aplicarPlan', 'alertModal', 'infoModal', 'showToast', 'showProgress', 'hideProgress',

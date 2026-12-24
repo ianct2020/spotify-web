@@ -33,19 +33,19 @@
 
 import {
   loadDaysLocal, loadDays, isOwner, hasLocalHistory, identidadSinConfirmar, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml,
-} from './history-data.js?v=392';
-import { LLUVIA_VERSION } from '../history-keys.js?v=392';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=392';
-import { openModal, closeModal } from '../ui/modal-stack.js?v=392';
-import { armarDia, temasConVeces, listasDelDiaHtml, conectarListasDelDia } from '../ui/dia-escuchado.js?v=392';
-import { importarSoloElDetalle } from './import-history.js?v=392';
-import { fmtDia } from '../util/fecha.js?v=392';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=392';
+} from './history-data.js?v=393';
+import { LLUVIA_VERSION } from '../history-keys.js?v=393';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=393';
+import { openModal, closeModal } from '../ui/modal-stack.js?v=393';
+import { armarDia, temasConVeces, listasDelDiaHtml, conectarListasDelDia } from '../ui/dia-escuchado.js?v=393';
+import { importarSoloElDetalle } from './import-history.js?v=393';
+import { fmtDia } from '../util/fecha.js?v=393';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=393';
 import {
   validarLluvia, diasLocalesValidos, filasDeLaVentana, resumir, porAnio, masLluviosos, lineaVentana,
   lineaRecorte, lineaAnios, FRASE_NO_CAUSA, textoMinutos, textoMm, textoPct, trozosAtribucion,
   diasConLluvia, DE_A,
-} from '../util/lluvia.js?v=392';
+} from '../util/lluvia.js?v=393';
 
 const num = (n) => Number(n).toLocaleString('es-ES');
 const SIN_ARCHIVO = 'La lluvia se cruza con el historial que está guardado en la app, y el tuyo no lo está.';
@@ -163,7 +163,7 @@ export function panelDelDia(fila, detalle) {
   } else if (!detalle) {
     caso = 'sin-detalle';
     cuerpo = `${parrafo(TEXTO_SIN_DETALLE)}
-      <p class="lluvia-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador y nunca sale de tu ordenador.</p>
+      <p class="lluvia-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador, y solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».</p>
       ${BOTON_CARGAR}`;
   } else if (!detalle.diasLocal || typeof detalle.diasLocal !== 'object') {
     caso = 'version-anterior';

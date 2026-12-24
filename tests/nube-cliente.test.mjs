@@ -147,7 +147,8 @@ decir('· util/nube.js');
   const d = new Date(2026, 10, 2, 23, 59);
   ok(N.nombreDeCopia(d.toISOString()) === C.nombreArchivo(d) && N.nombreDeCopia(d.toISOString()) === 'fonoteca-copia-2026-11-02.json', `nombreDeCopia = el nombre de «Exportar todo» con la fecha local de la copia (${N.nombreDeCopia(d.toISOString())})`);
   ok(N.TEXTOS.NOTA === 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.', 'la nota de lo que lleva');
-  ok(N.TEXTOS.PARA_CARGAR === 'Para cargarla, usa «Importar todo» con el archivo.', 'la línea de «Importar todo»');
+  // T157: la última se trae con su botón; el archivo queda para una anterior.
+  ok(N.TEXTOS.PARA_CARGAR === 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.','la línea de «Importar todo»');
   ok(N.TEXTOS.RED === 'No se ha podido hablar con tu Worker.', 'el texto de sin red');
   ok(N.TEXTOS.PERMITIDOS === 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).', 'el texto del 403');
   ok(N.TEXTOS.CADUCADA === 'La conexión con tu Worker ha caducado: vuelve a conectar.', 'el texto del 401');
@@ -161,7 +162,8 @@ decir('· util/nube.js');
 decir('· las dos filas del CENSO');
 {
   // T156: la fecha sube con las tres filas de `#billboard` (era '2026-11-06').
-  ok(C.CENSO_VERSION === '2026-12-23', `CENSO_VERSION = '2026-12-23' (${C.CENSO_VERSION})`);
+  // T157: + la fila de la base de la nube (`fonoteca_nube_base_v1`). La «b»: el mismo día que la versión de la T156.
+  ok(C.CENSO_VERSION === '2026-12-23b', `CENSO_VERSION = '2026-12-23b' (${C.CENSO_VERSION})`);
   const url = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_url_v1');
   const tok = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_token_v1');
   ok(url.length === 1 && url[0].donde === 'ls' && url[0].clase === 'preferencia' && url[0].entra === true && url[0].porUsuario === 'pref' && url[0].fusion === 'la tuya gana', `la dirección: preferencia, entra, prefKey, «la tuya gana» (${JSON.stringify(url[0] && { clase: url[0].clase, entra: url[0].entra, porUsuario: url[0].porUsuario, fusion: url[0].fusion })})`);
@@ -355,7 +357,8 @@ decir('· la lectura estática');
   ok(/const claveUrl = \(\) => prefKey\(NUBE_URL_KEY\)/.test(src) && /const claveToken = \(\) => prefKey\(NUBE_TOKEN_KEY\)/.test(src), 'claveUrl() y claveToken() son prefKey() de las dos claves');
   ok(!/sessionStorage/.test(src), 'ni sessionStorage');
   const dash = readFileSync(join(raiz, 'src/js/features/dashboard.js'), 'utf8');
-  const importados = (dash.match(/import\s*\{([^}]*)\}\s*from\s*'\.\.\/api\/nube\.js'/)?.[1] || '').split(',').map((s) => s.trim().split(/\s+as\s+/).pop()).filter(Boolean);
+  // T157: «Guardar» y «Traer» vienen de `api/nube-auto.js`; abrir el Dashboard tampoco puede llamarlos.
+  const importados = ['nube', 'nube-auto'].flatMap((m) => (dash.match(new RegExp(`import\\s*\\{([^}]*)\\}\\s*from\\s*'\\.\\./api/${m}\\.js'`))?.[1] || '').split(',').map((s) => s.trim().split(/\s+as\s+/).pop()).filter(Boolean));
   ok(importados.length > 0, `dashboard.js importa de api/nube.js (${importados.join(', ')})`);
   const i0 = dash.indexOf('export function render(container)');
   let prof = 0, i = dash.indexOf('{', i0), j = i;

@@ -22,7 +22,9 @@
 //   ?modo=a              la puerta A, sola: cuenta abrir el Dashboard y abrir «Nube…» y avisa por `postMessage` (sirve
 //                        también desde OTRO origen, el de la versión vieja: `&base=` de la madre)
 //   ?tamano=ian          el perfil del tamaño de Ian (SEMBRADO, inventado)
-//   ?foto=sin|conectado|lista|error&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
+//   ?conservar=1         (tanda 157) una recarga de verdad: arranca la app sobre lo que dejó el marco anterior, sin sembrar
+//   ?perfil=vacio        (tanda 157) el otro navegador: la misma cuenta y nada más
+//   ?foto=sin|conectado|lista|error|unido|traer&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
 //                        con su KV doblado, deja el modal en ese estado y marca `data-foto="listo"`
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
@@ -34,6 +36,7 @@ const MARCO = q.get('marco') || 'suelto';
 const MODO = q.get('modo') || '';
 const FOTO = q.get('foto') || '';
 const IAN = q.get('tamano') === 'ian';
+const CONSERVAR = q.get('conservar') === '1', VACIO = q.get('perfil') === 'vacio';
 const $ = (s, r = document) => r.querySelector(s);
 
 window.__errores = [];
@@ -96,9 +99,11 @@ async function alWorker(abs, metodo, opciones) {
 }
 
 async function arrancar() {
-  // Vaciar lo que dejó otro marco del mismo origen.
-  localStorage.clear();
-  await anclar(idbHacer((s) => s.clear()), { vueltas: 20000 });
+  // Vaciar lo que dejó otro marco del mismo origen (salvo en una «recarga»: `conservar=1`, tanda 157).
+  if (!CONSERVAR) {
+    localStorage.clear();
+    await anclar(idbHacer((s) => s.clear()), { vueltas: 20000 });
+  }
 
   const sim = instalarRedSimulada();
   window.__sim = sim;
@@ -124,7 +129,10 @@ async function arrancar() {
 
   // El perfil: el sembrado del banco `copia-completa`, para «usuario-a».
   const C = await import('/js/util/copia-completa.js');
-  const { idbPares, lsPares } = sembrarPerfil({ C, uid: UID_A, otro: 'usuario-otro-inventado', ian: IAN });
+  const { idbPares, lsPares } = CONSERVAR || VACIO ? { idbPares: [], lsPares: [] } : sembrarPerfil({ C, uid: UID_A, otro: 'usuario-otro-inventado', ian: IAN });
+  // (tanda 157) La siembra le pone a esta base una forma inventada, y el import (con razón) no la deja entrar: va una de verdad.
+  const disco = idbPares.find(([k]) => k === 'discover_disco_base_v1_muestra');
+  if (disco) disco[1] = { value: { fuente: 'nativo', cortada: false, items: [{ id: 'r'.repeat(22), name: 'Lanzamiento inventado', album_type: 'album', release_date: '2020-01-01', total_tracks: 9, images: [], artists: [] }], reciente: 1 }, storedAt: 1, expiry: null };
   // La siembra pone una clave por fila del CENSO, también la dirección del Worker (`fonoteca_nube_url_v1`, con un valor
   // inventado que no es una dirección): el caso arranca SIN dirección, así que esa no se escribe.
   for (const [k, v] of lsPares) if (!k.startsWith('fonoteca_nube_')) localStorage.setItem(k, v);
@@ -225,6 +233,17 @@ if (window.name === MARCA) {
         window.__falloPut = '500';
         $('#nube-guardar').click();
         await esperarReal(() => $('#nube-msg')?.dataset.tipo === 'error' && !$('#nube-guardar').disabled, { que: 'el error', vueltas: 40000 });
+      }
+      if (FOTO === 'unido' || FOTO === 'traer') {
+        $('#nube-guardar').click();
+        await esperarReal(() => /guardada/.test($('#nube-msg')?.textContent || '') && !$('#nube-guardar').disabled, { que: 'guardada', vueltas: 40000 });
+      }
+      if (FOTO === 'traer') {
+        // El otro navegador: sin nada de lo que trae la copia.
+        await anclar(idbHacer((s) => s.clear()), { vueltas: 20000 });
+        for (const k of Object.keys(localStorage)) if (!/^(sp_|fonoteca_)/.test(k)) localStorage.removeItem(k);
+        $('#nube-traer').click();
+        await esperarReal(() => $('.import-todo-clases'), { que: 'la confirmación', vueltas: 40000 });
       }
       await quieto(10);
       document.documentElement.dataset.foto = 'listo';

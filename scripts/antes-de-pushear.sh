@@ -236,6 +236,8 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # /sesion + 1 GET /v1/me del Worker; guardar (doble clic) = 1 PUT; ver y bajar = 1 GET cada uno, y lo bajado = «Exportar todo»;
 # 403, secreto (0 PUT), 500/rechazo/HTML (nunca «guardada»), «Cerrar sesión» (el token se va, la dirección queda), contraste en
 # los cuatro presets y sin desborde a 1366×591 y 390×844, y la lista de KV atrasada. Con preflight y CORS como el navegador.
+# v=393 (tanda 157) le suma I a L: sin unir, 0 peticiones; unido, se guarda sola (1 GET y 1 PUT) y al recargar 1 GET; traer desde
+# otro navegador deja cada clave igual; el navegador vacío NO puede guardar encima; y la copia más nueva de otro navegador.
 for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes billboard nube; do
   if node scripts/correr-banco.mjs "$B" 2>&1 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -eq 0 ]; then
     ok "banco $B en verde"

@@ -333,6 +333,7 @@ function showRateLimitScreen() {
         const profile = await res.json();
         await revisarCambioDeUsuario(profile.id);
         showApp(profile);
+        arrancarNube(profile.id);
       } else {
         const text = await res.text().catch(() => '');
         statusEl.textContent = `Error ${res.status}: ${text.slice(0, 100)}`;
@@ -343,6 +344,16 @@ function showRateLimitScreen() {
       retryBtn.disabled = false;
     }
   };
+}
+
+// (tanda 157) La copia en la nube se guarda sola: una vuelta a los 60 s de arrancar y otra cada 30 minutos, con la página
+// desocupada. Qué se hace (en un navegador sin unir, nada: 0 peticiones) lo decide `api/nube-auto.js`, que se carga recién ahí.
+// 🔴 Solo con `/me` contestado: en el modo degradado no se sabe de verdad de quién es la sesión, y no se arranca.
+const NUBE_PRIMERA_MS = 60 * 1000, NUBE_CADA_MS = 30 * 60 * 1000;
+function arrancarNube(uid) {
+  const vuelta = () => import('./api/nube-auto.js').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
+  const desocupada = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(vuelta, { timeout: 10000 }) : vuelta());
+  setTimeout(() => { desocupada(); setInterval(desocupada, NUBE_CADA_MS); }, NUBE_PRIMERA_MS);
 }
 
 async function init() {
@@ -395,6 +406,7 @@ async function init() {
     // (0 peticiones nuevas; no memoiza `getCurrentUserId()`). Nunca tira. Ver `revisarCambioDeUsuario` en api.js.
     await revisarCambioDeUsuario(profile.id);
     showApp(profile);
+    arrancarNube(profile.id);
   } catch (e) {
     console.error('Failed to load profile:', e);
     document.getElementById('app').innerHTML = `

@@ -506,7 +506,8 @@ console.log('· lectura estática');
   const lectura = (b) => (b.match(/leerNavegador\(\{[\s\S]*?\}\)/) || [''])[0];
   ok(lectura(cuerpo('leerParaImportar')).length > 50 && lectura(cuerpo('leerParaImportar')) === lectura(cuerpo('exportarCopiaCompleta')), 'lee con las MISMAS lecturas que exportarCopiaCompleta, letra por letra');
   const dash = sinComentarios(fuente('src/js/features/dashboard.js'));
-  const handler = cuerpo('handleImportTodo', dash);
+  // T157: el cuerpo, desde que tiene el texto, vive en `cargarCopia()`: se miran las dos.
+  const handler = `${cuerpo('handleImportTodo', dash)}\n${cuerpo('cargarCopia', dash)}`;
   ok(handler.length > 200 && !/setItem\(|removeItem\(|\bidb\w*\(|importAllData/.test(handler), 'el handler no escribe por su cuenta (todo pasa por aplicarPlan)');
   ok(/if \(!ok\) return;/.test(handler) && handler.indexOf('if (!ok) return;') < handler.indexOf('aplicarPlan('), '«Cancelar» vuelve antes de aplicarPlan: 0 escrituras');
   // (v=335, tanda 80) Hasta v=334 decía «sin recarga automática: solo «Recargar ahora»». La 80 la hizo OBLIGADA: el modal

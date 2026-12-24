@@ -352,7 +352,7 @@ function abrirDia(i, ruta) {
             ? 'No hay nada que detallar: ese día no sonó ninguna canción.'
             : 'Los minutos de este día salen del historial horneado, pero <strong>qué</strong> sonó vive solo en tu navegador y todavía no está cargado.'}</p>
          ${nadaSono ? '' : `
-         <p class="cal-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador y nunca sale de tu ordenador.</p>
+         <p class="cal-panel-nota">El detalle por día <strong>no se publica</strong>: se queda en este navegador, y solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».</p>
          <button class="btn btn-primary btn-sm" data-cal-cargar>Cargar el detalle por día desde tu export</button>
          ${importCompletoBloqueado ? '' : '<button class="btn btn-secondary btn-sm" data-cal-import-completo>Importar mi historial entero</button>'}`}
        </div>`

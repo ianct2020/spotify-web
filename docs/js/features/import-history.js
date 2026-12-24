@@ -1,15 +1,15 @@
 // UI de importación del Extended Streaming History (BYOH — Bring Your Own).
 // Acepta ZIP del export de Spotify o los Streaming_History_Audio_*.json sueltos.
-// Extrae + procesa + guarda todo en el IDB del user (nada sale de su compu).
+// Extrae + procesa + guarda todo en el IDB del user (solo sale en las copias: «Exportar todo» y «Nube…»).
 
-import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=392';
+import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=393';
 import {
   saveMyHistory, clearMyHistory, hasLocalHistory, guardarSoloDias,
   motivoSinImportCompleto, identityLockedMessage, falloDeLecturaDelHistorial,
-} from './history-data.js?v=392';
-import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=392';
-import { showToast } from '../ui/toast.js?v=392';
-import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=392';
+} from './history-data.js?v=393';
+import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=393';
+import { showToast } from '../ui/toast.js?v=393';
+import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=393';
 
 const OVERLAY_ID = 'import-history-overlay';
 let overlay = null;
@@ -456,8 +456,8 @@ function importarSoloElDetalle() {
 
         <div id="isd-status" class="ih-status" aria-live="polite"></div>
 
-        <p class="olm-note">Se guarda <strong>en este navegador</strong> y no se publica en ningún sitio:
-        el detalle por día dice qué escuchaste cada día, y eso no viaja a ninguna parte.</p>
+        <p class="olm-note">Se guarda <strong>en este navegador</strong> y no se publica en ningún sitio.
+        Solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».</p>
       </div>
     `,
     });

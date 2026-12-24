@@ -20,11 +20,11 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=392';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=392';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=393';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=393';
 
 export const COPIA_VERSION = 3;
-export const CENSO_VERSION = '2026-12-23';   // (tanda 156) + lo buscado, lo enviado y las playlists de `#billboard`
+export const CENSO_VERSION = '2026-12-23b';   // (tanda 157; la 156 fue el mismo día) + la base de la nube que se guarda sola
 export const LIKES_CLAVE = 'all_liked_tracks';
 export const LIKES_LEGADO_LS = 'spc_all_liked_tracks';
 export const ULTIMO_USUARIO = 'fonoteca_last_user_id';
@@ -139,6 +139,8 @@ export const CENSO = [
   // que sale cuando suben. No entra: exportarla haría que un import la reviviera. Clase 4 y no «registro» (los registros
   // entran todos): perderla no pierde nada, solo cambia el texto de un aviso.
   e('ls', 'ocultos_desde_copia_v1', 4, false, 'api.js (alTerminarImport) · util/hidden-sync.js', 'qué ocultos llegaron con «Importar todo» y todavía no subieron', { porUsuario: 'pref' }),
+  // (tanda 157) No entra: en otro navegador diría «ya la contengo» de una copia que ese navegador no tiene.
+  e('ls', 'fonoteca_nube_base_v1', 4, false, 'api/nube-auto.js (escribirBase)', 'qué copia de la nube contiene este navegador y cuándo se guardó sola', { porUsuario: 'pref' }),
 
   // ── localStorage: lo rehacible (clase 2) ─────────────────────────────────────────────────────
   e('ls', 'lastfm_artist_tags_cache', 2, true, 'api/lastfm.js:162 (heredado ≤ v=311)', 'el blob viejo de etiquetas, de antes de IndexedDB', { fusion: TUYA }),

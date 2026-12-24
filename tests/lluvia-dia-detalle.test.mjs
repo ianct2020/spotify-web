@@ -201,7 +201,12 @@ await seccion('4a · armarDia() = datosDelDia() de 9c7048e', async () => {
 
 await seccion('4b · el panel de #calendario, byte a byte el de 9c7048e', async () => {
   const html = await panelesDeCalendario(u('src/js/features/calendario.js'), { stats: D.PANEL_STATS, detalle: D.PANEL_DETALLE, dias: D.PANEL_DIAS });
-  D.PANEL_DIAS.forEach((iso, i) => igual(sha256(html[i]), SHA.panel[i], `panel de ${iso}: sha256`));
+  // T157: la nota decía «nunca sale de tu ordenador», y con la copia en la nube era falso. Es lo ÚNICO que cambió del panel: con
+  // la nota de antes en su lugar, las huellas son las de siempre.
+  const NOTA_HOY = 'se queda en este navegador, y solo sale en las copias que guardas tú: «Exportar todo» y «Nube…».';
+  const NOTA_ANTES = 'se queda en este navegador y nunca sale de tu ordenador.';
+  D.PANEL_DIAS.forEach((iso, i) => igual(sha256(html[i].replace(NOTA_HOY, NOTA_ANTES)), SHA.panel[i], `panel de ${iso}: sha256`));
+  igual(html.filter((h) => h.includes(NOTA_HOY)).length, 1, 'T157: el día sin detalle lleva la nota nueva');
   af(html[0].includes('class="cal-lista cal-lista-art"') && html[0].includes('Tema &amp; &lt;Inventado&gt; Uno'), 'el día con detalle trae las dos listas, con el nombre escapado');
 });
 

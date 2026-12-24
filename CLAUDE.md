@@ -1,5 +1,46 @@
 # spotify-web — Notas técnicas
 
+## ☁️ La nube se guarda sola (tanda 157, v=393)
+
+La copia de «☁️ La copia en la nube (v=391; hecha en la tanda 123)» ahora se guarda sola, y desde otro navegador se trae con un botón,
+«Traer la última copia» (⚙ del Dashboard → «Nube…»). El navegador sigue siendo el caché rápido.
+
+- 🔴 **La regla, una sola para el botón y lo automático (`api/nube-auto.js`, `comprobarRegla()`): antes de guardar, este navegador tiene
+  que CONTENER la última copia de la nube.** El Worker guarda 5: sin la regla, un navegador vacío subiría su nada cada día y en cinco días
+  no quedaría ninguna copia buena. Se mira `GET /copias`; sin copias, o si la más nueva es la que ya conoce, puede guardar. Si no, la
+  baja y arma el plan del import (`importarCopiaCompleta`) sin aplicarlo: si no agregaría ni uniría nada (`contiene(plan)`), puede. Si no,
+  «La copia del <fecha> tiene cosas que aquí faltan. Tráela primero…». No hay forma de forzarlo.
+- 🔴 **Los me gusta van aparte**, porque el import no los trae y el plan no los mira: si la última copia trae me gusta y este navegador no
+  tiene su lista completa (`_likesSource === 'full'`), no guarda. Con la lista completa puede guardar aunque tenga menos.
+- **La base**: `fonoteca_nube_base_v1` (`prefKey()`; en el `CENSO`, clase 4, no entra; `logout()` no la borra): qué copia contiene este
+  navegador (`fecha`), cuándo se comprobó (`alDia`), su `huella`, sus `medidas`, si hay una más nueva (`vista`) y el último `fallo`. Sin
+  base, o con otra dirección, el navegador está **sin unir** y no pide nada solo. Se une al apretar «Guardar» o al traer.
+- **El ciclo** (`cicloDeNube()`; `arrancarNube()` de `app.js`, tras `showApp(profile)`, nunca en el modo degradado): a los 60 s de abrir y
+  cada 30 min. La regla en la primera pasada de cada carga; el `PUT`, como mucho cada 20 h (`CADA_MS`), y solo si la huella cambió y no
+  faltan de golpe cosas que estaban en la última copia (`faltanCosas()`: menos de la mitad). Un candado `navigator.locks` entre pestañas.
+  Un fallo va a `console.warn('[nube] …')` y a la base, y no se reintenta hasta recargar; a los 3 días sin guardar, un toast por carga.
+  El token se renueva solo cuando le faltan menos de 7 días, y solo con la sesión de Spotify vigente (`getValidToken()` cierra la sesión
+  si su renovación falla: el ciclo no puede provocar eso).
+- **Traer** usa el mismo modal, la misma aplicación y la misma recarga que «Importar todo» (`cargarCopia()`, `dashboard.js`): agrega y une,
+  nunca borra. Suma los me gusta SOLO si este navegador no tiene ninguno, y pasa por `saveLikes` (la marca de otra cuenta y la época).
+  «Importar todo» no cambió.
+- **El Worker no se tocó.** Con 5 MB comprimidos algunos `PUT` pasan de los 10 ms de CPU del plan gratis y Cloudflare los toleró (la tabla
+  de la 155). Si algún día corta uno, falla ese guardado, no pisa nada y la app lo dice.
+- **Lo que NO hace**: no sincroniza borrados (lo quitado en un navegador puede volver desde el otro); lo que está en los dos con contenido
+  distinto y no se une (preferencias, detalle por día, base de colores) se queda como lo tiene este navegador; no trae sin preguntar.
+- ⚠️ Una cuenta sin NINGÚN me gusta se ve igual que una caché sin cargar: si la nube los trae, queda frenada hasta traerlos. Y algo de la
+  copia que el import no deja entrar por su forma puede frenar lo automático («faltan cosas»); el botón «Guardar» sigue andando.
+- ⚠️ `carga` es un objeto y no dos `let` a propósito: `cache-solo-exitos` prohíbe asignar un `let` de módulo en un `catch`.
+- **Cuánto traba**: con la copia sembrada del tamaño de la de Ian (19 MB), ~2 s en total y una tarea de 1,1-1,2 s, tres veces, en la compu de
+  escritorio.
+- **No medido**: el Worker de verdad con la copia real todos los días, y traer en un segundo navegador real.
+
+Guardas: `tests/nube-auto.test.mjs` (`RAIZ_T157`; los módulos y el Worker REALES, varios navegadores y un reloj adelantable; contra
+`92a58a7`, rojo en 5 de 10; verde, 92 de 92). Simula diez días con un navegador vacío: 0 `PUT` suyos. Y las puertas I-L del banco `nube`:
+contra `92a58a7`, 3 de 3 rojas (en la K, el vacío guardaba encima); con v=393, 10 de 10 verdes, 406.557-407.176 ms de reloj virtual,
+`PRESUPUESTO` 825 s. Con 0 rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Cambiaron a propósito, con su comentario «T157»:
+`nube-cliente`, `importar-a-medias`, `importar-recarga`, `copia-importar`, `lluvia-dia-detalle` y las puertas B, D y H del banco.
+
 ## Billboard por época (tanda 156, v=392)
 
 Vista nueva **`#billboard`** (sección «Descubrir», después de «Novedades de tus artistas»): los temas del Hot 100 de un año o una década que
@@ -6625,7 +6666,8 @@ fila sobrevivió así desde que se armó la tabla.
 | ↳ **al pulsar «Usar los de la caché»**: **1 + ceil(n/100)** = **27** | — | **1** | `1 /playlists/{P}?fields=snapshot_id` + págs. de `/playlists/{P}/items` | **n** = pistas de la playlist de álbumes escuchados (**2.509** el 07/10) | **leída del código 2026-10-07** |
 | ↳ lo que decía antes (**0/0**, y después **1 `/me` + 1 `/playlists` + 1 `/items`**) era FALSO | | | | | ver la nota de abajo |
 | ↳ **al apretar ⚙ → «Rehacer me gusta desde Spotify» y «Rehacer»** (v=349): **`ceil(L/50)`** a `/me/tracks` (**186** con 9.281), más lo de pintar el Dashboard al terminar (lo de «Usar los de la caché»). «Cancelar», Escape o clic afuera: **0** | — | ídem (con `force` no lee la caché) | `GET /me/tracks?limit=50&offset=…`, de 0 al final | **L** = me gusta en Spotify | **medida en el banco el 2026-10-31** (`tests/banco/rehacer-me-gusta.html`, caso C: 130 inventados → **3** peticiones a `/me/tracks`). En vivo, no: Ian no lo apretó |
-| ↳ **⚙ → «Nube…»** (v=391): abrir el modal, **0**; «Conectar», **1 `POST`** al Worker, que hace **1 `GET /v1/me`** (cuenta en la cuota de la app); «Guardar copia en la nube», **1 `PUT`**; «Ver copias guardadas» y «Bajar», **1 `GET`** cada uno. **0 a Spotify desde el navegador** | — | ídem | el Worker de Cloudflare del usuario: `/sesion`, `/copias` y `/copias/<fecha>` (más el preflight `OPTIONS` del navegador) | fijo | **medida en el banco** (`tests/banco/nube.html`), con el Worker real corriendo dentro del banco; hecha en la tanda 123, publicada el 2026-12-23 |
+| ↳ **⚙ → «Nube…»** (v=391): abrir el modal, **0**; «Conectar», **1 `POST`** al Worker, que hace **1 `GET /v1/me`** (cuenta en la cuota de la app); «Guardar copia en la nube», **1 `GET /copias` + 1 `PUT`** (desde v=393; con una copia más nueva, 1 `GET` más); «Ver copias guardadas» y «Bajar», **1 `GET`** cada uno; «Traer la última copia» (v=393), **2 `GET`**. **0 a Spotify desde el navegador** (salvo 1 `/me` si nadie había preguntado la cuenta en esa carga) | — | ídem | el Worker de Cloudflare del usuario: `/sesion`, `/copias` y `/copias/<fecha>` (más el preflight `OPTIONS` del navegador) | fijo | **medida en el banco** (`tests/banco/nube.html`), con el Worker real corriendo dentro del banco; hecha en la tanda 123, publicada el 2026-12-23 |
+| **La nube, sola** (v=393; en cualquier vista, a los 60 s de abrir y después cada 30 min): sin unir, **0**; unido, **1 `GET /copias`** por carga y, como mucho cada 20 h y solo si algo cambió, **1 `PUT`**. **0 a Spotify desde el navegador.** Con una copia más nueva de otro navegador, 1 `GET` más y, si nadie había preguntado la cuenta en esa carga, 1 `/me`. Al renovar el token (una vez cada ~23 días), 1 `POST` al Worker, 1 `/me` del Worker y como mucho 1 del navegador | — | ídem | el Worker de Cloudflare del usuario | fijo | **medida en el banco** (`nube`, puertas I y L) y en `tests/nube-auto.test.mjs` (la renovación) |
 | `#wrapped` | **1 `/me`** (+1 del arranque = **2** medidos) | ídem | `getCurrentUserId()` de `loadOne()`, vía `loadHistoryStats()` en `render()` | **fijo** | **medida en vivo el 2026-10-07** · desglose **leído del código el 2026-10-08** |
 | ↳ lo que decía antes (**0/0**) era FALSO: es el MISMO par que `#dashboard` | | | | | ver la nota de abajo |
 | ↳ sin historial (`renderLite`) | **2** | **2** | 2 × `/me/top/{artists,tracks}` | fijo | leída del código |
@@ -7410,12 +7452,13 @@ son tiempo de pared**: cada vuelta de `esperarReal` suma sus 8 ms de `setTimeout
 ## ☁️ La copia en la nube (v=391; hecha en la tanda 123)
 
 La tanda 123 (S1 del plan `fonoteca-migracion/investigaciones/SINCRONIZACION-CLOUDFLARE-2026-11-06.md`): una copia de
-seguridad en un Worker de Cloudflare del usuario, con su almacén KV. **Se sube con un botón y se baja como archivo. No
-sincroniza nada ni importa nada solo** (la unión de tres vías, la base, bajar al arrancar y subir solo son S2-S4).
+seguridad en un Worker de Cloudflare del usuario, con su almacén KV. Se sube con un botón y se baja como archivo. → **Desde v=393
+también se guarda sola y se trae con un botón: ver «☁️ La nube se guarda sola (tanda 157, v=393)», arriba de todo.** Lo que sigue sin
+haber es sincronización con borrados (S2-S4).
 El Worker está desplegado (lo hizo Ian con `worker/LEEME.md`; la guía con el porqué, en
 `fonoteca-migracion/investigaciones/DESPLEGAR-WORKER-NUBE.md`). 🔴 Su dirección no se escribe en este repo. `worker/wrangler.jsonc` es de
-cada máquina (lleva el id del almacén) y está en el `.gitignore`. ⚠️ **Todavía no es un respaldo**: falta que Ian guarde su copia real y
-la baje.
+cada máquina (lleva el id del almacén) y está en el `.gitignore`. La copia real de Ian (23/12/2026) pesa 5,6 MB comprimida y 22,1 sin
+comprimir.
 
 **El Worker** (`worker/index.js`, fuera de `src/`: `build.sh` no lo lleva a `docs/`; sin dependencias). El entorno:
 `COPIAS` (el KV), `FIRMA` y `PERMITIDOS` (secretos), `ORIGENES` (variable). Sin `FIRMA` o `PERMITIDOS`, 500

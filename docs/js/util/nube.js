@@ -29,7 +29,7 @@ export const TEXTOS = {
   SIN_CONEXION: 'Conecta primero con tu Worker.',
   SECRETO: 'No se ha subido la copia: llevaba un dato de tu sesión de Spotify, y eso no puede salir del navegador.',
   NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.',
-  PARA_CARGAR: 'Para cargarla, usa «Importar todo» con el archivo.',
+  PARA_CARGAR: 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.',
   SIN_COPIAS: 'Todavía no hay copias guardadas en tu Worker.',
   CONECTANDO: 'Conectando con tu Worker…',
   GUARDANDO: 'Guardando la copia…',

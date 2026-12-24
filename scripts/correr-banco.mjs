@@ -158,7 +158,10 @@ const EXTRA = { mosaico: 'auto=1' };
 // salga nada, más los 120 ms entre búsqueda y búsqueda. Con el defecto de 45 s se cortaba antes de G. Medido a tasa de acierto con 180 s
 // de tope: diez corridas seguidas gastaron 47.509-47.905 ms de reloj virtual (10/10). El doble de la más lenta, redondeado hacia arriba a
 // múltiplo de 15 s: 105 s.
-const PRESUPUESTO = { 'billboard': 105000, 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
+// `nube` (v=393, tanda 157) ganó las puertas I a L: el ciclo que guarda solo arranca a los 60 s de abrir, y el banco espera ese minuto
+// cuatro veces, más dos minutos quieto sin unir y uno al recargar. Diez corridas seguidas gastaron 406.557-407.176 ms de reloj virtual
+// (10/10), en menos de un minuto de pared. El doble de la más lenta, redondeado hacia arriba a múltiplo de 15 s: 825 s.
+const PRESUPUESTO = { 'nube': 825000, 'billboard': 105000, 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
 // `XQ="&peor=1"` agrega parámetros a la URL del banco sin tocar este archivo: sirve
 // para medir (p. ej. el ancho mínimo en que la barra de novedades sigue en una fila).
 

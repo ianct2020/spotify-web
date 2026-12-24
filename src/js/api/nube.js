@@ -7,7 +7,10 @@
 //                              🔴 Si la copia lleva un secreto (`secretos` o `contieneSecreto`), NO se manda nada. Si el gzip
 //                              pasa de 24 MiB, tampoco. Dos llamadas a la vez = UN `PUT`.
 //   listarCopiasDeNube()       UN `GET /copias`.
-//   bajarCopiaDeNube(fecha)    UN `GET /copias/<fecha>`, descomprime y DESCARGA el archivo. No lo importa.
+//   leerCopiaDeNube(fecha)     UN `GET /copias/<fecha>` y su texto descomprimido (tanda 157).
+//   bajarCopiaDeNube(fecha)    lo mismo, y DESCARGA el archivo. No lo importa.
+// ⚠️ Quién puede guardar no se decide acá: la regla (y el candado, y la base) vive en `api/nube-auto.js`, y «Nube…» y lo
+// automático pasan por ella. Desde ahí llegan `copia` y `uid`; sin esas opciones, estas funciones hacen lo de la v=391.
 //   leerConexion()             lo guardado, sin pedir nada: la dirección y el token propio si es del uid de ahora.
 //
 // 🔴 Ninguna escritura local salvo dos claves de `localStorage`, las dos con `prefKey()`: la dirección y el token propio
@@ -77,10 +80,10 @@ async function leerJson(res, que) {
   }
 }
 // El token propio sirve solo para la cuenta de esta sesión (`getCurrentUserId()`, memoizado: con el Dashboard abierto ya
-// está preguntado). Si es de otra, se borra.
-async function comprobarCuenta(conexion) {
-  let ahora;
-  try { ahora = await getCurrentUserId(); } catch (e) { avisar('no se pudo comprobar la cuenta de Spotify', e); throw new ErrorNube('cuenta', TEXTOS.SIN_CUENTA); }
+// está preguntado). Si es de otra, se borra. `uid` (tanda 157): la cuenta que el que llama ya sabe; con ella no hay `/me`.
+async function comprobarCuenta(conexion, uid = null) {
+  let ahora = uid;
+  if (!ahora) try { ahora = await getCurrentUserId(); } catch (e) { avisar('no se pudo comprobar la cuenta de Spotify', e); throw new ErrorNube('cuenta', TEXTOS.SIN_CUENTA); }
   if (conexion.uid !== ahora) {
     localStorage.removeItem(claveToken());
     throw new ErrorNube('sin-conexion', TEXTOS.OTRA_CUENTA_GUARDADA);
@@ -127,9 +130,10 @@ export function guardarCopiaEnNube(opciones = {}) {
   if (!_guardando) _guardando = guardar(opciones).finally(() => { _guardando = null; });
   return _guardando;
 }
-async function guardar({ ahora = new Date() } = {}) {
+// `copia` (tanda 157): lo que devolvió `exportarCopiaCompleta()`, si el que llama ya la hizo. `uid`: ver `comprobarCuenta`.
+async function guardar({ ahora = new Date(), copia = null, uid = null } = {}) {
   const { url, token, conexion } = conectado();
-  const r = await exportarCopiaCompleta({ ahora });
+  const r = copia || await exportarCopiaCompleta({ ahora });
   // 🔴 Antes de cualquier petición: si la copia lleva un dato de la sesión (el de Spotify o el token propio), no sale.
   const secretos = [...new Set([...r.secretos, ...contieneSecreto(r.texto, lsAhora())])];
   if (secretos.length) {
@@ -138,7 +142,7 @@ async function guardar({ ahora = new Date() } = {}) {
   }
   const gz = new Uint8Array(await new Response(new Blob([r.texto]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
   if (gz.byteLength > TOPE_BYTES) throw new ErrorNube('tamano', textoDemasiadoGrande(gz.byteLength));
-  await comprobarCuenta(conexion);
+  await comprobarCuenta(conexion, uid);
   const res = await alWorker(url, '/copias', { method: 'PUT', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/gzip' }, body: gz }, 'PUT /copias');
   if (res.status === 401) throw caducada();
   if (res.status === 413) throw new ErrorNube('tamano', textoDemasiadoGrande(gz.byteLength));
@@ -148,36 +152,44 @@ async function guardar({ ahora = new Date() } = {}) {
   return { fecha: d.fecha, bytes: gz.byteLength, bytesSinComprimir: r.bytes, guardadas: Number.isFinite(d.guardadas) ? d.guardadas : null, errores: r.errores.length };
 }
 
-/** «Ver copias guardadas»: `[{ fecha, bytes }]`, la más nueva primero. */
-export async function listarCopiasDeNube() {
+/**
+ * «Ver copias guardadas»: `[{ fecha, bytes }]`, la más nueva primero. Con `estricta` (la regla de guardar, tanda 157), una
+ * entrada que no se entiende es un error: descartarla haría pasar por «no hay copias» una lista que sí las tiene.
+ */
+export async function listarCopiasDeNube({ uid = null, estricta = false } = {}) {
   const { url, token, conexion } = conectado();
-  await comprobarCuenta(conexion);
+  await comprobarCuenta(conexion, uid);
   const res = await alWorker(url, '/copias', { headers: { Authorization: `Bearer ${token}` } }, 'GET /copias');
   if (res.status === 401) throw caducada();
   if (res.status !== 200) { avisar(`GET /copias: el Worker contestó ${res.status}`); throw red(); }
   const d = await leerJson(res, 'GET /copias');
   if (!Array.isArray(d)) { avisar('GET /copias: la respuesta no es una lista', d); throw red(); }
-  return d
-    .filter((x) => typeof x?.fecha === 'string' && !Number.isNaN(Date.parse(x.fecha)))
+  const buenas = d.filter((x) => typeof x?.fecha === 'string' && !Number.isNaN(Date.parse(x.fecha)));
+  if (estricta && buenas.length !== d.length) { avisar('GET /copias: la lista trae entradas sin fecha', d); throw red(); }
+  return buenas
     .map((x) => ({ fecha: x.fecha, bytes: Number(x.bytes) || 0 }))
     .sort((a, b) => (a.fecha < b.fecha ? 1 : a.fecha > b.fecha ? -1 : 0));
 }
 
-/** «Bajar»: descarga `fonoteca-copia-<AAAA-MM-DD>.json` (descomprimido). No lo importa. 404 → código «no-aparece». */
-export async function bajarCopiaDeNube(fecha) {
+/** El TEXTO de una copia (descomprimido), sin descargar ni importar nada. 404 → código «no-aparece». */
+export async function leerCopiaDeNube(fecha, { uid = null } = {}) {
   const { url, token, conexion } = conectado();
-  await comprobarCuenta(conexion);
+  await comprobarCuenta(conexion, uid);
   const res = await alWorker(url, `/copias/${encodeURIComponent(fecha)}`, { headers: { Authorization: `Bearer ${token}` } }, 'GET /copias/<fecha>');
   if (res.status === 401) throw caducada();
   if (res.status === 404) throw new ErrorNube('no-aparece', textoNoEsta(fecha));
   if (res.status !== 200 || !res.body) { avisar(`GET /copias/<fecha>: el Worker contestó ${res.status}`); throw red(); }
-  let texto;
   try {
-    texto = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
+    return await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).text();
   } catch (e) {
     avisar('GET /copias/<fecha>: no se pudo descomprimir', e);
     throw red();
   }
+}
+
+/** «Bajar»: descarga `fonoteca-copia-<AAAA-MM-DD>.json` (descomprimido). No lo importa. 404 → código «no-aparece». */
+export async function bajarCopiaDeNube(fecha) {
+  const texto = await leerCopiaDeNube(fecha);
   const blob = new Blob([texto], { type: 'application/json' });
   const nombre = nombreDeCopia(fecha);
   descargarBlob(blob, nombre);
