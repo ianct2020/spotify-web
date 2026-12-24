@@ -5,8 +5,8 @@
   "2019": {
    "from": "2019-01-01",
    "dias": 365,
-   "largo": 17092,
-   "sha256": "b46fa4078d53a61a2354df933270b759a8638dfea5bb6406bf263f4d03338022"
+   "largo": 17089,
+   "sha256": "e43f5307440e061b7c9a29fc3d0b4acf3e9f988a585cd9c3028005615437393b"
   },
   "2020": {
    "from": "2020-01-01",
@@ -17,8 +17,8 @@
   "2021": {
    "from": "2021-01-01",
    "dias": 365,
-   "largo": 17312,
-   "sha256": "9926327016e04fc7b76e004bcdbc4428d733ade226b80f186fdb47ddc1f5a26a"
+   "largo": 17189,
+   "sha256": "33fbb1ceed89284bff7b31c51ec1dc5bae8b2c1e4cf1d750e3085075216a30de"
   },
   "2022": {
    "from": "2022-01-01",
@@ -51,5 +51,6 @@
    "sha256": "2faffec9f0ebc817e4ae45530960ea36bdf31c4284a4a040824788bbba5e2997"
   }
  },
- "_tanda_84": "2026 regenerado en la tanda 84 (2026-10-24) con el export nuevo: el mismo cálculo, con el código de v=289 (git worktree en 4f9f99cc = ceb5f3de^, donde src/js/ui/calendario-anual.js es el de e1383a94) sobre el history-stats.json nuevo. El método se validó antes reproduciendo los ocho hashes de arriba con el JSON viejo. 2019-2025 no cambiaron (los años cerrados del export nuevo son idénticos)."
+ "_tanda_84": "2026 regenerado en la tanda 84 (2026-10-24) con el export nuevo: el mismo cálculo, con el código de v=289 (git worktree en 4f9f99cc = ceb5f3de^, donde src/js/ui/calendario-anual.js es el de e1383a94) sobre el history-stats.json nuevo. El método se validó antes reproduciendo los ocho hashes de arriba con el JSON viejo. 2019-2025 no cambiaron (los años cerrados del export nuevo son idénticos).",
+ "_tanda_158": "2019 y 2021 regenerados en la tanda 158 (2026-12-24), con el historial sin los artistas excluidos: el mismo cálculo, con el código de v=289 (git archive de 4f9f99cc, donde src/js/ui/calendario-anual.js es el de e1383a94) sobre el history-stats.json nuevo. El método se validó antes reproduciendo los ocho hashes con el JSON de la 84. Los otros seis años no cambiaron."
 }

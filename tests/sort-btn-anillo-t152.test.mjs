@@ -156,8 +156,10 @@ const sinT155 = (s) => s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboar
 ok(sha(sinT152(sinT155(comp))) === sha(deLaBase('src/css/components.css')), `components.css, con la regla T152 y el comentario vueltos a los de antes, es la de ${BASE} byte a byte`);
 // T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). Se vuelve a la de antes.
 const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
+// T158: listened.js cambia SOLO en la línea de `HISTORY_VERSION`. Se vuelve a la de antes.
+const sinT158 = (t) => t.replace(/^const HISTORY_VERSION = 3;.*$/m, 'const HISTORY_VERSION = 2; // subir cuando regenero data/listening-history.json (v2 = con tapas horneadas)');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {
-  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : leer(f);
+  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT158(leer(f)) : leer(f);
   ok(sha(hoy) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
 }
 

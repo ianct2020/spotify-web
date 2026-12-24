@@ -269,19 +269,20 @@ ok(/from '\.\.\/history-keys\.js'/.test(histData),
 // v=358 (tanda 117): nueve, con `history_days_local_v1` (los minutos por día en hora de Mar del Plata, de `#lluvia`).
 ok(OWNER_KEY_LIST.length === Object.keys(OWNER_KEYS).length && OWNER_KEY_LIST.length === 9,
   'la lista cubre las nueve claves del owner');
-ok(OWNER_KEY_LIST.includes('history_days_local_v1'), 'incluye history_days_local_v1, el día local de #lluvia (tanda 117)');
+// Tanda 158 (sin los artistas excluidos, mismo formato): todas las del historial suben uno. Los asserts de abajo siguen a la versión.
+ok(OWNER_KEY_LIST.includes('history_days_local_v2') && !OWNER_KEY_LIST.includes('history_days_local_v1'), 'incluye history_days_local_v2, el día local de #lluvia (tanda 117)');
 // v=316 (tanda 65): `SIMILARES_VERSION` 1 → 2 (el rehorneado con el autocorrect y los sueltos). El assert sigue a la versión.
-ok(OWNER_KEY_LIST.includes('history_artist_similares_v3') && !OWNER_KEY_LIST.includes('history_artist_similares_v2') && !OWNER_KEY_LIST.includes('history_artist_similares_v1'),
-  'incluye history_artist_similares_v3, el mapa de artistas (tanda 95), y ya no la v2 ni la v1');
+ok(OWNER_KEY_LIST.includes('history_artist_similares_v4') && !OWNER_KEY_LIST.includes('history_artist_similares_v3') && !OWNER_KEY_LIST.includes('history_artist_similares_v2'),
+  'incluye history_artist_similares_v4, el mapa de artistas (tanda 158), y ya no la v3 ni la v2');
 // Tanda 84 (export nuevo, mismo formato): plays v5 → v6 y skips v4 → v5 en `history-keys.js`.
 // Tanda 90 (`#menos-salteas`): skips v5 → v6 (`tracks[id]` suma completas y saltos desde el corte).
-ok(OWNER_KEY_LIST.includes('history_track_plays_v6') && OWNER_KEY_LIST.includes('history_skip_stats_v6') && !OWNER_KEY_LIST.includes('history_skip_stats_v5'),
-  'y son las versiones que se escriben de verdad (plays v6, skips v6)');
+ok(OWNER_KEY_LIST.includes('history_track_plays_v7') && OWNER_KEY_LIST.includes('history_skip_stats_v7') && !OWNER_KEY_LIST.includes('history_skip_stats_v6'),
+  'y son las versiones que se escriben de verdad (plays v7, skips v7)');
 // v=308 (tanda 56): `ARTIST_TRACKS_VERSION` 2 → 3 (el tema de entrada de `#puertas`).
 // El assert sigue a la versión, como el de plays v5 de arriba.
 // Tanda 84 (export nuevo, mismo formato): artist_tracks v3 → v4.
-ok(OWNER_KEY_LIST.includes('history_artist_tracks_v4'),
-  'incluye history_artist_tracks_v4, que la copia vieja se olvidaba');
+ok(OWNER_KEY_LIST.includes('history_artist_tracks_v5'),
+  'incluye history_artist_tracks_v5, que la copia vieja se olvidaba');
 
 // ── La identidad sin confirmar no concede acceso al historial ───────────────
 //

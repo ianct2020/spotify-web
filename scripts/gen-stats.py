@@ -60,6 +60,11 @@ OLD_IMG_JSON = os.path.join(_DATA_DIR, "listening-history.json")
 # `listening-history.json` no se toca nunca y siempre gana. Ver PENDIENTES.md
 # ítem 1 (el horneador original no existe) e ítem 11.
 EXTRA_IMG_JSON = os.path.join(_DATA_DIR, "covers-extra.json")
+# T158: la lista PRIVADA de artistas excluidos. Vive en el repo privado, al lado de este, y
+# acá no se copia ni se imprime ningún nombre. Ver `cargar_excluidos()`.
+EXCLUIDOS_JSON = os.environ.get("FONOTECA_EXCLUIDOS") or os.path.join(
+    os.path.dirname(_RAIZ), "fonoteca-migracion", "excluidos", "artistas.json")
+SIN_EXCLUIDOS = "ninguno"  # el valor de FONOTECA_EXCLUIDOS que hornea el export entero
 
 MIN_MS = 30000  # trigger warning: ignoramos plays de menos de 30s
 SKIP_MIN_MS = 5000  # skip "consciente": si le dio next después de 5s+ es deliberado
@@ -335,6 +340,71 @@ def load_all():
             seen.add(key)
             out.append(r)
     return out
+
+# ---------------------------------------------------------------------------
+# 1b. Los artistas excluidos (tanda 158)
+# ---------------------------------------------------------------------------
+#
+# Las reproducciones de una lista privada de artistas, ANTERIORES a una fecha, no entran a
+# ningún agregado. Lo de esa fecha en adelante queda, aunque el artista esté en la lista.
+# 🔴 Sin la lista no se hornea: el próximo export las trae otra vez, y sin este corte
+# volverían sin avisar. 🔴 Ningún mensaje dice un nombre: cantidades y posiciones (desde 1).
+# La regla vive acá y en ningún otro lado; `scripts/excluidos.py` la importa.
+
+
+def cargar_excluidos(ruta=None):
+    """{"artistas": [...], "antes_de": "…Z"}, o None si se pidió no filtrar. Aborta si no se puede leer."""
+    ruta = ruta or EXCLUIDOS_JSON
+    if ruta == SIN_EXCLUIDOS:
+        print(f"⚠ gen-stats.py: FONOTECA_EXCLUIDOS={SIN_EXCLUIDOS}: no se filtra a ningún artista.", file=sys.stderr)
+        return None
+    try:
+        with open(ruta, encoding="utf-8") as fh:
+            crudo = json.load(fh)
+    except (OSError, ValueError) as e:
+        abortar_sin_escribir(f"no pude leer la lista de artistas excluidos «{ruta}» ({type(e).__name__}).")
+    problema = None
+    if not isinstance(crudo, dict) or crudo.get("version") != 1:
+        problema = "no es un objeto con version 1"
+    else:
+        artistas, antes_de = crudo.get("artistas"), crudo.get("antes_de")
+        try:
+            parse_ts(antes_de)
+        except (TypeError, ValueError):
+            problema = "`antes_de` no es una fecha AAAA-MM-DDTHH:MM:SSZ"
+        if not isinstance(artistas, list) or not artistas:
+            problema = "`artistas` no es una lista con algo adentro"
+        elif not all(isinstance(a, str) and a.strip() for a in artistas):
+            problema = "`artistas` tiene una entrada que no es un nombre"
+        elif len(set(artistas)) != len(artistas):
+            problema = "`artistas` tiene nombres repetidos"
+    if problema:
+        abortar_sin_escribir(f"la lista de artistas excluidos «{ruta}» está mal formada: {problema}.")
+    return {"artistas": artistas, "antes_de": antes_de}
+
+
+def separar_excluidas(filas, excluidos):
+    """(las que quedan, las excluidas), en su orden. Igualdad exacta del artista Y `ts` anterior al corte.
+
+    Los `ts` del export y `antes_de` tienen el mismo formato fijo: comparar el texto es comparar la fecha.
+    """
+    artistas, antes_de = set(excluidos["artistas"]), excluidos["antes_de"]
+    quedan, fuera = [], []
+    for r in filas:
+        es = r.get("master_metadata_album_artist_name") in artistas and r["ts"] < antes_de
+        (fuera if es else quedan).append(r)
+    return quedan, fuera
+
+
+def exigir_que_aparezcan(fuera, excluidos):
+    """Aborta si un nombre de la lista no sacó nada: Spotify pudo renombrarlo y se estaría colando."""
+    vistos = {r["master_metadata_album_artist_name"] for r in fuera}
+    ausentes = [i for i, a in enumerate(excluidos["artistas"], 1) if a not in vistos]
+    if ausentes:
+        abortar_sin_escribir(
+            f"{len(ausentes)} nombre(s) de la lista de excluidos no aparecen ni una vez antes de "
+            f"{excluidos['antes_de']}. Posiciones en la lista (desde 1): {', '.join(map(str, ausentes))}.")
+
 
 # ---------------------------------------------------------------------------
 # 2. Índice de tapas horneadas (reciclamos el JSON viejo)
@@ -1248,8 +1318,7 @@ def build_stats(plays, img_idx, dias_local=None):
         })
 
     # #14 — el artista que sonó en más días distintos. NO es el de más plays, y
-    # esa es la gracia: Kanye tiene más plays que Drake y menos días, y Pugliese
-    # es cuarto en plays con 51 días.
+    # esa es la gracia: Kanye tiene más plays que Drake y menos días.
     artist_most_days_out = [
         {
             "artist": a,
@@ -1277,8 +1346,8 @@ def build_stats(plays, img_idx, dias_local=None):
     anio_incompleto = anios_datos[-1] if anios_datos else None
 
     # #15 — el artista abandonado: mucho un año, cero al siguiente y NUNCA MÁS.
-    # Sin el "nunca más" el récord se lo lleva Pugliese (2.550 min en 2021 → 0
-    # en 2022), que volvió en 2026 — o sea que no lo abandonó.
+    # Sin el "nunca más" se lo puede llevar alguien que tuvo un año en cero y
+    # volvió después, o sea que no lo abandonó.
     abandonados = []
     for a, c in curva.items():
         for i in range(len(anios_datos) - 1):
@@ -1379,6 +1448,13 @@ def main():
             f"el export trae {len(plays)} reproducciones y el history-stats.json del repo ya tiene "
             f"{horneadas} horneadas (totals.plays_raw): faltan {horneadas - len(plays)}.")
     print(f"  plays únicas (con URI): {len(plays):,}")
+
+    # T158: DESPUÉS de la guarda 3, que compara el export entero (filtrado siempre tendría menos).
+    excluidos = cargar_excluidos()
+    if excluidos:
+        plays, fuera = separar_excluidas(plays, excluidos)
+        exigir_que_aparezcan(fuera, excluidos)
+        print(f"  artistas excluidos: {len(fuera):,} reproducciones afuera, de {len(excluidos['artistas'])} nombres")
 
     print("Cargando tapas viejas para reciclar…")
     img_idx = load_album_images()

@@ -1,20 +1,20 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=394';
-import { hasKey, setKey, getSimilarArtists, getArtistTopTracks } from '../api/lastfm.js?v=394';
-import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=394';
-import { showToast } from '../ui/toast.js?v=394';
-import { getPreview } from '../api/preview-providers.js?v=394';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=394';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=394';
-import { openTrackCard } from './track-card.js?v=394';
-import { openAlbumCard } from './album-card.js?v=394';
-import { guardarLanzamientoConAviso } from './discover-common.js?v=394';
-import { esEPoAlbum } from '../util/release-size.js?v=394';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=394';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=394';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=395';
+import { hasKey, setKey, getSimilarArtists, getArtistTopTracks } from '../api/lastfm.js?v=395';
+import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=395';
+import { showToast } from '../ui/toast.js?v=395';
+import { getPreview } from '../api/preview-providers.js?v=395';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=395';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=395';
+import { openTrackCard } from './track-card.js?v=395';
+import { openAlbumCard } from './album-card.js?v=395';
+import { guardarLanzamientoConAviso } from './discover-common.js?v=395';
+import { esEPoAlbum } from '../util/release-size.js?v=395';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=395';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=395';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=394';
+} from './artistas-ocultos.js?v=395';
 
 // Mismo componente que #recs (recommendations.js): preview, ficha y ficha de
 // álbum sobre la fila resuelta. Los iconos son idénticos a los de esa vista.

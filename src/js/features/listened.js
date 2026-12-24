@@ -30,7 +30,7 @@ const DUP_DISMISS_KEY = 'listened_dupes_dismissed'; // grupos que el usuario mar
 const QUEUE_PID_KEY = 'listened_queue_playlist_id';   // playlist "para cuando termine los actuales"
 const QUEUE_PNAME_KEY = 'listened_queue_playlist_name';
 const HISTORY_DISMISS_KEY = 'listened_history_dismissed'; // álbumes del historial ocultados
-const HISTORY_VERSION = 2; // subir cuando regenero data/listening-history.json (v2 = con tapas horneadas)
+const HISTORY_VERSION = 3; // subir cuando regenero data/listening-history.json (v2 = con tapas horneadas; v3 = sin los artistas excluidos, tanda 158)
 const HISTORY_CACHE_KEY = `history_albums_v${HISTORY_VERSION}`;
 
 let likesByKey = null; // Map albumKey -> { id, ids:Set, name, artist, year, image, tracks:[{name,artists,uri}] }

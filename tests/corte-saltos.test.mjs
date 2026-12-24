@@ -100,11 +100,14 @@ const sinCampo = stats.years.filter(y => anioSinCampoSkipped(y.year));
   // porcentajes por año del JSON nuevo; el lado de hoy, la base nueva (67,9 = 122.382 / 180.140).
   // En 2025 v=291 cae ahora en «más que de costumbre» (66,8 − 63,8 = 3,0, justo el umbral) y hoy en
   // «igual que siempre» (contra 67,9): por eso su cláusula reemplaza también el arranque de la rama.
+  // Tanda 158 (sin los artistas excluidos): regenerada igual, con el código de v=291 sobre el JSON nuevo. El total pasa a 64,4 y
+  // la base no cambia (67,9 = 122.382 / 180.140). En 2025 v=291 vuelve a «igual que siempre» (66,8 − 64,4 = 2,4): su cláusula ya
+  // no necesita reemplazar el arranque de la rama.
   const REEMPLAZOS = {
-    2023: [['74,9% contra el 63,8% histórico.',                                                '74,9% contra el 67,9% ' + BASE + '.']],
-    2024: [['71,9% contra el 63,8% histórico.',                                                '71,9% contra el 67,9% ' + BASE + '.']],
-    2025: [['Aunque este año cortas más que de costumbre: 66,8% contra el 63,8% histórico.',    'Y escuchas igual que siempre: cortas el 66,8% de lo que pones, contra el 67,9% ' + BASE + '.']],
-    2026: [['dejas a medias el 57,5% de lo que pones, cuando en el total de tu historial la cifra es 63,8%.',
+    2023: [['74,9% contra el 64,4% histórico.',                                                '74,9% contra el 67,9% ' + BASE + '.']],
+    2024: [['71,9% contra el 64,4% histórico.',                                                '71,9% contra el 67,9% ' + BASE + '.']],
+    2025: [['cortas el 66,8% de lo que pones, contra el 64,4% histórico.',                       'cortas el 66,8% de lo que pones, contra el 67,9% ' + BASE + '.']],
+    2026: [['dejas a medias el 57,5% de lo que pones, cuando en el total de tu historial la cifra es 64,4%.',
             'dejas a medias el 57,5% de lo que pones, contra el 67,9% ' + BASE + '. En esos años cortas 7 de cada 10 canciones; este año, 6.']],
   };
   const RAMA = (f) => /igual que siempre/.test(f) ? 'igual' : /aguantas más/.test(f) ? 'menos' : /más que de costumbre/.test(f) ? 'más' : '?';
@@ -154,7 +157,7 @@ console.log('\n3. 2018-2022: sin comparación de saltos');
 {
   igual(sinCampo.map(y => y.year).join(','), '2018,2019,2020,2021,2022', 'los años sin el campo');
   const pctTotal = stats.totals.skip_pct.toFixed(1).replace('.', ',');
-  igual(pctTotal, '63,8', 'el porcentaje del total, formateado como lo pinta la apertura'); // tanda 84, export nuevo (era 64,2)
+  igual(pctTotal, '64,4', 'el porcentaje del total, formateado como lo pinta la apertura'); // tanda 158 (era 63,8); tanda 84, export nuevo (era 64,2)
   // El mes que nombra el copy de 2022 sale de la constante, no de la memoria.
   igual(MESES_LARGOS[Number(PRIMER_SKIPPED_TRUE.slice(5, 7)) - 1], 'octubre', 'el mes del corte');
   ok(Number(PRIMER_SKIPPED_TRUE.slice(8, 10)) >= 11 && Number(PRIMER_SKIPPED_TRUE.slice(8, 10)) <= 20, 'y el día cae «a mediados»');
@@ -375,13 +378,14 @@ console.log('\n6. La línea base de los años que anotan los saltos');
   const y23 = statsSinJunk.years.find(y => y.year === 2023);
   const reserva = pasoDentroDeTodo({ stats: statsSinJunk, y: y23, MESES, MESES_LARGOS, fmtMinutes, fmtDia, ultimoDia: null }).cuerpo;
   // tanda 84, export nuevo: 107.661 válidas (eran 104.147), 2023 es el 16,1% (17.326 / 107.661; era 16,6) y el total 63,8 (era 64,2)
-  igual(reserva, 'De las 107.661 reproducciones válidas que Spotify tiene tuyas en 9 años, 16,1% son de 2023. ' +
-    `Aunque este año cortas más que de costumbre: 74,9% contra el 63,8% histórico, que ${AVISO_MEZCLA}. ` +
+  // tanda 158, sin los artistas excluidos: 106.038 válidas, 2023 es el 16,3% (17.326 / 106.038) y el total 64,4
+  igual(reserva, 'De las 106.038 reproducciones válidas que Spotify tiene tuyas en 9 años, 16,3% son de 2023. ' +
+    `Aunque este año cortas más que de costumbre: 74,9% contra el 64,4% histórico, que ${AVISO_MEZCLA}. ` +
     'Ninguna tarjeta de las de abajo da este número: todas miran un año por vez.',
-    'con la base en null, 2023 sale EXACTAMENTE como en v=295: contra el 63,8% histórico, con el aviso');
+    'con la base en null, 2023 sale EXACTAMENTE como en v=295: contra el 64,4% histórico, con el aviso');
   const reserva26 = pasoDentroDeTodo({ stats: statsSinJunk, y: statsSinJunk.years.find(y => y.year === 2026), MESES, MESES_LARGOS, fmtMinutes, fmtDia, ultimoDia: null }).cuerpo;
   // tanda 84, export nuevo: el total pasó de 64,2 a 63,8 (y 2026 sigue sin «de cada 10»: 6 y 6)
-  ok(reserva26.includes(`cuando en el total de tu historial la cifra es 63,8%, que ${AVISO_MEZCLA}.`) && !/de cada 10/.test(reserva26), 'y 2026 en reserva: contra el total, con el aviso, sin la frase «de cada 10» (6 y 6), como en v=295');
+  ok(reserva26.includes(`cuando en el total de tu historial la cifra es 64,4%, que ${AVISO_MEZCLA}.`) && !/de cada 10/.test(reserva26), 'y 2026 en reserva: contra el total, con el aviso, sin la frase «de cada 10» (6 y 6), como en v=295');
 
   // Lo estático: la rama de la base no escribe años, ni el aviso, ni el total.
   const sinCom = (x) => x.split('\n').map(l => l.replace(/(^|[^:'"`\\])\/\/.*$/, '$1')).join('\n');

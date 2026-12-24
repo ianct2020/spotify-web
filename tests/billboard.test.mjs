@@ -232,7 +232,8 @@ igual('7h el censo: las playlists', censo('billboard_playlists_v1'), ['ls', fals
 for (const c of ['billboard_tema_v1_', 'billboard_enviados_v1', 'billboard_playlists_v1']) comprobar(`7i el _leeme de la copia nombra ${c}`, JSON.stringify(C.LEEME).includes(c));
 comprobar('7j «Limpiar caché» conserva lo buscado, y lo dice', L.CONSERVAR_PREFIJOS.includes('billboard_tema_v1_') && /los temas de Billboard que ya buscaste/.test(L.LO_QUE_SE_CONSERVA));
 
-for (const f of ['src/js/util/resolver-tema.js', 'src/js/util/track-match.js', 'src/js/util/song-identity.js', 'src/js/api.js', 'scripts/gen-stats.py']) {
+// T158: `scripts/gen-stats.py` salió de esta lista (ahora filtra a los artistas excluidos). Los otros cuatro siguen fijos.
+for (const f of ['src/js/util/resolver-tema.js', 'src/js/util/track-match.js', 'src/js/util/song-identity.js', 'src/js/api.js']) {
   let antes = null;
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
   comprobar(`7k ${f} byte a byte como en ${BASE}`, antes !== null && leer(f) === antes, antes === null ? 'git show falló' : 'cambió');

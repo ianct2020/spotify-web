@@ -24,16 +24,16 @@
 // salir de la ruta se cierra. La única salida es la descarga que pide el
 // usuario, que es un `<a download>` local.
 
-import { pageHeader, escapeHtml } from '../ui/components.js?v=394';
-import { showToast } from '../ui/toast.js?v=394';
-import { generacionActual, rutaVigente } from '../router.js?v=394';
-import { descargarBlob } from './covers-wallpaper.js?v=394';
-import { bajarPortadas, soltarBitmaps, pintarMosaico } from './mosaico-lienzo.js?v=394';
-import { leerColores, urlDe } from './mosaico-colores.js?v=394';
+import { pageHeader, escapeHtml } from '../ui/components.js?v=395';
+import { showToast } from '../ui/toast.js?v=395';
+import { generacionActual, rutaVigente } from '../router.js?v=395';
+import { descargarBlob } from './covers-wallpaper.js?v=395';
+import { bajarPortadas, soltarBitmaps, pintarMosaico } from './mosaico-lienzo.js?v=395';
+import { leerColores, urlDe } from './mosaico-colores.js?v=395';
 import {
   salidaPara, rejillaDelObjetivo, tilesALab, emparejarCediendo, mapaDeTinte, resumenDeEmparejado,
   podarGaleria, TOPE_GUARDADOS, TOPE_BYTES_GUARDADOS,
-} from '../util/mosaico.js?v=394';
+} from '../util/mosaico.js?v=395';
 
 // Tamaños de grilla que ofrece la vista: celdas del lado MÁS LARGO de la
 // imagen. 80 da las 60×80 que pidió Ian con una imagen 3:4.

@@ -23,6 +23,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
   El detalle de escucha por día es privado: no se hornea ni se publica (`src/data/history-days.json` no existe, a propósito).
 - No se borra la IndexedDB de Ian. No se lee su token, su caché ni su Chrome. Las pruebas no le piden nada a la Spotify real.
 - `src/data/listening-history.json` no se toca: no se puede volver a generar.
+- Hornear (`gen-stats.py`) exige la lista privada de artistas excluidos; ni un nombre de ella en este repo («Los artistas excluidos»).
 - El Worker de la nube es el único respaldo de Ian: ni peticiones, ni `wrangler`, ni desplegar, salvo que el encargo lo pida.
 
 ## Dónde está cada cosa

@@ -209,9 +209,10 @@ console.log('\n3. Los dos lenguajes y los números de versión');
   igual(vPy, 5, 'gen-stats.py: STATS_VERSION = 5');
   igual(vJs, vPy, 'history-processor.js: el mismo número (el BYOH no queda atrás)');
   const claves = leer('src/js/history-keys.js');
+  // tanda 158: de 7 a 8, sin los artistas excluidos (mismo formato).
   // tanda 84: la clave sube de 6 a 7 por el contenido del export nuevo (mismo formato; el de dentro sigue en 5)
-  igual(+(claves.match(/^const STATS_VERSION = (\d+);/m) || [])[1], 7,
-        'history-keys.js: STATS_VERSION = 7 (la clave de IndexedDB y el `?v=` del JSON)');
+  igual(+(claves.match(/^const STATS_VERSION = (\d+);/m) || [])[1], 8,
+        'history-keys.js: STATS_VERSION = 8 (la clave de IndexedDB y el `?v=` del JSON)');
   // Sin esto el navegador migraría el JSON viejo a la clave nueva, sin fallar.
   ok(/\n  stats: \[\],\n/.test(leer('src/js/features/history-data.js')),
      'history-data.js: `OWNER_PREV_KEYS.stats` sigue VACÍA');

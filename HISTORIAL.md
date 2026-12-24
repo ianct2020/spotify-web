@@ -1,5 +1,29 @@
 # spotify-web — Notas técnicas
 
+## Los artistas excluidos (tanda 158, v=395)
+
+`gen-stats.py` saca del historial las reproducciones de una lista **privada** de artistas, anteriores a una fecha. Lo de esa fecha en adelante
+queda, aunque el artista esté en la lista. La lista vive en el repo privado (`fonoteca-migracion/excluidos/artistas.json`, al lado de este);
+`FONOTECA_EXCLUIDOS` cambia la ruta, y con el valor `ninguno` hornea el export entero y lo avisa.
+
+- 🔴 **Este repo es público: ni un nombre de la lista en código, tests, comentarios ni commits.** Los scripts dicen cantidades y posiciones.
+- 🔴 **Sin la lista no se hornea** (código 2, nada escrito): falta, está rota o tiene un nombre que no aparece ni una vez antes de la fecha. El
+  próximo export trae otra vez esas reproducciones, y Spotify pudo renombrar a alguien: sin el corte volverían sin que nadie se entere.
+- **La regla está en un solo lugar**, `separar_excluidas()`: igualdad exacta del nombre y `ts` anterior al corte. Corre **después** de la guarda
+  «menos reproducciones que las horneadas», que mira el export entero, y antes de `build_stats()`, que no cambió.
+- **`python3 scripts/excluidos.py export <carpeta nueva>`**: la copia del export sin esas filas. Es la que se carga en `#calendario` («importar
+  solo el detalle»): el navegador lee el export crudo y no puede tener la lista. El original solo se lee.
+- **`python3 scripts/excluidos.py sugerencias`** (después de hornear): saca de `listening-history.json` los discos de esos artistas que ya no
+  están en el historial. Ese archivo alimenta «Quizás escuchaste y no registraste». 🔴 **Es la única vez que se tocó**: 39 filas menos (3.047 →
+  3.008), las demás idénticas y en orden. Sigue sin poder regenerarse y la regla de no tocarlo sigue igual.
+- **Cómo se comprobó**: con `ninguno`, los ocho JSON iguales a los publicados; con la lista, iguales a los que da el código anterior sobre un
+  export recortado aparte. 2022 a 2026, idénticos. `verificar-rehorneado.py` da rojo en un caso así: espera los mismos totales.
+- Totales: 106.038 válidas (eran 107.661), 216.510 crudas (218.390), 272.058,4 min (276.698,4), 6.927 artistas (7.013), saltos 64,4 % (63,8).
+  Los números de historial escritos más abajo en este archivo son los de antes.
+- El mapa de artistas y `anios-discos.json` se rehornearon sin red. Las versiones de `history-keys.js` subieron para que el navegador baje lo
+  nuevo; las de dentro de los JSON no: el formato es el mismo.
+- **El cruce de `tests/calendario-dias.test.mjs` contra el export** se corre ahora con `FONOTECA_HISTORY_DIR` apuntando a la copia limpia.
+
 ## Tu década (tanda 160, v=394)
 
 Vista nueva **`#decadas`** (sección «General», después de «Cuando llueve»): tus minutos según el año en que **salió** cada disco, no el año en

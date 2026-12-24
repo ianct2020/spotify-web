@@ -203,8 +203,9 @@ await caso('7 la vista', () => {
   ok(/registerRoute\('decadas', renderDecadas\)/.test(app) && /data-route="decadas" href="#decadas"/.test(app) && /hash: 'decadas'/.test(app), '7g la ruta, el menú y la tarjeta');
   ok(/^const ANIOS_VERSION = \d+;/m.test(leer('src/js/history-keys.js')) && /anios-discos\.json\?v=\$\{ANIOS_VERSION\}/.test(vista), '7h el JSON se pide con ANIOS_VERSION');
 });
-for (const f of ['src/js/api.js', 'scripts/gen-stats.py', 'src/js/history-processor.js', 'src/js/util/album-key.js', 'src/js/util/edition-suffix.js', 'src/js/util/mb-pais.js', 'src/js/util/mapa-escaneo.js',
-  'src/data/history-track-plays.json', 'src/data/history-stats.json', 'src/data/history-listened-albums.json']) {
+// T158: salieron de esta lista `scripts/gen-stats.py` y los tres JSON del historial que se rehornearon sin los artistas
+// excluidos (`history-track-plays`, `history-stats` y `history-listened-albums`). Lo demás sigue fijo.
+for (const f of ['src/js/api.js', 'src/js/history-processor.js', 'src/js/util/album-key.js', 'src/js/util/edition-suffix.js', 'src/js/util/mb-pais.js', 'src/js/util/mapa-escaneo.js']) {
   let antes = null;
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
   ok(antes !== null && leer(f) === antes, `7i ${f} byte a byte como en ${BASE}`, antes === null ? 'git show falló' : 'cambió');

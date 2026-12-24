@@ -264,9 +264,9 @@ igual(lineaRecorte(DIAS_REALES, L).title, `Tu historial: del ${fmtDia(DIAS_REALE
 // ═══════════════════════════════════════════════════════════════════════════
 // 12. Las claves
 // ═══════════════════════════════════════════════════════════════════════════
-igual(DAYS_LOCAL_VERSION, 1, 'DAYS_LOCAL_VERSION');
+igual(DAYS_LOCAL_VERSION, 2, 'DAYS_LOCAL_VERSION');
 igual(LLUVIA_VERSION, 1, 'LLUVIA_VERSION');
-igual(OWNER_KEYS.daysLocal, 'history_days_local_v1', 'la clave del owner');
+igual(OWNER_KEYS.daysLocal, 'history_days_local_v2', 'la clave del owner');
 const historyData = readFileSync(join(raiz, 'src/js/features/history-data.js'), 'utf8');
 af(/\n  daysLocal: \[\],\n/.test(historyData), 'OWNER_PREV_KEYS.daysLocal, vacía');
 // `history-processor.js` (el import de un amigo) no produce el día local.

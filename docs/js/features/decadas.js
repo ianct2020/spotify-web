@@ -12,18 +12,18 @@
 // cuesta lo de siempre de su ficha. No guarda nada.
 // 🔴 Si falla una fuente de años, la vista sigue con las otras y lo DICE: sin eso, «sin año» parecería un dato.
 
-import { getCurrentUserId, getBestAvailableLikes } from '../api.js?v=394';
-import { idbEntriesEnRango } from '../idb.js?v=394';
-import { ANIOS_VERSION } from '../history-keys.js?v=394';
-import { loadTrackPlays, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=394';
-import { openAlbumCard } from './album-card.js?v=394';
-import { escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=394';
-import { DISCO_BASE_PREFIX } from '../util/disco-base.js?v=394';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=394';
+import { getCurrentUserId, getBestAvailableLikes } from '../api.js?v=395';
+import { idbEntriesEnRango } from '../idb.js?v=395';
+import { ANIOS_VERSION } from '../history-keys.js?v=395';
+import { loadTrackPlays, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=395';
+import { openAlbumCard } from './album-card.js?v=395';
+import { escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=395';
+import { DISCO_BASE_PREFIX } from '../util/disco-base.js?v=395';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=395';
 import {
   filasDeDiscos, indiceDelNavegador, armar, estrenos, titular, textoEstrenos, nombreDeDecada,
   repartirEnteros, minutosDe, textoMinutos, textoDiscos, textoPct,
-} from '../util/tu-decada.js?v=394';
+} from '../util/tu-decada.js?v=395';
 
 const DE_A = 10;
 const SIN_ANIO_MAX = 25;

@@ -138,7 +138,7 @@ await seccion('3 · paridad con gen-stats.py', async () => {
     mkdirSync(entrada); mkdirSync(salida);
     const archivos = [...D.BORDES, D.GENERADO];
     archivos.forEach((a, i) => writeFileSync(join(entrada, `Streaming_History_Audio_inventado_${i}.json`), JSON.stringify(a)));
-    const env = { ...process.env, FONOTECA_HISTORY_DIR: entrada, FONOTECA_OUT_DIR: salida, PYTHONDONTWRITEBYTECODE: '1' };
+    const env = { ...process.env, FONOTECA_HISTORY_DIR: entrada, FONOTECA_OUT_DIR: salida, FONOTECA_EXCLUIDOS: 'ninguno', PYTHONDONTWRITEBYTECODE: '1' };
     // gen-stats.py del REPO: no se toca en esta tanda, así que es el mismo en 9c7048e.
     const r = spawnSync('python3', ['-c', PY_MAIN, join(REPO, 'scripts/gen-stats.py')], { cwd: REPO, encoding: 'utf8', timeout: 120000, env });
     af(r.status === 0, `gen-stats.py main() salió con ${r.status}: ${(r.stderr || '').slice(-400)}`);

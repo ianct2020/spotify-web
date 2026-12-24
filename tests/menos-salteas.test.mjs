@@ -176,7 +176,7 @@ const vJs = leer('src/js/history-processor.js').match(/^const SKIP_STATS_VERSION
 const vClave = leer('src/js/history-keys.js').match(/^const SKIP_VERSION = (\d+);/m);
 igual(vPy && +vPy[1], 5, 'SKIP_STATS_VERSION de scripts/gen-stats.py');
 igual(vJs && +vJs[1], 5, 'SKIP_STATS_VERSION de src/js/history-processor.js');
-igual(vClave && +vClave[1], 6, 'SKIP_VERSION de src/js/history-keys.js');
+igual(vClave && +vClave[1], 7, 'SKIP_VERSION de src/js/history-keys.js');
 igual(sJs?.version, 5, 'el `version` del skipStats que arma processStreamingHistory()');
 igual(sPy?.version, 5, 'el `version` del skipStats que arma build_stats()');
 const hd = leer('src/js/features/history-data.js');

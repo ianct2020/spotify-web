@@ -38,12 +38,12 @@
 //
 // Si agregás otro camino que borre IndexedDB en masa, usá esta misma lista.
 
-import { DISCO_BASE_PREFIX } from './disco-base.js?v=394';
-import { MOSAICO_COLORES_KEY } from './cover-color.js?v=394';
-import { LOCAL_HISTORY_PREFIX } from '../history-keys.js?v=394';
-import { PREFIJO_ARTISTA as MAPA_ARTISTA_PREFIX, PREFIJO_AREA as MAPA_AREA_PREFIX } from './mapa-paises.js?v=394';
-import { PREFIJO_GENEROS, CLAVE_MIGRADO as GENEROS_MIGRADO_KEY } from './generos-artista.js?v=394';
-import { PREFIJO_TEMA as BILLBOARD_TEMA_PREFIX } from './billboard-busqueda.js?v=394';
+import { DISCO_BASE_PREFIX } from './disco-base.js?v=395';
+import { MOSAICO_COLORES_KEY } from './cover-color.js?v=395';
+import { LOCAL_HISTORY_PREFIX } from '../history-keys.js?v=395';
+import { PREFIJO_ARTISTA as MAPA_ARTISTA_PREFIX, PREFIJO_AREA as MAPA_AREA_PREFIX } from './mapa-paises.js?v=395';
+import { PREFIJO_GENEROS, CLAVE_MIGRADO as GENEROS_MIGRADO_KEY } from './generos-artista.js?v=395';
+import { PREFIJO_TEMA as BILLBOARD_TEMA_PREFIX } from './billboard-busqueda.js?v=395';
 
 export const CONSERVAR_CLAVES = ['all_liked_tracks', 'all_liked_tracks_partial', MOSAICO_COLORES_KEY, GENEROS_MIGRADO_KEY];
 export const CONSERVAR_PREFIJOS = [DISCO_BASE_PREFIX, LOCAL_HISTORY_PREFIX, MAPA_ARTISTA_PREFIX, MAPA_AREA_PREFIX, PREFIJO_GENEROS, BILLBOARD_TEMA_PREFIX];

@@ -107,7 +107,7 @@ try {
     const etiqueta = tz || '(la de la máquina)';
     const salida = join(tmp, `salida-${(tz || 'maquina').replace(/\W/g, '-')}`);
     mkdirSync(salida);
-    const env = { ...process.env, FONOTECA_HISTORY_DIR: entrada, FONOTECA_OUT_DIR: salida, PYTHONDONTWRITEBYTECODE: '1' };
+    const env = { ...process.env, FONOTECA_HISTORY_DIR: entrada, FONOTECA_OUT_DIR: salida, FONOTECA_EXCLUIDOS: 'ninguno', PYTHONDONTWRITEBYTECODE: '1' };
     if (tz) env.TZ = tz;
     const r = spawnSync('python3', ['-c', PY_MAIN, join(raiz, 'scripts/gen-stats.py')], { cwd: raiz, encoding: 'utf8', timeout: 120000, env });
     af(r.status === 0, `TZ=${etiqueta}: main() salió con ${r.status}: ${(r.stderr || '').slice(-400)}`);

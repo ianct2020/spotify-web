@@ -319,7 +319,9 @@ igual(puertaSkipTotal(400, 1000, 100, 40.0), false, 'PUERTA 2 (INVENTADO): y el 
 if (process.env.FONOTECA_LEER_EXPORT !== '1') {
   console.log('  · PUERTA 1 (real): SALTADA — sin FONOTECA_LEER_EXPORT=1');
 } else {
-  const DIR = join(raiz, 'my_spotify_data/Spotify Extended Streaming History');
+  // T158: `FONOTECA_HISTORY_DIR` (la misma variable de `gen-stats.py`) apunta a la copia sin los artistas excluidos: es la que
+  // cuadra con lo publicado, porque el acumulador del navegador no filtra a nadie.
+  const DIR = process.env.FONOTECA_HISTORY_DIR || join(raiz, 'my_spotify_data/Spotify Extended Streaming History');
   if (!existsSync(DIR)) {
     console.log('  · PUERTA 1 (real): SALTADA — no hay `my_spotify_data/` en esta máquina.');
     console.log('    (la versión sintética de arriba sí corrió)');

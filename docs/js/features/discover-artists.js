@@ -10,22 +10,22 @@
 // 100 artistas en lugar de 20. Lógica de fetch/cache/playlist compartida en
 // features/discover-common.js con #new-releases.
 
-import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=394';
-import { showToast } from '../ui/toast.js?v=394';
-import { openArtistCard } from './artist-card.js?v=394';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=394';
-import { createLazyImages } from '../ui/lazy-img.js?v=394';
-import { isJunkTrack } from '../util/junk.js?v=394';
-import { buildAlbumHeardIndex } from '../util/album-heard.js?v=394';
-import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=394';
-import { releaseKind } from '../util/release-size.js?v=394';
-import { masNuevoPrimero } from '../util/release-date.js?v=394';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=394';
-import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=394';
-import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=394';
-import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=394';
-import { estadoFrescura } from '../util/frescura-escaneo.js?v=394';
-import { prefKey, migratePrefKey } from '../storage.js?v=394';
+import { escapeHtml, confirmModal, pageHeader, tarjetaSinLikes } from '../ui/components.js?v=395';
+import { showToast } from '../ui/toast.js?v=395';
+import { openArtistCard } from './artist-card.js?v=395';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=395';
+import { createLazyImages } from '../ui/lazy-img.js?v=395';
+import { isJunkTrack } from '../util/junk.js?v=395';
+import { buildAlbumHeardIndex } from '../util/album-heard.js?v=395';
+import { loadFiltros, buildFilterContext, applyDiscoverFilters } from '../util/discover-filters.js?v=395';
+import { releaseKind } from '../util/release-size.js?v=395';
+import { masNuevoPrimero } from '../util/release-date.js?v=395';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=395';
+import { leerElegidos, sumarElegidos, artistasBuscados, colaAutomatica } from '../util/cola-escaneo.js?v=395';
+import { leerFallos, marcarFallo, limpiarFallo, sinFallosMarcados } from '../util/escaneo-fallos.js?v=395';
+import { contarSinEscanear, sufijoSinEscanear, notaSinEscanear } from '../util/sin-escanear.js?v=395';
+import { estadoFrescura } from '../util/frescura-escaneo.js?v=395';
+import { prefKey, migratePrefKey } from '../storage.js?v=395';
 import {
   getArtistIdCached,
   getArtistDiscoCached,
@@ -68,11 +68,11 @@ import {
   avisarRonda,
   botonesBaseHtml,
   conectarBotonesBase,
-} from './discover-common.js?v=394';
+} from './discover-common.js?v=395';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=394';
+} from './artistas-ocultos.js?v=395';
 
 const SCAN_KEY = 'discover_artists';
 
