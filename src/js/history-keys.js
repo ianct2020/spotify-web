@@ -38,7 +38,7 @@ const ARTIST_TRACKS_VERSION = 6;  // v6 (tanda 159): `totals` suma [8], las play
 const DAYS_LOCAL_VERSION = 2;  // v2 (tanda 158): contenido sin los artistas excluidos, mismo formato. v1 (v=358, tanda 117): `history-days-local.json`, los minutos por día en hora de Mar del Plata (`#lluvia`). Lo emite `gen-stats.py`; el import BYOH no lo produce: es solo del owner. `OWNER_PREV_KEYS.daysLocal` VACÍA
 const LLUVIA_VERSION = 1;  // El `?v=` de la URL de `lluvia-mar-del-plata.json` (la tanda 116). No arma ninguna clave: la lluvia no es historial y no va a IndexedDB
 const HOT100_VERSION = 1;  // El `?v=` de la URL de `billboard/hot100-<década>.json` (tanda 156, `#billboard`). No arma ninguna clave: no es historial y no va a IndexedDB. Subirlo al rehornear con `scripts/hornear-billboard.mjs`
-const ANIOS_VERSION = 2;  // v2 (tanda 158): contenido sin los artistas excluidos, mismo formato. El `?v=` de la URL de `anios-discos.json` (tanda 160, `#decadas`). No arma ninguna clave: son datos públicos de MusicBrainz y no van a IndexedDB. Subirlo al rehornear con `scripts/hornear-anios.mjs`
+const ANIOS_VERSION = 3;  // v3 (tanda 166): los discos de 3 minutos o más, y la tipografía de MusicBrainz igualada. v2 (tanda 158): contenido sin los artistas excluidos, mismo formato. El `?v=` de la URL de `anios-discos.json` (tanda 160, `#decadas`). No arma ninguna clave: son datos públicos de MusicBrainz y no van a IndexedDB. Subirlo al rehornear con `scripts/hornear-anios.mjs`
 
 const OWNER_KEYS = {
   stats: `history_stats_v${STATS_VERSION}`,

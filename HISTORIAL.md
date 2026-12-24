@@ -1,5 +1,24 @@
 # spotify-web — Notas técnicas
 
+## Tu década: años para casi todo el historial (tanda 166, v=397)
+
+La vista `#decadas` no cambió; cambió de cuántos discos se sabe el año. Contando solo el JSON horneado, los minutos con año pasaron del **64,6 % al
+78,8 %** (de 2.488 a 6.295 discos); los recopilatorios, del 1,6 al 2,0 %; sin año queda el 19,3 % (era el 33,7).
+
+- **El corte bajó de 20 a 3 minutos** (`MINIMO_MS`, `scripts/hornear-anios.mjs`): 9.054 discos en vez de 3.231, el 96,0 % de los minutos. Más abajo no:
+  son casi 7.000 discos más para ganar 4 puntos, y el JSON podría pasar del tope de 400 KB. Hoy pesa 217.315 bytes.
+- **La tipografía**: MusicBrainz escribe ’ y ‐ donde Spotify pone ' y -. `igualarTipografia()` (`util/tu-decada.js`) iguala comillas, guiones y
+  puntos suspensivos, y nada más; la usan `claveDeDisco()` (antes de quitar el agregado de edición) y `artistaNormal()`. 🔴 `album-key.js`,
+  `edition-suffix.js` y `mb-pais.js` no se tocan: los usan otras vistas y hay claves guardadas con ellos.
+- 🔴 **El avance vigente es `fonoteca-migracion/anios-discos/avance-t166.jsonl`**: los 9.054 discos, buscados de nuevo en el volcado del 23/12/2026. El
+  `avance.jsonl` de la tanda 160 tiene claves de antes: no se usa más. Rehornear es igual que en «Tu década (tanda 160)», con este archivo.
+- **Lo que ya tenía año no se movió**: los 2.546 discos del JSON anterior (con año o recopilatorio) dan lo mismo.
+- De los discos de 3 a 20 minutos buscados, el 65,9 % de los minutos quedó con año; de los de 20 o más, el 85,3 %. Lo que falta es casi todo
+  `sin-candidato`: MusicBrainz no lo tiene con ese título y ese artista. La regla no se aflojó.
+- `ANIOS_VERSION` va en 3. **No medido**: cuánto completan los me gusta y las discografías de Ian (se ve recién en su Chrome).
+
+Guarda: `tests/tu-decada.test.mjs`, parte 8 (contra `d79ad568`, 46 rojos; con el cambio, 140 de 140).
+
 ## El horario de cada artista y el mapa de calor en hora argentina (tanda 159, v=396)
 
 **Qué se ve.** En la ficha de artista, debajo de «Minutos escuchados por año», «A qué hora lo escuchas · la raya, tu media»: 24 barras (el % de las

@@ -3,7 +3,7 @@
 // Los módulos son los REALES; los discos y los artistas, INVENTADOS. Ni una petición: el script corre con
 // un MusicBrainz y un reloj de mentira.
 //   1. la clave y las filas · 2. `elegirDeMB`, una por clase · 3. lo del navegador · 4. `armar` y los textos
-//   5. el script · 6. el JSON publicado · 7. lectura estática y conservación
+//   5. el script · 6. el JSON publicado · 7. lectura estática y conservación · 8. la tipografía y el corte (tanda 166)
 //
 // `RAIZ_T160=/otra/copia node tests/tu-decada.test.mjs` lo corre contra otra copia (así se midió el rojo).
 
@@ -211,6 +211,42 @@ for (const f of ['src/js/api.js', 'src/js/util/album-key.js', 'src/js/util/editi
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
   ok(antes !== null && leer(f) === antes, `7i ${f} byte a byte como en ${BASE}`, antes === null ? 'git show falló' : 'cambió');
 }
+
+// ── 8. Tanda 166: la tipografía de MusicBrainz y el corte de 3 minutos ──────
+// `RAIZ_T160` contra `d79ad568`: 46 rojos; verdes solo los que dicen «sigue» y los 8c que `normalizarNombre` ya igualaba (‘ ’ ʼ …).
+const SIGNOS = [["'", '\u2018\u2019\u02BC\u00B4\u0060'], ['"', '\u201C\u201D'], ['-', '\u2010\u2011\u2012\u2013\u2014\u2212'], ['...', '\u2026']];
+for (const [teclado, raros] of SIGNOS) for (const raro of raros) {
+  const cod = `U+${raro.codePointAt(0).toString(16).toUpperCase().padStart(4, '0')}`;
+  await caso(`8a ${cod}`, () => {
+    const con = (x) => `Fa${x}ro Norte`;
+    igual(M.claveDeDisco(con(raro), 'Banda'), M.claveDeDisco(con(teclado), 'Banda'), `8a ${cod} en el nombre es «${teclado}»`);
+    igual(M.claveDeDisco('Faro', con(raro)), M.claveDeDisco('Faro', con(teclado)), `8b ${cod} en el artista es «${teclado}»`);
+    igual(M.artistaNormal(con(raro)), M.artistaNormal(con(teclado)), `8c ${cod} en artistaNormal es «${teclado}»`);
+  });
+}
+await caso('8 distintos siguen distintos', () => {
+  const k = (n, a = 'Banda Inventada') => M.claveDeDisco(n, a);
+  const l = [k('Faro'), k("Faro's"), k('Faros'), k('Faro-s'), k('Faro s'), k('Faro...'), k('"Faro"'), k('Faro', 'Banda-Inventada'), k('Faro', "Banda Inventada's")];
+  igual(new Set(l).size, l.length, '8d sigue: los signos se igualan entre sí, no se borran');
+});
+await caso('8 elegirDeMB', () => {
+  igual(M.elegirDeMB(disco("Don't Wait"), [cand('Don\u2019t Wait', '1988')]), { clase: 'anio', anio: 1988 }, '8e encuentra un disco escrito con ’');
+  const quien = 'Ana\u2010Lía';
+  igual(M.elegirDeMB(disco('Faro', 'Ana-Lía'), [cand('Faro', '1991', { credito: quien, artistas: [{ nombre: quien, alias: [] }] })]), { clase: 'anio', anio: 1991 }, '8f encuentra un artista escrito con ‐');
+  igual(M.elegirDeMB(disco("Don't Wait"), [cand('Dont Wait', '1988')]), { clase: 'sin-candidato' }, '8g sigue: sin el apóstrofo es otro título');
+});
+await caso('8 la regrabación', () => {
+  const [recta, curva, original] = ["Faro (Alguien's Version)", 'Faro (Alguien\u2019s Version)', 'Faro'].map((n) => M.claveDeDisco(n, 'Banda Inventada'));
+  igual(curva, recta, '8h los dos apóstrofos son la misma regrabación');
+  ok(recta !== original && curva !== original, '8i sigue: y es otro disco que el original', recta);
+});
+await caso('8 la edición detrás de un guion tipográfico', () => {
+  for (const g of '\u2010\u2011\u2012\u2212') igual(M.claveDeDisco(`Faro ${g} Expanded Edition`, 'Banda Inventada'), M.claveDeDisco('Faro', 'Banda Inventada'), `8j «Faro ${g} Expanded Edition» es «Faro»`);
+});
+await caso('8 el corte', () => {
+  const l = S.universo([['Justo', 'A', 1, 180000, '2020-05-01'], ['Casi', 'B', 1, 179000, '2020-05-01'], ['Mitad', 'C', 1, 100000, '2020-05-01'], ['Mitad (Deluxe Edition)', 'C', 1, 100000, '2020-05-01']]);
+  igual(l.map((d) => d.nombre), ['Mitad', 'Justo'], '8k entra uno de 3 minutos (también sumando ediciones) y no uno de 2:59');
+});
 
 console.log(`\n  ${bien} asserts OK, ${mal} fallos`);
 process.exit(mal ? 1 : 0);

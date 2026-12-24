@@ -11,13 +11,15 @@
 // https://ftp.musicbrainz.org/pub/musicbrainz/data/json-dumps/ y de ahí `release-group.tar.xz` (1,3 GB; hay que
 // comprobarlo con su `SHA256SUMS`). ⚠️ La API no sirve para esto: el 24/12/2026 contestó 10 de 149 discos en 43 pedidos.
 //
-// ESCANEAR. Los discos con 20 minutos o más. Lee el volcado de una pasada, en streaming (son 19 GB sin
+// ESCANEAR. Los discos con 3 minutos o más (eran 20 hasta la tanda 166): bajar más suma casi 7.000 discos para ganar
+// 4 puntos de minutos, y el JSON pasa del tope. Lee el volcado de una pasada, en streaming (son 19 GB sin
 // comprimir y no tocan el disco), una línea JSON por release group.
 //   · 🔴 El avance guarda los CANDIDATOS, no la decisión: si la regla cambia, se vuelve a decidir sin leer el
 //     volcado. Por eso el filtro de acá es más flojo que la regla (`suelto()`: solo letras y números).
 //   · Va por CLAVE, nunca por índice: con un export nuevo el orden cambia (la lección de `reindexar`, en
 //     `hornear-similares.mjs`). Lo que ya está en el avance no se repite. `--muestra`: uno de cada 22.
-//   · El avance NO va a este repo: vive en `fonoteca-migracion/anios-discos/avance.jsonl`.
+//   · El avance NO va a este repo: vive en `fonoteca-migracion/anios-discos/avance-t166.jsonl` (el `avance.jsonl` de
+//     al lado es el de la tanda 160, con las claves de antes: no se usa más).
 //
 // HORNEAR. Decide con `elegirDeMB()` y escribe `src/data/anios-discos.json`. El mismo avance da los mismos
 // bytes (la `fecha` es la del volcado, no la de hoy). Al cambiar el archivo, subir `ANIOS_VERSION` (`history-keys.js`).
@@ -34,7 +36,7 @@ import { filasDeDiscos, claveDeDisco, artistaNormal, elegirDeMB } from '../src/j
 const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
 const SALIDA = join(RAIZ, 'src/data/anios-discos.json');
 
-export const MINIMO_MS = 20 * 60000;
+export const MINIMO_MS = 3 * 60000;
 export const TOPE_BYTES = 400 * 1024;
 export const VERSION = 1;
 

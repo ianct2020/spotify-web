@@ -18,18 +18,32 @@ import { albumKey } from './album-key.js';
 import { baseDeEdicion, tieneAgregadoDeEdicion } from './edition-suffix.js';
 import { normalizarNombre } from './mb-pais.js';
 
+// MusicBrainz escribe ’ y ‐ donde Spotify pone ' y - (tanda 166). Se igualan acá y no en `album-key.js`,
+// `edition-suffix.js` ni `mb-pais.js`: los usan otras vistas y hay claves guardadas con ellos.
+const TIPOGRAFIA = [
+  [/[\u2018\u2019\u02BC\u00B4\u0060]/g, "'"],                   // ‘ ’ ʼ ´ `
+  [/[\u201C\u201D]/g, '"'],                                      // “ ”
+  [/[\u2010\u2011\u2012\u2013\u2014\u2212]/g, '-'],              // ‐ ‑ ‒ – — −
+  [/\u2026/g, '...'],                                            // …
+];
+
+/** El mismo texto con los signos tipográficos escritos como los de teclado. Nada más: ni mayúsculas ni acentos. */
+export function igualarTipografia(texto) {
+  return TIPOGRAFIA.reduce((s, [signos, teclado]) => s.replace(signos, teclado), String(texto ?? ''));
+}
+
 // Una regrabación («Disco (Alguien's Version)») es otro disco, con otro año. `baseDeEdicion` se la
 // come, así que estos nombres no pasan por ella.
-const VERSION_DE_ALGUIEN = /['’]s\s+version\b/i;
+const VERSION_DE_ALGUIEN = /'s\s+version\b/i;
 
 /** El nombre con el que se busca y se compara: sin su agregado de edición, salvo una regrabación. */
 export function nombreSinEdicion(nombre) {
-  const n = String(nombre ?? '');
+  const n = igualarTipografia(nombre);
   return VERSION_DE_ALGUIEN.test(n) ? n : baseDeEdicion(n);
 }
 
 export function claveDeDisco(nombre, artista) {
-  return albumKey(nombreSinEdicion(nombre), artista);
+  return albumKey(nombreSinEdicion(nombre), igualarTipografia(artista));
 }
 
 /**
@@ -76,7 +90,7 @@ function decidirAnio(disco, anios) {
 }
 
 /** El nombre de un artista para compararlo: sin el «The» inicial («The Smashing Pumpkins» firma discos como «Smashing Pumpkins»). */
-export const artistaNormal = (nombre) => normalizarNombre(nombre).replace(/^the (?=.)/, '');
+export const artistaNormal = (nombre) => normalizarNombre(igualarTipografia(nombre)).replace(/^the (?=.)/, '');
 
 /**
  * El año de un disco con los candidatos de MusicBrainz, recortados: `{ titulo, fecha, tipo, secundarios,
