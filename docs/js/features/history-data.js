@@ -8,10 +8,10 @@
 // Otro user cualquiera sin historial local ve el ownerLockedMessage que
 // invita a subir su ZIP.
 
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=393';
-import { getCurrentUserId } from '../api.js?v=393';
-import { OWNER_KEYS, LOCAL_HISTORY_PREFIX, STATS_VERSION, PLAYS_VERSION, LISTENED_VERSION, SKIP_VERSION, DETAIL_VERSION, RECORDS_VERSION, ARTIST_TRACKS_VERSION, SIMILARES_VERSION, DAYS_LOCAL_VERSION } from '../history-keys.js?v=393';
-import { mostrarBannerDegradadoVista } from '../ui/degraded-banner.js?v=393';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=394';
+import { getCurrentUserId } from '../api.js?v=394';
+import { OWNER_KEYS, LOCAL_HISTORY_PREFIX, STATS_VERSION, PLAYS_VERSION, LISTENED_VERSION, SKIP_VERSION, DETAIL_VERSION, RECORDS_VERSION, ARTIST_TRACKS_VERSION, SIMILARES_VERSION, DAYS_LOCAL_VERSION } from '../history-keys.js?v=394';
+import { mostrarBannerDegradadoVista } from '../ui/degraded-banner.js?v=394';
 
 const HISTORY_OWNER_ID = 'orhs6wu5ykk7ql80u92ujn74o';
 

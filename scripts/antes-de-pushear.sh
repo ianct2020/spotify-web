@@ -48,7 +48,7 @@ if npm test --silent 2>&1 | tail -4 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -e
 # `mosaico` y `toasts` entraron en v=273:
 # estaban en rojo desde antes del 04/10 y justamente por no estar acá nadie los
 # miraba, igual que le había pasado a `barra` entre v=241 y v=261.
-echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta · repaso-likes · billboard · nube)"
+echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · escrituras · ocultar-artista ×3 · covers-orden · calendario · import-guarda · ocultos-cache · mapa · puertas · cuota · letras · generos-cache · generos-escaneo · generos · mapa-artistas · versiones-deluxe · router-teardown · guard-ruta-vieja · postal · copia-completa · copia-importar · menos-salteas · rehacer-me-gusta · debug-ocultos-ancho · lluvia · siempre-y-play · listened-biblioteca · tamano-fijo · lluvia-dia · recs-estilo · likes-de-la-obra · preview-siguiente · preview-adelantar · skips-pill · preview-pill-fallo · wthree-me-gusta · repaso-likes · billboard · decadas · nube)"
 # Los dos de `ocultar-artista` entraron en v=276: las TRES vistas que ocultan
 # artistas, reales, contra una Spotify simulada. Es el único sitio donde se puede
 # probar ocultar sin escribir en la cuenta de Ian, y el de `-disco` es el que
@@ -238,7 +238,10 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # los cuatro presets y sin desborde a 1366×591 y 390×844, y la lista de KV atrasada. Con preflight y CORS como el navegador.
 # v=393 (tanda 157) le suma I a L: sin unir, 0 peticiones; unido, se guarda sola (1 GET y 1 PUT) y al recargar 1 GET; traer desde
 # otro navegador deja cada clave igual; el navegador vacío NO puede guardar encima; y la copia más nueva de otro navegador.
-for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes billboard nube; do
+# `decadas` entró en v=394 (tanda 160): la vista nueva #decadas en la app ENTERA, con 51 discos, sus años, un me gusta y una
+# discografía INVENTADOS. Abrir = 1 `/me` y 0 de lo demás en 5 s; los números = la cuenta a mano y las tres filas suman el total;
+# desplegar y «Mostrar 10 más» = 0; la lista de años y el historial caídos lo dicen; los amigos; salir a mitad; contraste y desborde.
+for B in barra pausa-search toasts mosaico novedades escrituras ocultar-artista ocultar-artista-disco ocultar-artista-novedades covers-orden calendario import-guarda ocultos-cache mapa puertas cuota letras generos-cache generos-escaneo generos mapa-artistas versiones-deluxe router-teardown guard-ruta-vieja postal copia-completa copia-importar menos-salteas rehacer-me-gusta debug-ocultos-ancho lluvia siempre-y-play listened-biblioteca tamano-fijo lluvia-dia recs-estilo likes-de-la-obra preview-siguiente preview-adelantar skips-pill preview-pill-fallo wthree-me-gusta repaso-likes billboard decadas nube; do
   if node scripts/correr-banco.mjs "$B" 2>&1 | sed 's/^/      /'; [ "${PIPESTATUS[0]}" -eq 0 ]; then
     ok "banco $B en verde"
   else

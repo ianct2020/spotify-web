@@ -1,0 +1,95 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco décadas — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `decadas.html` (tanda 160) ───────────────────────────
+//
+// Arranca la app ENTERA en `#home` contra la Spotify simulada, con `/me` = `?uid=` (`owner` es
+// `HISTORY_OWNER_ID`). 🔴 El historial y la lista de años los CONTESTA ESTE CASO, inventados
+// (`decadas-datos.mjs`): los dos JSON del repo no se piden al servidor.
+//
+//   ?plays=ok|500|rechazo|html   cómo contesta el historial · ?anios=…  cómo contesta la lista de años
+//
+// `window.__frenoMe` y `window.__frenoAnios`: una promesa ahí deja colgada esa petición.
+// `?foto=1[&abrir=2010]` (la captura, sin reloj virtual): abre `#decadas` y, si se pide, una década.
+
+import { instalarRedSimulada, esperarReal } from '/banco/simulado.mjs';
+
+const q = new URLSearchParams(location.search);
+window.__errores = [];
+window.__avisos = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+const avisoOriginal = console.warn.bind(console);
+console.warn = (...a) => { window.__avisos.push(a.map((x) => String(x?.message || x)).join(' ').slice(0, 300)); avisoOriginal(...a); };
+
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const { PLAYS, ANIOS } = await import('/banco/decadas-datos.mjs');
+const UID = q.get('uid') === 'owner' ? HISTORY_OWNER_ID : q.get('uid');
+const sim = instalarRedSimulada();
+window.__sim = sim;
+window.__frenoMe = null;
+window.__frenoAnios = null;
+sim.ruta('GET', /^\/me$/, async () => {
+  if (window.__frenoMe) await window.__frenoMe;
+  return { id: UID, display_name: 'Banco' };
+});
+// La ficha de un disco lo busca al abrirse: aquí no lo encuentra nadie (son inventados).
+sim.ruta('GET', /^\/search/, async () => ({ albums: { items: [], total: 0 } }));
+localStorage.setItem('fonoteca_last_user_id', UID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+
+window.__pedidosData = [];
+const fetchDeLaSimulada = window.fetch;
+const contestar = (modo, datos) => {
+  if (modo === 'rechazo') return Promise.reject(new TypeError('Failed to fetch (banco)'));
+  if (modo === '500') return Promise.resolve(new Response('error', { status: 500 }));
+  if (modo === 'html') return Promise.resolve(new Response('<!doctype html><title>no soy JSON</title>', { status: 200, headers: { 'content-type': 'text/html' } }));
+  return Promise.resolve(new Response(JSON.stringify(datos), { status: 200, headers: { 'content-type': 'application/json' } }));
+};
+window.fetch = async (entrada, opciones) => {
+  const abs = new URL(typeof entrada === 'string' ? entrada : (entrada.href || entrada.url), location.href);
+  if (abs.origin === location.origin && abs.pathname.startsWith('/data/')) {
+    window.__pedidosData.push(abs.pathname + abs.search);
+    if (abs.pathname === '/data/history-track-plays.json') return contestar(q.get('plays') || 'ok', PLAYS);
+    if (abs.pathname === '/data/anios-discos.json') {
+      if (window.__frenoAnios) await window.__frenoAnios;
+      return contestar(q.get('anios') || 'ok', ANIOS);
+    }
+  }
+  return fetchDeLaSimulada(entrada, opciones);
+};
+
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  const p = PRESETS.find((x) => x.id === id);
+  if (!p) throw new Error('banco: no encontré el preset ' + id);
+  applyTheme(p.colors);
+};
+
+const FOTO = q.get('foto') === '1';
+if (FOTO) {
+  const { idbSetCached } = await import('/js/idb.js');
+  const { DISCO_BASE_PREFIX, crearBase } = await import('/js/util/disco-base.js');
+  const { LIKES, LANZAMIENTOS } = await import('/banco/decadas-datos.mjs');
+  await idbSetCached('all_liked_tracks', LIKES, null);
+  await idbSetCached(`${DISCO_BASE_PREFIX}art-1`, crearBase(LANZAMIENTOS, { fuente: 'nativo', cortada: false }), null);
+}
+location.hash = FOTO ? '#decadas' : '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && (FOTO || document.querySelector('.home-card')), { que: 'que la app arranque', vueltas: 4000 });
+window.__listo = true;
+if (FOTO) {
+  await esperarReal(() => document.querySelector('[data-decadas="vista"]'), { que: 'que #decadas pinte', vueltas: 4000 });
+  const d = q.get('abrir') && document.querySelector(`[data-decada="${q.get('abrir')}"]`);
+  if (d) { d.open = true; d.scrollIntoView({ block: 'start' }); }
+  document.documentElement.dataset.foto = 'listo';
+}
+</script>
+</body></html>

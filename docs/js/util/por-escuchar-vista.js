@@ -17,9 +17,9 @@
 // regla de v=219): Spotify no tiene tipo «EP» y un EP es un `single` de `EP_MIN_TRACKS` pistas o más. `coincide`, `ordenar`,
 // `ORDENES_POR_ESCUCHAR` y `ORDEN_POR_DEFECTO` no cambiaron (el test fija su texto contra eaf5ee5).
 
-import { normalizarNombre } from './mb-pais.js?v=393';
-import { releaseTs } from './release-date.js?v=393';
-import { releaseKind } from './release-size.js?v=393';
+import { normalizarNombre } from './mb-pais.js?v=394';
+import { releaseTs } from './release-date.js?v=394';
+import { releaseKind } from './release-size.js?v=394';
 
 export const ORDENES_POR_ESCUCHAR = ['guardado-nuevo', 'guardado-viejo', 'lanzamiento-nuevo', 'lanzamiento-viejo'];
 export const ORDEN_POR_DEFECTO = 'guardado-nuevo';

@@ -50,6 +50,7 @@ import { render as renderNewReleases } from './features/new-releases.js';
 import { render as renderSinClasificar } from './features/sin-clasificar.js';
 import { render as renderRepasoLikes } from './features/repaso-likes.js';
 import { render as renderBillboard } from './features/billboard.js';
+import { render as renderDecadas } from './features/decadas.js';
 import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js';
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
@@ -532,6 +533,9 @@ function showApp(profile) {
           <a class="nav-link" data-route="lluvia" href="#lluvia">
             <span class="nav-link-icon">${ICONS.lluvia}</span> Cuando llueve
           </a>
+          <a class="nav-link" data-route="decadas" href="#decadas">
+            <span class="nav-link-icon">${ICONS.decadas}</span> Tu década
+          </a>
           <a class="nav-link" data-route="covers" href="#covers">
             <span class="nav-link-icon">${ICONS.covers}</span> Mis tapas
           </a>
@@ -811,6 +815,7 @@ function showApp(profile) {
   registerRoute('sin-clasificar', renderSinClasificar);
   registerRoute('repaso-likes', renderRepasoLikes);
   registerRoute('billboard', renderBillboard);
+  registerRoute('decadas', renderDecadas);
 
   // «Volver arriba»: se instala una sola vez para toda la app y descubre solo
   // qué elemento scrollea en cada vista. Va después de initRouter para que la
@@ -831,6 +836,8 @@ const ICONS = {
   // v=313: dos etiquetas superpuestas (la «tags» de Lucide), para #generos: las etiquetas de
   // todos tus artistas. No es la de #genre (una etiqueta sola con su agujero).
   generos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 6.3 6.3a2.4 2.4 0 0 1 0 3.4L17 19"/><path d="M9.586 5.586A2 2 0 0 0 8.172 5H3a1 1 0 0 0-1 1v5.172a2 2 0 0 0 .586 1.414L8.29 18.29a2.426 2.426 0 0 0 3.42 0l3.58-3.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="6.5" cy="9.5" r=".5" fill="currentColor"/></svg>',
+  // Tanda 160: un reloj con la flecha hacia atrás (la «history» de Lucide), para #decadas: la época de tus discos. Ninguna otra ruta lo usa.
+  decadas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
   // v=358: una nube con tres gotas (la «cloud-rain» de Lucide), para #lluvia.
   lluvia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>',
   // v=315: tres nodos unidos (la «share-2» de Lucide), para #mapa-artistas: tus artistas y sus parecidos.
@@ -880,6 +887,7 @@ const HOME_SECTIONS = [
       { hash: 'generos', icon: ICONS.generos, name: 'Tus géneros', desc: 'Los géneros que más escuchas, según las etiquetas de Last.fm.' },
       { hash: 'mapa-artistas', icon: ICONS.mapaartistas, name: 'Mapa de artistas', desc: 'Tus artistas acomodados por parecido, según Last.fm.' },
       { hash: 'lluvia', icon: ICONS.lluvia, name: 'Cuando llueve', desc: 'Tus minutos en los días de lluvia de Mar del Plata.' },
+      { hash: 'decadas', icon: ICONS.decadas, name: 'Tu década', desc: 'Lo que escuchas, según el año en que salió.' },
       { hash: 'covers', icon: ICONS.covers, name: 'Mis tapas', desc: 'El mosaico de las portadas que escuchaste de verdad.' },
       { hash: 'search', icon: ICONS.search, name: 'Buscar likes', desc: 'Buscador instantáneo en tus likes, sin ir a Spotify.' },
       { hash: 'listened', icon: ICONS.listened, name: 'Álbumes escuchados', desc: 'Los álbumes de tu playlist de registro, agrupados.' },

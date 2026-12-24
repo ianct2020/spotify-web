@@ -1,0 +1,239 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco décadas — tu década, con datos de mentira</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 160) ────────────────────────────────────────
+//
+// `#decadas` REAL, en la app ENTERA (`decadas-caso.html`, uno por iframe), contra la Spotify simulada, con el
+// historial, la lista de años, un me gusta y una discografía INVENTADOS (`decadas-datos.mjs`, con la cuenta a mano).
+//
+//   A. abrir = 1 `/me` además del del arranque, 0 de lo demás en 5 s y 0 hosts externos;
+//   B. décadas, años, titular, estrenos y las tres filas = la cuenta a mano, y las tres suman el total;
+//   C. abrir una década, «Mostrar 10 más» y «Sin año» = 0 peticiones; tocar un disco abre su ficha;
+//   D. la lista de años caída (500, rechazo, HTML): la línea, y la vista sigue. El historial caído: el aviso, sin números;
+//   E. un amigo con su historial la ve con el suyo; uno sin nada, el cartel;
+//   F. salir a mitad: 0 escrituras en la vista nueva;
+//   G. contraste ≥ 4,5 en los cuatro presets, y sin desborde a 1366×591 y 390×844.
+//
+// `?medir=1` vuelca lo que falla sin parar en la primera.
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { ESPERADO, LIKES, LANZAMIENTOS, PLAYS_AMIGO } from '/banco/decadas-datos.mjs';
+
+const MEDIR = new URLSearchParams(location.search).get('medir') === '1';
+const medidos = [];
+const afirmar = (c, msg) => { if (c) return; if (MEDIR) { medidos.push(msg); return; } throw new Error('BANCO: ' + msg); };
+const progreso = (t) => { document.getElementById('progreso').textContent = t; };
+const VUELTAS = 6000;
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const reloj = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const marcos = [];
+async function abrirMarco(uid, nombre, { ancho = 1366, alto = 591, extra = '' } = {}) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/decadas-caso.html?uid=${encodeURIComponent(uid)}${extra}`;
+  document.getElementById('marcos').appendChild(f);
+  marcos.push([nombre, f]);
+  await esperarReal(() => win(f)?.__listo, { que: `que arranque el marco ${nombre}`, vueltas: VUELTAS });
+  return f;
+}
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const texto = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+const meDe = (f) => win(f).__sim.reg.llamadas.filter((l) => l.ruta === '/me').length;
+const externosDe = (f) => win(f).performance.getEntriesByType('resource').map((e) => e.name).filter((u) => new URL(u).origin !== location.origin);
+async function irA(f, hash, que, cond) { win(f).location.hash = hash; await esperarReal(cond, { que, vueltas: VUELTAS }); }
+const VISTA = (f) => () => $(f, '[data-decadas="vista"]') || /Página no encontrada/.test(texto($(f, '#main-content')));
+/** Lo pedido desde `foto()`: a la simulada, a `/data/` y afuera. */
+const foto = (f) => ({ me: meDe(f), n: win(f).__sim.reg.llamadas.length, d: win(f).__pedidosData.length, e: externosDe(f).length });
+const desde = (f, p) => ({
+  me: meDe(f) - p.me,
+  otras: win(f).__sim.reg.llamadas.slice(p.n).filter((l) => l.ruta !== '/me').map((l) => `${l.metodo} ${l.ruta}`),
+  data: win(f).__pedidosData.slice(p.d).map((u) => u.split('?')[0]).sort(),
+  externos: externosDe(f).slice(p.e),
+});
+const coberturaDe = (f) => $$(f, '[data-cobertura]').map((tr) => [...tr.querySelectorAll('td')].map(texto));
+const enteroDe = (t) => Number(t.replace(/[^\d]/g, ''));
+
+try {
+  const { OWNER_KEYS } = await import('/js/history-keys.js');
+  const { idbSetCached, idbDel } = await import('/js/idb.js');
+  const { localKey, HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+  const { DISCO_BASE_PREFIX, crearBase } = await import('/js/util/disco-base.js');
+  const TTL = 100 * 365 * 24 * 60;
+  const olvidarPlays = () => anclar(idbDel(OWNER_KEYS.plays));   // si no, lo lee del caché que dejó otro marco
+  await olvidarPlays();
+  await anclar(idbDel(localKey(HISTORY_OWNER_ID, 'plays')));
+  await anclar(idbSetCached('all_liked_tracks', LIKES, null));
+  await anclar(idbSetCached(`${DISCO_BASE_PREFIX}art-1`, crearBase(LANZAMIENTOS, { fuente: 'nativo', cortada: false }), null));
+  await anclar(idbSetCached(localKey('amigo-con', 'plays'), PLAYS_AMIGO, TTL));
+  await anclar(idbDel(localKey('amigo-sin', 'plays')));
+
+  // ── A · el costo ───────────────────────────────────────────────────────────
+  progreso('A: abrir');
+  const A = await abrirMarco('owner', 'A');
+  const p0 = foto(A);
+  await irA(A, '#decadas', 'que #decadas pinte', VISTA(A));
+  afirmar($(A, '[data-decadas="vista"]'), `PUERTA A: la vista #decadas no aparece: «${texto($(A, '#main-content')).slice(0, 80)}»`);
+  await reloj(5000);
+  const a = desde(A, p0);
+  afirmar(a.me === 1 && a.otras.length === 0, `PUERTA A: 1 \`/me\` y nada más; hubo ${a.me} y ${a.otras.join(' · ')}`);
+  afirmar(a.externos.length === 0 && win(A).__sim.reg.externas.length === 0, `PUERTA A: 0 hosts externos: ${[...a.externos, ...win(A).__sim.reg.externas].join(' · ')}`);
+  afirmar(igual(a.data, ['/data/anios-discos.json', '/data/history-track-plays.json']), `PUERTA A: del propio Pages, los dos JSON: ${a.data.join(' · ')}`);
+  afirmar(texto($(A, '.page-header-title')) === 'Tu década' && $(A, '.nav-link[data-route="decadas"].active'), 'PUERTA A: la cabecera y el menú');
+
+  // ── B · los números = la cuenta a mano ─────────────────────────────────────
+  progreso('B: los números');
+  afirmar(texto($(A, '[data-decadas="titular"]')) === ESPERADO.titular, `PUERTA B: el titular: «${texto($(A, '[data-decadas="titular"]'))}»`);
+  const decadas = $$(A, '[data-decada]').map((d) => [texto(d.querySelector('summary strong')), ...['min', 'pct', 'discos'].map((c) => texto(d.querySelector(`[data-decada-${c}]`)))]);
+  afirmar(igual(decadas, ESPERADO.decadas), `PUERTA B: las décadas: ${JSON.stringify(decadas)}`);
+  for (const [d, e] of Object.entries(ESPERADO.anios)) afirmar(texto($(A, `[data-decada="${d}"] [data-decada-anios]`)) === e, `PUERTA B: los años de ${d}: «${texto($(A, `[data-decada="${d}"] [data-decada-anios]`))}»`);
+  afirmar(texto($(A, '[data-decadas="estrenos"]')) === ESPERADO.estrenos, `PUERTA B: los estrenos: «${texto($(A, '[data-decadas="estrenos"]'))}»`);
+  const cob = coberturaDe(A);
+  afirmar(igual(cob, ESPERADO.cobertura), `PUERTA B: las tres filas: ${JSON.stringify(cob)}`);
+  const sumas = [0, 1, 2].map((i) => cob.reduce((s, t) => s + enteroDe(t[i]), 0));
+  afirmar(igual(sumas, [1000, 1000, 51]), `PUERTA B: las tres suman 1000 min, 100,0 % y 51 discos: ${sumas.join(' · ')}`);
+  afirmar(!$(A, '#decadas-content [role="status"]'), 'PUERTA B: con todo leído no hay ningún aviso');
+
+  // ── C · usarla no cuesta nada ──────────────────────────────────────────────
+  progreso('C: abrir, mostrar más, sin año, la ficha');
+  const p1 = foto(A);
+  const diez = $(A, '[data-decada="2010"]');
+  if (diez) {
+    diez.open = true;
+    afirmar(diez.querySelectorAll('li').length === 10, `PUERTA C: de a 10 (${diez.querySelectorAll('li').length})`);
+    afirmar(texto(diez.querySelector('[data-decadas-mas]')) === 'Mostrar 5 más', `PUERTA C: el botón dice cuántos quedan: «${texto(diez.querySelector('[data-decadas-mas]'))}»`);
+    diez.querySelector('[data-decadas-mas]')?.click();
+    afirmar(diez.querySelectorAll('li').length === 15 && !diez.querySelector('[data-decadas-mas]'), `PUERTA C: «Mostrar 10 más» completa los 15 y el botón se va (${diez.querySelectorAll('li').length})`);
+  }
+  const sin = $(A, '[data-decadas="sin-anio"]');
+  afirmar(sin && !sin.open && sin.querySelectorAll('li').length === 25, `PUERTA C: «Sin año», cerrado y con 25 (${sin?.querySelectorAll('li').length})`);
+  if (sin) sin.open = true;
+  await reloj(500);
+  const c = desde(A, p1);
+  afirmar(c.me === 0 && !c.otras.length && !c.data.length && !c.externos.length, `PUERTA C: 0 peticiones: ${JSON.stringify(c)}`);
+
+  // ── G · contraste y desborde (antes de abrir la ficha) ─────────────────────
+  progreso('G: contraste');
+  const rgbaDe = (css) => { const m = String(css).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+  const lumDe = (x) => { const [r, g, b] = x.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+  const contrasteDe = (x, y) => { const l = lumDe(x), m = lumDe(y); return (Math.max(l, m) + 0.05) / (Math.min(l, m) + 0.05); };
+  const sobre = (arriba, abajo) => [0, 1, 2].map((i) => arriba[i] * arriba[3] + abajo[i] * (1 - arriba[3])).concat(1);
+  function fondoDe(f, el) {
+    const capas = [];
+    for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const x = rgbaDe(win(f).getComputedStyle(n).backgroundColor); if (x && x[3] > 0) { capas.push(x); if (x[3] >= 1) break; } }
+    let base = capas.length && capas.at(-1)[3] >= 1 ? capas.pop() : [255, 255, 255, 1];
+    while (capas.length) base = sobre(capas.pop(), base);
+    return base;
+  }
+  const peores = [];
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    if (!$(A, '[data-decadas="vista"]')) break;
+    await anclar(win(A).__ponerTema(id));
+    let peor = [Infinity, ''];
+    // Todo elemento de la vista con texto propio.
+    for (const el of $$(A, '[data-decadas="vista"] *')) {
+      const propio = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.data).join('').trim();
+      if (!propio) continue;
+      const fondo = fondoDe(A, el);
+      const r = contrasteDe(sobre(rgbaDe(win(A).getComputedStyle(el).color), fondo), fondo);
+      if (r < peor[0]) peor = [r, propio.slice(0, 30)];
+    }
+    afirmar(peor[0] >= 4.5, `PUERTA G (${id}): «${peor[1]}» da ${peor[0].toFixed(2)}:1 y AA pide 4,5`);
+    peores.push(`${id} ${peor[0].toFixed(2)} («${peor[1]}»)`);
+  }
+  await anclar(win(A).__ponerTema('violeta'));
+
+  progreso('C: la ficha');
+  const tocado = $(A, '[data-decada="2010"] [data-decadas-disco]');
+  const suNombre = texto(tocado).split(' · ')[0];
+  tocado?.click();
+  await esperarReal(() => suNombre && texto($(A, '.album-modal .album-modal-name')) === suNombre, { que: `que tocar «${suNombre}» abra su ficha`, vueltas: 2000 });
+
+  progreso('G: desborde');
+  const desb = [];
+  for (const [ancho, alto] of [[1366, 591], [390, 844]]) {
+    const f = await abrirMarco('owner', `G${ancho}`, { ancho, alto });
+    await irA(f, '#decadas', `#decadas a ${ancho}`, VISTA(f));
+    for (const d of $$(f, '[data-decadas="vista"] details')) d.open = true;
+    const de = f.contentDocument.documentElement;
+    afirmar(de.scrollWidth <= win(f).innerWidth, `PUERTA G (${ancho}): sin barra horizontal (${de.scrollWidth} > ${win(f).innerWidth})`);
+    const vista = $(f, '[data-decadas="vista"]').getBoundingClientRect();
+    const fuera = $$(f, '[data-decadas="vista"] *').filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > vista.right + 0.5 || r.left < vista.left - 0.5); });
+    afirmar(fuera.length === 0, `PUERTA G (${ancho}): ${fuera.length} elementos se salen: ${fuera.slice(0, 3).map((el) => `${el.nodeName} «${texto(el).slice(0, 30)}»`).join(' · ')}`);
+    desb.push(`${ancho}: ${de.scrollWidth}/${win(f).innerWidth}`);
+  }
+
+  // ── D · lo que falla se dice ───────────────────────────────────────────────
+  for (const modo of ['500', 'rechazo', 'html']) {
+    progreso(`D: la lista de años (${modo})`);
+    const f = await abrirMarco('owner', `D-anios-${modo}`, { extra: `&anios=${modo}` });
+    await irA(f, '#decadas', `la vista sin la lista de años (${modo})`, VISTA(f));
+    afirmar(texto($(f, '[data-decadas="anios-caidos"]')) === ESPERADO.lineaAnios, `PUERTA D (años, ${modo}): la línea: «${texto($(f, '[data-decadas="anios-caidos"]'))}»`);
+    afirmar(texto($(f, '[data-decadas="titular"]')) === ESPERADO.sinJson.titular && igual(coberturaDe(f), ESPERADO.sinJson.cobertura), `PUERTA D (años, ${modo}): la vista sigue con lo del navegador: ${JSON.stringify(coberturaDe(f))}`);
+    afirmar(win(f).__avisos.some((x) => x.startsWith('[decadas]')), `PUERTA D (años, ${modo}): el error crudo a console.warn`);
+  }
+  for (const modo of ['500', 'rechazo', 'html']) {
+    progreso(`D: el historial (${modo})`);
+    await olvidarPlays();
+    const f = await abrirMarco('owner', `D-plays-${modo}`, { extra: `&plays=${modo}` });
+    await irA(f, '#decadas', `el aviso del historial (${modo})`, () => $(f, '[data-decadas="historial-ilegible"]'));
+    const t = texto($(f, '#decadas-content'));
+    afirmar($(f, '#decadas-content .aviso-historial-ilegible') && !/\d/.test(t) && !$(f, '[data-decadas="vista"]'), `PUERTA D (historial, ${modo}): el aviso y ningún número: «${t}»`);
+  }
+
+  // ── F · salir a mitad ──────────────────────────────────────────────────────
+  async function salirAMitad(nombre, freno, esperando) {
+    progreso(`F: salir a mitad (${nombre})`);
+    await olvidarPlays();
+    const f = await abrirMarco('owner', `F-${nombre}`);
+    let soltar;
+    win(f)[freno] = new Promise((r) => { soltar = r; });
+    await irA(f, '#decadas', `que #decadas quede esperando (${nombre})`, () => esperando(f) && $(f, '#decadas-content .spinner'));
+    await irA(f, '#home', 'que el inicio se pinte encima', () => $(f, '.home-card') && !$(f, '#decadas-content'));
+    await reloj(600);
+    const main = $(f, '#main-content');
+    const antes = main.innerHTML.replace(/ active"/g, '"');
+    let mutaciones = 0;
+    const obs = new (win(f).MutationObserver)((ms) => { for (const m of ms) if (!(m.type === 'attributes' && m.attributeName === 'class' && m.target.dataset?.route)) mutaciones++; });
+    obs.observe(main, { childList: true, subtree: true, characterData: true, attributes: true });
+    win(f)[freno] = null;
+    soltar();
+    await reloj(1500);
+    obs.disconnect();
+    afirmar(mutaciones === 0 && main.innerHTML.replace(/ active"/g, '"') === antes, `PUERTA F (${nombre}): 0 escrituras en la vista nueva, hubo ${mutaciones}`);
+  }
+  await salirAMitad('me', '__frenoMe', (f) => meDe(f) > 0);
+  await salirAMitad('anios', '__frenoAnios', (f) => win(f).__pedidosData.some((u) => u.includes('anios-discos')));
+
+  // ── E · los amigos ─────────────────────────────────────────────────────────
+  progreso('E: los amigos');
+  const E1 = await abrirMarco('amigo-con', 'E1');
+  await irA(E1, '#decadas', 'la vista del amigo', VISTA(E1));
+  afirmar(texto($(E1, '[data-decadas="titular"]')) === 'Lo tuyo son los años 90: el 100 % de lo que escuchas con año conocido.', `PUERTA E: un amigo la ve con SU historial: «${texto($(E1, '[data-decadas="titular"]'))}»`);
+  afirmar(!win(E1).__pedidosData.some((u) => u.includes('history-track-plays')), 'PUERTA E: y no se le pide el historial del owner');
+  const E2 = await abrirMarco('amigo-sin', 'E2');
+  await irA(E2, '#decadas', 'el cartel', () => $(E2, '#decadas-content .olm-card'));
+  afirmar($(E2, '.olm-card [data-open-import]') && /Tu década/.test(texto($(E2, '.olm-card'))), `PUERTA E: sin historial, el cartel de siempre: «${texto($(E2, '.olm-card')).slice(0, 80)}»`);
+
+  // ── 0 errores y 0 escrituras en todos los marcos ───────────────────────────
+  const errores = marcos.flatMap(([n, f]) => win(f).__errores.map((x) => `${n}: ${x}`));
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  const escrituras = marcos.flatMap(([n, f]) => win(f).__sim.reg.escrituras.map((x) => `${n}: ${x.metodo} ${x.ruta}`));
+  afirmar(escrituras.length === 0, `0 escrituras en la cuenta: ${escrituras.join(' | ')}`);
+
+  const resumen = `${MEDIR ? `MEDIR (${medidos.length} sin cumplir: ${medidos.join(' ; ')}) · ` : ''}A abrir: /me=${a.me} otras=${a.otras.length} · B = la cuenta a mano · C 0 peticiones y la ficha abre · `
+    + `D años y historial caídos · E amigos · F 0 escrituras · G peor contraste: ${peores.join(' · ')}; ancho ${desb.join(' · ')} · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen);
+  progreso('ok · ' + resumen);
+  listo(resumen);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

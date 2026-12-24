@@ -1,56 +1,57 @@
-import { isLoggedIn, loginWithSpotify, logout } from './auth.js?v=393';
-import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=393';
-import { getValidToken } from './auth.js?v=393';
-import { cacheClearAll } from './storage.js?v=393';
-import { idbClearAll } from './idb.js?v=393';
-import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=393';
-import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=393';
-import { showToast } from './ui/toast.js?v=393';
-import { pageHeader, escapeHtml } from './ui/components.js?v=393';
-import { installCrashGuard } from './ui/crash-guard.js?v=393';
-import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=393';
-import { getStack } from './ui/modal-stack.js?v=393';
-import { installBackToTop } from './ui/back-to-top.js?v=393';
-import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=393';
-import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=393';
+import { isLoggedIn, loginWithSpotify, logout } from './auth.js?v=394';
+import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=394';
+import { getValidToken } from './auth.js?v=394';
+import { cacheClearAll } from './storage.js?v=394';
+import { idbClearAll } from './idb.js?v=394';
+import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=394';
+import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=394';
+import { showToast } from './ui/toast.js?v=394';
+import { pageHeader, escapeHtml } from './ui/components.js?v=394';
+import { installCrashGuard } from './ui/crash-guard.js?v=394';
+import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=394';
+import { getStack } from './ui/modal-stack.js?v=394';
+import { installBackToTop } from './ui/back-to-top.js?v=394';
+import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=394';
+import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=394';
 
-import { render as renderSync } from './features/sync.js?v=393';
-import { render as renderDedupe } from './features/dedupe.js?v=393';
-import { render as renderDupalbums } from './features/duplicate-albums.js?v=393';
-import { render as renderZombies } from './features/zombies.js?v=393';
-import { render as renderVersions } from './features/versions.js?v=393';
-import { render as renderDashboard } from './features/dashboard.js?v=393';
-import { render as renderSmart } from './features/smart.js?v=393';
-import { render as renderSimilar } from './features/similar-artists.js?v=393';
-import { render as renderRabbit } from './features/rabbit-hole.js?v=393';
-import { render as renderByGenre } from './features/by-genre.js?v=393';
-import { render as renderByArtist } from './features/by-artist.js?v=393';
-import { render as renderRecs } from './features/recommendations.js?v=393';
-import { render as renderListened } from './features/listened.js?v=393';
-import { render as renderWrapped } from './features/wrapped.js?v=393';
-import { render as renderRecords } from './features/records.js?v=393';
-import { render as renderCalendario } from './features/calendario.js?v=393';
-import { render as renderMapa } from './features/mapa.js?v=393';
-import { render as renderPuertas } from './features/puertas.js?v=393';
-import { render as renderMenosSalteas } from './features/menos-salteas.js?v=393';
-import { render as renderGeneros } from './features/generos.js?v=393';
-import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=393';
-import { render as renderLluvia } from './features/lluvia.js?v=393';
-import { openImportHistory } from './features/import-history.js?v=393';
-import { bindOwnerLockedButtons } from './features/history-data.js?v=393';
-import { render as renderZeroPlays } from './features/zero-plays.js?v=393';
-import { render as renderSkips } from './features/skips.js?v=393';
-import { render as renderSearchLikes } from './features/search-likes.js?v=393';
-import { render as renderWthree } from './features/wthree.js?v=393';
-import { render as renderCovers } from './features/covers.js?v=393';
-import { render as renderMosaico } from './features/mosaico.js?v=393';
-import { render as renderDiscoverArtists } from './features/discover-artists.js?v=393';
-import { render as renderFollowArtists } from './features/follow-artists.js?v=393';
-import { render as renderNewReleases } from './features/new-releases.js?v=393';
-import { render as renderSinClasificar } from './features/sin-clasificar.js?v=393';
-import { render as renderRepasoLikes } from './features/repaso-likes.js?v=393';
-import { render as renderBillboard } from './features/billboard.js?v=393';
-import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=393';
+import { render as renderSync } from './features/sync.js?v=394';
+import { render as renderDedupe } from './features/dedupe.js?v=394';
+import { render as renderDupalbums } from './features/duplicate-albums.js?v=394';
+import { render as renderZombies } from './features/zombies.js?v=394';
+import { render as renderVersions } from './features/versions.js?v=394';
+import { render as renderDashboard } from './features/dashboard.js?v=394';
+import { render as renderSmart } from './features/smart.js?v=394';
+import { render as renderSimilar } from './features/similar-artists.js?v=394';
+import { render as renderRabbit } from './features/rabbit-hole.js?v=394';
+import { render as renderByGenre } from './features/by-genre.js?v=394';
+import { render as renderByArtist } from './features/by-artist.js?v=394';
+import { render as renderRecs } from './features/recommendations.js?v=394';
+import { render as renderListened } from './features/listened.js?v=394';
+import { render as renderWrapped } from './features/wrapped.js?v=394';
+import { render as renderRecords } from './features/records.js?v=394';
+import { render as renderCalendario } from './features/calendario.js?v=394';
+import { render as renderMapa } from './features/mapa.js?v=394';
+import { render as renderPuertas } from './features/puertas.js?v=394';
+import { render as renderMenosSalteas } from './features/menos-salteas.js?v=394';
+import { render as renderGeneros } from './features/generos.js?v=394';
+import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=394';
+import { render as renderLluvia } from './features/lluvia.js?v=394';
+import { openImportHistory } from './features/import-history.js?v=394';
+import { bindOwnerLockedButtons } from './features/history-data.js?v=394';
+import { render as renderZeroPlays } from './features/zero-plays.js?v=394';
+import { render as renderSkips } from './features/skips.js?v=394';
+import { render as renderSearchLikes } from './features/search-likes.js?v=394';
+import { render as renderWthree } from './features/wthree.js?v=394';
+import { render as renderCovers } from './features/covers.js?v=394';
+import { render as renderMosaico } from './features/mosaico.js?v=394';
+import { render as renderDiscoverArtists } from './features/discover-artists.js?v=394';
+import { render as renderFollowArtists } from './features/follow-artists.js?v=394';
+import { render as renderNewReleases } from './features/new-releases.js?v=394';
+import { render as renderSinClasificar } from './features/sin-clasificar.js?v=394';
+import { render as renderRepasoLikes } from './features/repaso-likes.js?v=394';
+import { render as renderBillboard } from './features/billboard.js?v=394';
+import { render as renderDecadas } from './features/decadas.js?v=394';
+import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=394';
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
 //
@@ -351,7 +352,7 @@ function showRateLimitScreen() {
 // 🔴 Solo con `/me` contestado: en el modo degradado no se sabe de verdad de quién es la sesión, y no se arranca.
 const NUBE_PRIMERA_MS = 60 * 1000, NUBE_CADA_MS = 30 * 60 * 1000;
 function arrancarNube(uid) {
-  const vuelta = () => import('./api/nube-auto.js?v=393').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
+  const vuelta = () => import('./api/nube-auto.js?v=394').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
   const desocupada = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(vuelta, { timeout: 10000 }) : vuelta());
   setTimeout(() => { desocupada(); setInterval(desocupada, NUBE_CADA_MS); }, NUBE_PRIMERA_MS);
 }
@@ -531,6 +532,9 @@ function showApp(profile) {
           </a>
           <a class="nav-link" data-route="lluvia" href="#lluvia">
             <span class="nav-link-icon">${ICONS.lluvia}</span> Cuando llueve
+          </a>
+          <a class="nav-link" data-route="decadas" href="#decadas">
+            <span class="nav-link-icon">${ICONS.decadas}</span> Tu década
           </a>
           <a class="nav-link" data-route="covers" href="#covers">
             <span class="nav-link-icon">${ICONS.covers}</span> Mis tapas
@@ -811,6 +815,7 @@ function showApp(profile) {
   registerRoute('sin-clasificar', renderSinClasificar);
   registerRoute('repaso-likes', renderRepasoLikes);
   registerRoute('billboard', renderBillboard);
+  registerRoute('decadas', renderDecadas);
 
   // «Volver arriba»: se instala una sola vez para toda la app y descubre solo
   // qué elemento scrollea en cada vista. Va después de initRouter para que la
@@ -831,6 +836,8 @@ const ICONS = {
   // v=313: dos etiquetas superpuestas (la «tags» de Lucide), para #generos: las etiquetas de
   // todos tus artistas. No es la de #genre (una etiqueta sola con su agujero).
   generos: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 6.3 6.3a2.4 2.4 0 0 1 0 3.4L17 19"/><path d="M9.586 5.586A2 2 0 0 0 8.172 5H3a1 1 0 0 0-1 1v5.172a2 2 0 0 0 .586 1.414L8.29 18.29a2.426 2.426 0 0 0 3.42 0l3.58-3.58a2.426 2.426 0 0 0 0-3.42z"/><circle cx="6.5" cy="9.5" r=".5" fill="currentColor"/></svg>',
+  // Tanda 160: un reloj con la flecha hacia atrás (la «history» de Lucide), para #decadas: la época de tus discos. Ninguna otra ruta lo usa.
+  decadas: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l4 2"/></svg>',
   // v=358: una nube con tres gotas (la «cloud-rain» de Lucide), para #lluvia.
   lluvia: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14.899A7 7 0 1 1 15.71 8h1.79a4.5 4.5 0 0 1 2.5 8.242"/><path d="M16 14v6"/><path d="M8 14v6"/><path d="M12 16v6"/></svg>',
   // v=315: tres nodos unidos (la «share-2» de Lucide), para #mapa-artistas: tus artistas y sus parecidos.
@@ -880,6 +887,7 @@ const HOME_SECTIONS = [
       { hash: 'generos', icon: ICONS.generos, name: 'Tus géneros', desc: 'Los géneros que más escuchas, según las etiquetas de Last.fm.' },
       { hash: 'mapa-artistas', icon: ICONS.mapaartistas, name: 'Mapa de artistas', desc: 'Tus artistas acomodados por parecido, según Last.fm.' },
       { hash: 'lluvia', icon: ICONS.lluvia, name: 'Cuando llueve', desc: 'Tus minutos en los días de lluvia de Mar del Plata.' },
+      { hash: 'decadas', icon: ICONS.decadas, name: 'Tu década', desc: 'Lo que escuchas, según el año en que salió.' },
       { hash: 'covers', icon: ICONS.covers, name: 'Mis tapas', desc: 'El mosaico de las portadas que escuchaste de verdad.' },
       { hash: 'search', icon: ICONS.search, name: 'Buscar likes', desc: 'Buscador instantáneo en tus likes, sin ir a Spotify.' },
       { hash: 'listened', icon: ICONS.listened, name: 'Álbumes escuchados', desc: 'Los álbumes de tu playlist de registro, agrupados.' },
@@ -1159,7 +1167,7 @@ async function montarBaseMosaico() {
   const parar = document.getElementById('debug-mosaico-parar');
   let mod;
   try {
-    mod = await import('./features/mosaico-colores.js?v=393');
+    mod = await import('./features/mosaico-colores.js?v=394');
   } catch (err) {
     estado.textContent = `No he podido cargar el módulo: ${err.message}`;
     return;

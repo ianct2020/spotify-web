@@ -1,5 +1,38 @@
 # spotify-web — Notas técnicas
 
+## Tu década (tanda 160, v=394)
+
+Vista nueva **`#decadas`** (sección «General», después de «Cuando llueve»): tus minutos según el año en que **salió** cada disco, no el año en
+que lo escuchaste. «Por década» del Dashboard es otra cosa (cuenta me gusta) y no se tocó.
+
+- **De dónde sale el año**, en este orden: `src/data/anios-discos.json`, horneado desde MusicBrainz (el `first-release-date` del «release
+  group», que junta las ediciones: el año ORIGINAL), para los discos con 20 minutos o más; y, lo que falte, de los me gusta y las discografías
+  que ya están en el navegador (el año de ESA edición, por eso va segundo).
+- **La regla, pura: `util/tu-decada.js`.** Igualdad de título (la clave de siempre, sin el agregado de edición, salvo una regrabación «…'s
+  Version») y de artista (nombre, crédito o alias, sin el «The» inicial), nunca parecidos. Álbum antes que EP y que single; estudio antes que
+  directo; el más viejo si no se alejan más de 2 años (si no, `ambiguo`). 🔴 `contradice`: nadie escucha un disco antes de que salga; si el
+  año es posterior al de la primera escucha, no vale.
+- 🔴 **Lo que no se sabe no se reparte.** Los recopilatorios van aparte (su año no es el de los temas) y lo sin año, en su fila: «Cuánto se sabe»
+  suma exacto minutos, porcentaje y discos.
+- **Cobertura del JSON solo**, sobre todo el historial (276.698 min): con año 63,6 % (2.490 discos), recopilatorios 2,0 % (65), sin año 34,4 %.
+  De los minutos de los 3.277 discos buscados, el 79,7 % quedó con año.
+- **Rehornear con un export nuevo** (`scripts/hornear-anios.mjs`, sin red): bajar el volcado `release-group.tar.xz` de MusicBrainz y
+  comprobar su suma; `escanear` (busca solo los discos nuevos; el avance vive en `fonoteca-migracion/anios-discos/avance.jsonl`);
+  `hornear`; subir `ANIOS_VERSION` (`history-keys.js`). ⚠️ **Por la API no**: el 24/12/2026 contestó 10 discos de 149 en 43 pedidos. El
+  volcado son 1,3 GB, se lee en streaming y tarda unos 3 minutos.
+- **Si algo falla, lo dice**: el historial ilegible, el aviso de siempre y ningún número; la lista de años, los me gusta o las discografías,
+  una línea cada uno, y la vista sigue con lo demás.
+- **Lo que NO hace**: no le pregunta años a Spotify ni a MusicBrainz desde el navegador, no da el año de cada tema, no guarda nada (`CENSO` sin
+  cambios) y ninguna hoja de CSS cambió.
+- ⚠️ MusicBrainz escribe ’ y ‐ donde Spotify pone ' y -: la clave no los iguala, y por eso 132 discos (3,4 % de los minutos) quedan sin año
+  en el JSON. Está en `PENDIENTES.md`.
+- **No medido**: cuánto completan los me gusta y las discografías de Ian (se ve recién en su Chrome).
+
+Guardas: `tests/tu-decada.test.mjs` (`RAIZ_T160`; contra `8b495068`, rojo en 29 de 42; verde, 92 de 92) y el banco `decadas` (en `prepush`,
+puertas A-G; contra `8b495068`, 3 de 3 rojas en A; con v=394, 10 de 10 verdes, 14.016-14.344 ms de reloj virtual, dentro de los 45 s). Con 0
+rojas en 10, la tasa puede ser hasta 3/10 (la regla del tres). Contraste: el peor, Ámbar, 6,20. Cambió a propósito, con su comentario «T160»:
+la lista de importadores de `mb-pais.js` en `mb-pais.test.mjs`.
+
 ## ☁️ La nube se guarda sola (tanda 157, v=393)
 
 La copia de «☁️ La copia en la nube (v=391; hecha en la tanda 123)» ahora se guarda sola, y desde otro navegador se trae con un botón,
@@ -6689,6 +6722,7 @@ fila sobrevivió así desde que se armó la tabla.
 | `#covers` | **1 `/me` + 1 + ceil(W/100)** = **33** | **2** | `isOwner()`/`loadListenedAlbums()` → `getCurrentUserId` · + 1 `/playlists/{id}?fields=snapshot_id` + págs. de `/playlists/{id}/items` | nº de pistas de «w three» | 🔴 **corregida el 2026-10-08, leída del código.** Decía **32** y se le olvidaba el `/me` propio |
 | `#lluvia` (v=358) | **1 `/me`** (+1 del arranque = **2**) · **0** de todo lo demás | ídem | `render()` → `loadDaysLocal()` → `loadOne` → `getCurrentUserId`; los dos JSON (`history-days-local.json`, de `loadOne()`, y `lluvia-mar-del-plata.json`, de `leerLluvia()`) salen del propio Pages, y ninguno es Spotify, Open-Meteo ni un CDN | **fijo**, no escala con nada | **medida en el banco el 2026-11-05** (`tests/banco/lluvia.html`, Spotify simulada, datos inventados): abrir = 1 `/me` y 0 de lo demás, 0 rutas sin simular, 0 hosts externos desde que se abre; un amigo, 1 `/me` y ninguno de los dos JSON |
 | ↳ `#lluvia`: tocar un día, «Mostrar 25 más» y el panel del día (v=368) | **0** | **0** | el detalle por día sale de IndexedDB (`loadDays()`, la primera vez que se toca un día, y queda en memoria); la lista y la cabecera salen de `history-days-local.json`, ya leído al abrir. Abrir no lee el detalle | **fijo** | **medida en el banco el 2026-11-14** (`tests/banco/lluvia-dia.html`, Spotify simulada, datos inventados): «Mostrar 25 más» = 0, tocar un día = 0 a la simulada, 0 `/data/`, 0 hosts externos; el detalle, 1 lectura de IndexedDB en el primer toque y 0 en el segundo |
+| `#decadas` (v=394) | **1 `/me`** (+1 del arranque = **2**) · **0** de todo lo demás | ídem | `render()` → `getCurrentUserId()`; el historial y `anios-discos.json` son del propio Pages; los me gusta y las discografías, de IndexedDB. Desplegar una década, «Mostrar 10 más» y «Sin año» = **0**; tocar un disco cuesta lo de su ficha | **fijo**, no escala con nada | **medida en el banco el 2026-12-24** (`tests/banco/decadas.html`, Spotify simulada, datos inventados) |
 | `#mosaico` | **0** | **0** | **ninguno, a propósito** | — | **medida en vivo el 2026-10-06**: 10 mosaicos generados (hasta 43.200 celdas), **0 peticiones y 0 cortadas** con los topes de la API en CERO. Lo que sí sale a la red es el CDN de imágenes, que no gasta cuota |
 | `#search` | **0** | **0** | — | — | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |
 | `#listened` | **26** `/items` + 3 `/me` | **0** | snapshot + págs. de `/items` | pistas de la playlist elegida | **medida en vivo el 2026-10-04** (caché vencido) |
@@ -7095,6 +7129,7 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#generos` (v=313; los géneros, v=314) | — | **historial** (`artistTracks`, cualquier versión: solo lee los minutos y los nombres) · y buscar en Last.fm (un botón, sin cuota de Spotify, con la key del código) | cartel de bloqueo, el mismo de `#records` (BYOH la abre con SUS datos), **sin botón de buscar**. Con datos, las cinco filas, «Tus 10 géneros» (vacío, con una línea, hasta que la búsqueda traiga alguno) y «Buscar géneros». Si no se pueden leer las etiquetas guardadas, lo dice y no ofrece buscar | **medida en el banco el 2026-10-17** (solo el owner; el amigo, leída del código) |
 | `#mapa-artistas` (v=315) | — | **historial** (`artistTracks`) **y el mapa horneado**, que es SOLO del owner (`history-artist-similares.json`: ni `gen-stats.py` ni el import BYOH lo producen) | sin historial, el cartel de bloqueo de `#records`; **con historial y sin mapa (un amigo con su BYOH), una línea: «El mapa todavía no existe para tu historial.»** y nada más | **medida en el banco el 2026-10-18** (el owner, un amigo con historial y sin mapa, uno sin nada) |
 | `#lluvia` (v=358) | — | **el historial por día local**, que es SOLO del owner (`history-days-local.json`: lo emite `gen-stats.py`, el import BYOH no) | sin historial, el cartel de bloqueo de `#records`; **con su historial importado (un amigo), una línea: «La lluvia se cruza con el historial que está guardado en la app, y el tuyo no lo está.»** y nada más, sin botón de importar y sin pedir ningún JSON | **medida en el banco el 2026-11-05** (el owner, un amigo con historial, uno sin nada) |
+| `#decadas` (v=394) | ✅ con su historial importado | **historial** (`plays`, obligatorio); la caché de me gusta y las discografías, **opcionales**: completan años | con su historial, la vista con el suyo (la lista de años está hecha con los discos de Ian: lo que no coincida sale «sin año» o de sus me gusta); sin historial, el cartel de bloqueo | **medida en el banco el 2026-12-24** (el owner, un amigo con historial, uno sin nada) |
 | `#zeroplays` | — | **historial** (`plays`) · stats.fm opcional | cartel de bloqueo | leída del código |
 | `#skips` | — | **historial** (`skip`, versión ≥ 4) · stats.fm opcional | cartel de bloqueo | leída del código |
 
