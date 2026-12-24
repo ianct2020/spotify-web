@@ -133,7 +133,7 @@ function comprobarCasos(at, esperado, quien) {
     const t = at.totals?.[a];
     af(Array.isArray(t), `${quien} · ${a}: no está en totals`);
     if (!Array.isArray(t)) continue;
-    igual(t.length, 8, `${quien} · ${a}: totals lleva 8 campos`);
+    igual(t.length, 9, `${quien} · ${a}: totals lleva 9 campos`); // T159: [8], las plays por hora;
     igual(t[6], x.e, `${quien} · ${a}: [6] el tema de entrada`);
     igual(t[5], x.d5, `${quien} · ${a}: [5] el día de la entrada`);
     igual(t[7], x.d7, `${quien} · ${a}: [7] el día del segundo tema`);
@@ -170,15 +170,15 @@ igual(new Date('2021-09-11T00:30:00Z').getDate(), 10, 'con TZ de Buenos Aires, l
 if (zonaOriginal) process.env.TZ = zonaOriginal; else delete process.env.TZ;
 
 // ═══════════════════════════════════════════════════════════════════════════
-// 3. La versión, 3 en los tres sitios (gen-stats.py leído como texto)
+// 3. La versión, 4 en los tres sitios (gen-stats.py leído como texto)
 // ═══════════════════════════════════════════════════════════════════════════
 const vPy = readFileSync(join(raiz, 'scripts/gen-stats.py'), 'utf8').match(/^ARTIST_TRACKS_VERSION = (\d+)/m);
 const vJs = readFileSync(join(raiz, 'src/js/history-processor.js'), 'utf8').match(/^const ARTIST_TRACKS_VERSION = (\d+);/m);
-igual(vPy && +vPy[1], 3, 'ARTIST_TRACKS_VERSION de scripts/gen-stats.py');
-igual(vJs && +vJs[1], 3, 'ARTIST_TRACKS_VERSION de src/js/history-processor.js');
-igual(VERSION_CLAVES, 5, 'ARTIST_TRACKS_VERSION de src/js/history-keys.js'); // tanda 158: 5, sin los artistas excluidos. tanda 84: la clave sube a 4 por el contenido del export nuevo; el `version` de DENTRO del JSON sigue en 3
-igual(atJs?.version, 3, 'el `version` del artistTracks que arma processStreamingHistory()');
-igual(atPy?.version, 3, 'el `version` del artistTracks que arma build_stats()');
+igual(vPy && +vPy[1], 4, 'ARTIST_TRACKS_VERSION de scripts/gen-stats.py');
+igual(vJs && +vJs[1], 4, 'ARTIST_TRACKS_VERSION de src/js/history-processor.js');
+igual(VERSION_CLAVES, 6, 'ARTIST_TRACKS_VERSION de src/js/history-keys.js'); // tanda 159: 6, y el `version` de dentro sube a 4 (el campo [8] y `horas`). tanda 158: 5, sin los artistas excluidos. tanda 84: la clave sube a 4 por el contenido del export nuevo; el `version` de DENTRO del JSON sigue en 3
+igual(atJs?.version, 4, 'el `version` del artistTracks que arma processStreamingHistory()');
+igual(atPy?.version, 4, 'el `version` del artistTracks que arma build_stats()');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 4. CONSERVACIÓN (pasaba antes del cambio): lo de v2 no se movió

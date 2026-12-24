@@ -45,22 +45,22 @@
 
 import {
   loadHistoryStats, loadDays, isOwner, ownerLockedMessage, motivoSinImportCompleto,
-} from './history-data.js?v=395';
-import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=395';
-import { showToast } from '../ui/toast.js?v=395';
-import { openModal, closeModal } from '../ui/modal-stack.js?v=395';
+} from './history-data.js?v=396';
+import { escapeHtml, pageHeader, showProgress, hideProgress, promptPlaylistName, confirmModal } from '../ui/components.js?v=396';
+import { showToast } from '../ui/toast.js?v=396';
+import { openModal, closeModal } from '../ui/modal-stack.js?v=396';
 // v=368 (tanda 131): las listas del día, `fmtMinutes` y `num` viven en `ui/dia-escuchado.js`, que también
 // usa `#lluvia`. El panel de acá es byte a byte el de v=367 (`tests/lluvia-dia-detalle.test.mjs`).
 import {
   fmtMinutes, num, armarDia, temasConVeces as soloLosQueSonaron, listasDelDiaHtml, conectarListasDelDia,
-} from '../ui/dia-escuchado.js?v=395';
-import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=395';
-import { fmtDia } from '../util/fecha.js?v=395';
-import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=395';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=395';
-import { prefKey, migratePrefKey } from '../storage.js?v=395';
-import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=395';
-import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=395';
+} from '../ui/dia-escuchado.js?v=396';
+import { calendarioAnual, aMs, isoDelDia, ultimoDiaDelTramo } from '../ui/calendario-anual.js?v=396';
+import { fmtDia } from '../util/fecha.js?v=396';
+import { animationsEnabled, armRevealAll, releaseReveal } from '../ui/reveal.js?v=396';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=396';
+import { prefKey, migratePrefKey } from '../storage.js?v=396';
+import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=396';
+import { openImportHistory, importarSoloElDetalle } from './import-history.js?v=396';
 
 const PREF_ANIO = 'fonoteca_calendario_anio_v1';
 
@@ -220,7 +220,7 @@ function pintar(content, ruta) {
         diaMarcado: diaEnfocado,
       })}
       <p class="cal-pie">
-        Los días van en <strong>hora UTC</strong>, igual que todo el historial: un día
+        Los días van en <strong>hora UTC</strong>: un día
         empieza y acaba donde lo dice el dato, no en tu reloj.
         El historial termina el <strong>${fmtDia(ultimoDia)}</strong>.
       </p>

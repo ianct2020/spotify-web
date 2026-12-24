@@ -20,8 +20,8 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=395';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=395';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=396';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=396';
 
 export const COPIA_VERSION = 3;
 export const CENSO_VERSION = '2026-12-23b';   // (tanda 157; la 156 fue el mismo día) + la base de la nube que se guarda sola

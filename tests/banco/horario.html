@@ -1,0 +1,165 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco horario — a qué hora escuchas a cada artista, y el mapa de calor en hora argentina</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 159) ────────────────────────────────────────
+//
+// La app ENTERA (`horario-caso.html`, uno por iframe) como el owner simulado, con el historial INVENTADO de `horario-datos.mjs`:
+//
+//   A. la ficha con gráfico: 24 barras, 24 rayas y la frase = la cuenta hecha a mano; y abrirla pide EXACTAMENTE lo que pedía
+//      contra BASE (`PEDIDOS_BASE`, medido corriendo este mismo banco sobre `b4617d09`).
+//   B. un artista de 19 plays: sin gráfico, y el de años con sus 180 px.
+//   C. el Dashboard: la celda sembrada el lunes a las 02 UTC se ve en el domingo a las 23; las 168 = las sembradas, corridas; y el pie
+//      dice «hora argentina».
+//   D. a 1366×591 la ficha con 5 temas, sus discos y la línea de stats.fm no scrollea; a 390×844 no desborda.
+//   E. contraste ≥ 4,5 de los textos nuevos en los cuatro presets.
+//
+// Las puertas se juntan y se cuentan todas antes de fallar. Las esperas van con `esperarReal` (ver PRESUPUESTO en `correr-banco.mjs`).
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { ARTISTA, ARTISTA_19, LOCAL_ARTISTA, LOCAL_TODAS, FRASE, heatmapUtc } from '/banco/horario-datos.mjs';
+
+const PEDIDOS_BASE = ['api.spotify.com/v1/search', 'api.spotify.com/v1/me'];   // la foto del artista y la identidad
+const VUELTAS = 20000;
+const fallos = [], pasos = [];
+const puerta = (c, msg) => { if (!c) fallos.push(msg); };
+const progreso = (t) => { pasos.push(t); document.getElementById('progreso').textContent = pasos.join(' · '); };
+const marcos = [];
+async function abrirMarco(nombre, ancho, alto, extra = '') {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto; f.src = `/banco/horario-caso.html?marco=${nombre}${extra}`;
+  document.getElementById('marcos').appendChild(f);
+  marcos.push([nombre, f]);
+  await esperarReal(() => f.contentWindow?.__listo, { que: `que arranque ${nombre}`, vueltas: VUELTAS });
+  return f;
+}
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument.querySelector(s);
+const $$ = (f, s) => [...f.contentDocument.querySelectorAll(s)];
+async function abrirFicha(f, nombre) {
+  $$(f, '[data-close-modal]').forEach((b) => b.click());
+  await esperarReal(() => !$(f, '.ac-modal'), { que: 'que se cierre la ficha anterior', vueltas: VUELTAS });
+  win(f).__abrirFicha(nombre);
+  await esperarReal(() => $$(f, '#ac-top-tracks .wrapped-top-row').length === 5, { que: `la ficha de ${nombre}`, vueltas: VUELTAS });
+  // 🔴 El modal entra con una animación de escala: sin terminarla, todo mide el 95 %.
+  f.contentDocument.getAnimations().forEach((x) => { try { x.finish(); } catch { /* una infinita no se termina */ } });
+}
+/** Un segundo de reloj quieto, para que salga lo que tenga que salir. */
+const quieto = (ms = 1000) => new Promise((r) => setTimeout(r, ms));
+
+try {
+  // ── A y B ──────────────────────────────────────────────────────────────────
+  {
+    const f = await abrirMarco('a', 1366, 591);
+    await quieto();
+    const n0 = win(f).__pedidos.length;
+    await abrirFicha(f, ARTISTA);
+    // Con la columna de discos ya pintada: es lo último que puede pedir algo, y sin esperarla la cuenta salía corta.
+    await esperarReal(() => $$(f, '.ac-album').length === 8, { que: 'A: «Sus álbumes»', vueltas: VUELTAS });
+    await quieto();
+    const pedidos = win(f).__pedidos.slice(n0);
+    puerta(JSON.stringify(pedidos) === JSON.stringify(PEDIDOS_BASE), `A: abrir la ficha pide lo de BASE (pidió ${JSON.stringify(pedidos)})`);
+    const barras = $$(f, '#ac-horario [data-barra]'), rayas = $$(f, '#ac-horario [data-raya]');
+    puerta(barras.length === 24 && rayas.length === 24, `A: 24 barras y 24 rayas (${barras.length} y ${rayas.length})`);
+    puerta($(f, '#ac-horario-frase')?.textContent === FRASE && $(f, '#ac-horario')?.getAttribute('aria-label') === FRASE, `A: la frase («${$(f, '#ac-horario-frase')?.textContent}»)`);
+    if (barras.length === 24 && rayas.length === 24) {
+      // A mano: 300 plays del artista y la suma de todas; el tope de la escala es la hora más alta de las dos.
+      const total = LOCAL_TODAS.reduce((t, n) => t + n, 0), tope = Math.max(...LOCAL_ARTISTA.map((n) => n / 300), ...LOCAL_TODAS.map((n) => n / total));
+      const caja = $(f, '#ac-horario').getBoundingClientRect();
+      const malas = LOCAL_ARTISTA.filter((n, h) => Math.abs(barras[h].getBoundingClientRect().height - caja.height * (n / 300) / tope) > 0.6).length;
+      const malasRayas = LOCAL_TODAS.filter((n, h) => { const r = rayas[h].getBoundingClientRect(); return Math.abs(r.height - 2) > 0.1 || Math.abs(caja.bottom - r.bottom - (caja.height - 2) * (n / total) / tope) > 0.6; }).length;
+      puerta(malas === 0 && malasRayas === 0, `A: los altos en pantalla = la cuenta a mano (${malas} barras y ${malasRayas} rayas no)`);
+      puerta($(f, '#ac-horario [data-hora="19"]').title === '19 h: 27 plays (9 %)', `A: el title de las 19 («${$(f, '#ac-horario [data-hora="19"]').title}»)`);
+      puerta(win(f).getComputedStyle(barras[19]).backgroundColor !== 'rgba(0, 0, 0, 0)', 'A: las barras tienen color');
+    }
+    progreso(`A: al abrir pide ${pedidos.join(', ')}`);
+
+    await abrirFicha(f, ARTISTA_19);
+    puerta(!$(f, '#ac-horario') && !$(f, '.ac-modal').textContent.includes('A qué hora'), 'B: con 19 plays, sin gráfico');
+    puerta($(f, '.ac-col-chart .chart-box')?.getBoundingClientRect().height === 180, `B: el de años, con sus 180 px (${$(f, '.ac-col-chart .chart-box')?.getBoundingClientRect().height})`);
+    progreso('B');
+  }
+
+  // ── C ──────────────────────────────────────────────────────────────────────
+  {
+    const f = await abrirMarco('c', 1366, 591);
+    win(f).location.hash = '#dashboard';
+    await esperarReal(() => $(f, '#dash-start-btn'), { que: 'C: el Dashboard', vueltas: VUELTAS });
+    $(f, '#dash-start-btn').click();   // no carga solo: lee los me gusta sembrados
+    await esperarReal(() => $$(f, '#history-heatmap .heatmap-cell').length === 168, { que: 'C: el mapa de calor', vueltas: VUELTAS });
+    const celda = (d, h) => +$(f, `#history-heatmap [data-d="${d}"][data-h="${h}"]`).dataset.v;
+    puerta(celda(6, 23) === 987, `C: lo del lunes a las 02 UTC, en el domingo a las 23 (hay ${celda(6, 23)})`);
+    puerta(celda(0, 2) !== 987, 'C: y no en el lunes a las 2');
+    const u = heatmapUtc();
+    let mal = 0;
+    // Al revés de como lo hace la app: cada celda UTC, tres horas antes.
+    for (let d = 0; d < 7; d++) for (let h = 0; h < 24; h++) if (celda(h < 3 ? (d + 6) % 7 : d, (h + 21) % 24) !== u[d][h]) mal++;
+    puerta(mal === 0, `C: las 168 celdas, corridas tres horas (${mal} no)`);
+    const pie = $(f, '#history-heatmap').parentElement.querySelector('.chart-note').textContent;
+    puerta(pie.includes('en hora argentina') && !pie.includes('UTC'), `C: el pie («${pie}»)`);
+    progreso('C');
+  }
+
+  // ── D ──────────────────────────────────────────────────────────────────────
+  for (const [ancho, alto] of [[1366, 591], [390, 844]]) {
+    const f = await abrirMarco(`d${ancho}`, ancho, alto, '&statsfm=1');
+    await abrirFicha(f, ARTISTA);
+    await esperarReal(() => $(f, '#ac-statsfm')?.textContent.includes('Stats.fm hoy') && $$(f, '.ac-album').length === 8, { que: `D ${ancho}: la línea de stats.fm y los discos`, vueltas: VUELTAS });
+    puerta(!!$(f, '#ac-horario'), `D ${ancho}: el gráfico está`);
+    const b = $(f, '#ac-body'), m = $(f, '.ac-modal').getBoundingClientRect(), de = f.contentDocument.documentElement;
+    if (ancho === 1366) puerta(b.scrollHeight <= b.clientHeight, `D: la ficha no scrollea (${b.scrollHeight} > ${b.clientHeight})`);
+    puerta(b.scrollWidth <= b.clientWidth && de.scrollWidth <= win(f).innerWidth, `D ${ancho}: no desborda (${b.scrollWidth}/${b.clientWidth}, página ${de.scrollWidth}/${win(f).innerWidth})`);
+    const g = $(f, '#ac-horario');
+    puerta(!g || (g.scrollWidth <= g.clientWidth && $(f, '#ac-horario-frase').getBoundingClientRect().height < 18), `D ${ancho}: el gráfico entra y la frase va en un renglón`);
+    progreso(`D ${ancho}: cuerpo ${b.scrollHeight}/${b.clientHeight}, ficha ${m.height.toFixed(0)} de ${(alto * 0.85).toFixed(0)}, columna del gráfico ${$(f, '.ac-col-chart').getBoundingClientRect().height.toFixed(0)}, de temas ${$(f, '.ac-col-tracks').getBoundingClientRect().height.toFixed(0)}`);
+  }
+
+  // ── E ──────────────────────────────────────────────────────────────────────
+  {
+    const f = marcos.find(([n]) => n === 'd1366')[1];
+    // La cuenta de WCAG 2.x y la composición de capas de `siempre-y-play.html`, las mismas.
+    const rgbaDe = (css) => { const m = String(css).match(/rgba?\(([^)]+)\)/); if (!m) return null; const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number); return [p[0], p[1], p[2], p[3] ?? 1]; };
+    const lumDe = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const contrasteDe = (a, b) => { const x = lumDe(a), y = lumDe(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+    const sobre = (arriba, abajo) => { const a = arriba[3]; return [0, 1, 2].map((i) => arriba[i] * a + abajo[i] * (1 - a)).concat(1); };
+    const cs = (el) => win(f).getComputedStyle(el);
+    const fondoDe = (el) => {
+      const capas = [];
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const c = rgbaDe(cs(n).backgroundColor); if (c && c[3] > 0) { capas.push(c); if (c[3] >= 1) break; } }
+      let base = capas.length && capas.at(-1)[3] >= 1 ? capas.pop() : [255, 255, 255, 1];
+      while (capas.length) base = sobre(capas.pop(), base);
+      return base;
+    };
+    const medidos = [];
+    for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+      await anclar(win(f).__ponerTema(id));
+      const g = $(f, '#ac-horario');
+      const textos = g ? [g.previousElementSibling, ...g.nextElementSibling.children, $(f, '#ac-horario-frase')] : [];
+      puerta(textos.length === 6, `E ${id}: los seis textos nuevos (${textos.length})`);
+      for (const el of textos) {
+        const fondo = fondoDe(el), r = contrasteDe(sobre(rgbaDe(cs(el).color), fondo), fondo);
+        medidos.push(r);
+        puerta(r >= 4.5, `E ${id}: «${el.textContent}» ${r.toFixed(2)}:1`);
+      }
+    }
+    if (medidos.length) progreso(`E: ${medidos.length} textos, el peor ${Math.min(...medidos).toFixed(2)}:1`);
+  }
+
+  for (const [n, f] of marcos) {
+    puerta(win(f).__errores.length === 0, `${n}: errores ${win(f).__errores.join(' | ')}`);
+    puerta(win(f).__sim.reg.escrituras.length === 0, `${n}: 0 escrituras`);
+    puerta(win(f).__sim.reg.desconocidas.length === 0, `${n}: rutas sin simular ${win(f).__sim.reg.desconocidas.join(', ')}`);
+  }
+  const resumen = `${pasos.join(' · ')} · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen.replace(/"/g, ''));
+  if (fallos.length) throw new Error(`BANCO: ${fallos.length} fallo(s): ${fallos.join(' ‖ ')} — ${resumen}`);
+  document.getElementById('progreso').textContent = resumen;
+  listo(resumen);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

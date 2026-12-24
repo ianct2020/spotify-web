@@ -220,7 +220,7 @@ function pintar(content, ruta) {
         diaMarcado: diaEnfocado,
       })}
       <p class="cal-pie">
-        Los días van en <strong>hora UTC</strong>, igual que todo el historial: un día
+        Los días van en <strong>hora UTC</strong>: un día
         empieza y acaba donde lo dice el dato, no en tu reloj.
         El historial termina el <strong>${fmtDia(ultimoDia)}</strong>.
       </p>

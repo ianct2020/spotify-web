@@ -2,25 +2,26 @@
 // primer/último año, top tracks del artista, hover-play, y plays actuales
 // vía Stats.fm si aplica. Se abre desde cualquier feature con openArtistCard({ name }).
 
-import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=395';
-import { escapeHtml } from '../ui/components.js?v=395';
-import { getPreview } from '../api/preview-providers.js?v=395';
-import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=395';
-import { iconoPlay, iconoPausa } from '../ui/icons.js?v=395';
-import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=395';
-import { openTrackCard } from './track-card.js?v=395';
-import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=395';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=395';
-import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=395';
-import { coverUrl } from '../util/cover-size.js?v=395';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=395';
-import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=395';
-import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=395';
-import { albumsDeArtista } from '../util/artist-albums.js?v=395';
-import { openAlbumCard } from './album-card.js?v=395';
-import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=395';
-import { sinTildes } from '../util/texto.js?v=395';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=395';
+import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=396';
+import { escapeHtml } from '../ui/components.js?v=396';
+import { getPreview } from '../api/preview-providers.js?v=396';
+import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=396';
+import { iconoPlay, iconoPausa } from '../ui/icons.js?v=396';
+import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=396';
+import { openTrackCard } from './track-card.js?v=396';
+import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=396';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=396';
+import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=396';
+import { coverUrl } from '../util/cover-size.js?v=396';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=396';
+import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=396';
+import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=396';
+import { horarioDeArtista } from '../util/horario-artista.js?v=396';
+import { albumsDeArtista } from '../util/artist-albums.js?v=396';
+import { openAlbumCard } from './album-card.js?v=396';
+import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=396';
+import { sinTildes } from '../util/texto.js?v=396';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=396';
 
 // Cache de imágenes de artistas resueltas por Spotify search. TTL 30 días.
 // Se persiste el hit y la falta (null) para no reintentar contra tracks
@@ -215,6 +216,21 @@ document.addEventListener('previewchange', (e) => {
     pintarPlayFila(btn, !!playing && btn.dataset.previewKey === key);
   });
 });
+
+// «A qué hora lo escuchas» (T159): 24 barras y, encima, la raya de tu media. Con estilo en línea y sin Chart.js; la cuenta y los
+// textos son de `util/horario-artista.js`. El filo de 1 px de la raya es para que se vea también encima de la barra. El `title` va en la columna entera, para que también lo tenga una hora sin plays.
+function horarioHtml(hr) {
+  const alto = 40;
+  return `
+          <div style="margin-top:8px">
+            <div class="ac-col-title" style="margin-bottom:4px">${hr.titulo}</div>
+            <div id="ac-horario" role="img" aria-label="${escapeHtml(hr.frase)}" style="display:flex;gap:2px;height:${alto}px">${hr.barras.map(b =>
+              `<div data-hora="${b.hora}" title="${escapeHtml(b.title)}" style="position:relative;flex:1;min-width:0;height:100%"><div data-barra style="position:absolute;left:0;right:0;bottom:0;height:${b.alto.toFixed(1)}%;background:var(--color-accent);border-radius:2px 2px 0 0"></div>${b.media == null ? '' :
+              `<div data-raya style="position:absolute;left:0;right:0;bottom:calc((100% - 2px) * ${(b.media / 100).toFixed(4)});height:2px;background:var(--color-text-secondary);box-shadow:0 1px var(--color-surface),0 -1px var(--color-surface)"></div>`}</div>`).join('')}</div>
+            <div aria-hidden="true" style="display:grid;grid-template-columns:repeat(4,1fr);margin-top:2px;font-size:10px;line-height:14px;color:var(--color-text-secondary)"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span></div>
+            <div id="ac-horario-frase" style="margin-top:2px;font-size:12px;line-height:16px;color:var(--color-text-secondary)">${escapeHtml(hr.frase)}</div>
+          </div>`;
+}
 
 async function openArtistCard(entrada) {
   // entrada: { name } o { artists: [...] } — todo lo demás sale del historial.
@@ -415,6 +431,8 @@ async function openArtistCard(entrada) {
   }
 
   const hasChart = yearsWithArtist.some(y => y.min > 0);
+  // Sin dato (menos de 20 plays, o un historial importado antes de T159), la ficha es la de siempre, con sus 180 px.
+  const horario = horarioDeArtista(histTotals?.[8], artistTracks?.horas);
   body.innerHTML = `
     <div class="ac-layout">
     <div class="ac-main">
@@ -428,7 +446,7 @@ async function openArtistCard(entrada) {
       ${hasChart ? `
         <div class="ac-col-chart">
           <div class="ac-col-title">Minutos escuchados por año</div>
-          <div class="chart-box" style="height:180px"><canvas id="ac-chart"></canvas></div>
+          <div class="chart-box" style="height:${horario ? 150 : 180}px"><canvas id="ac-chart"></canvas></div>${horario ? horarioHtml(horario) : ''}
         </div>
       ` : ''}
       <div class="ac-col-tracks">

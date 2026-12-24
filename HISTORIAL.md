@@ -1,5 +1,33 @@
 # spotify-web — Notas técnicas
 
+## El horario de cada artista y el mapa de calor en hora argentina (tanda 159, v=396)
+
+**Qué se ve.** En la ficha de artista, debajo de «Minutos escuchados por año», «A qué hora lo escuchas · la raya, tu media»: 24 barras (el % de las
+plays de ese artista en cada hora), una raya por hora (el % de todo tu historial, en la misma escala) y una frase, «Sobre todo de 19 a 23 h: el
+39 % de sus 300 plays.» (las 4 horas seguidas con más plays, dando la vuelta a medianoche; a igualdad, la que empieza antes). Y el mapa de calor
+del Dashboard, que estaba en UTC, va en hora argentina: lo del domingo a la noche ya no cae en lunes.
+
+- 🔴 **El dato sigue en UTC; la hora la corre el navegador**, con `util/hora-local.js` y en ningún otro lado. Argentina es UTC−3 fijo desde 2009:
+  correr tres horas una semana de 168 celdas es girarla, y da lo mismo que contar en hora local (el test lo cuenta con 20.000 fechas). Por eso
+  el mapa de calor no pidió hornear nada y también se arregló para quien ya había importado su historial.
+- 🔴 **Solo las HORAS.** Las fechas (calendario, récords, rachas, Wrapped, años y meses) siguen en UTC, como dice el dato. El pie de `#calendario`
+  perdió «, igual que todo el historial», que dejó de ser cierto.
+- **`history-artist-tracks` v4**: `totals[artista]` suma un noveno campo, **`[8]`**, 24 enteros: las plays válidas por hora UTC. Suman `[0]`. Va
+  `null` con menos de **20** plays (`HORAS_MIN_PLAYS`, en los dos pipelines): con menos, el gráfico es ruido. Arriba, **`horas`**: lo mismo de todo
+  el historial; suma `totals.plays_valid`. La clave de `history-keys.js` va en 6 y `OWNER_PREV_KEYS.artistTracks` sigue vacía. El JSON pasó de
+  1.847.081 a 1.929.937 bytes; 1.009 artistas tienen horario. Los otros siete JSON, idénticos.
+- **La cuenta y los textos, en `util/horario-artista.js`**; la ficha solo pinta, con estilo en línea (ninguna hoja de CSS cambió) y sin Chart.js. La
+  raya lleva un filo de 1 px del color del fondo: sin él, en «Papel» se perdía encima de las barras. Algo que redondea a cero sin serlo dice «<1 %».
+- **El alto**: con el gráfico, la caja de los años baja de 180 a 150 px. A 1366×591, con cinco temas, discos y la línea de stats.fm, la ficha mide 481
+  de los 502 px que tiene y no scrollea.
+- **Sin `[8]`** (menos de 20 plays, o un historial importado antes de esta versión) la ficha es byte a byte la de antes. Sin `horas`, va sin raya. A
+  un amigo que abre la app no le aparece: la ficha ya no mostraba historial a quien no es el dueño.
+- **Costo**: abrir la ficha pide lo mismo que antes (medido en el banco contra las dos versiones).
+- **Tests**: `tests/horario.test.mjs` (283 asserts; 270 rojos contra v=395) y el banco `horario` (5 puertas, 12 fallos contra v=395; 10 de 10, 4.107-4.298
+  ms de reloj virtual, corre con el defecto de 45 s; con 0 rojas en 10 la tasa puede ser hasta 3 de 10). ⚠️ En un banco, el modal se mide
+  después de terminar su animación de entrada: con el reloj virtual quedaba al 95 % y todo medía de menos.
+- Tocados: `puertas-pipeline` y `likes-cache-policy` (campos y versiones) y `tu-decada` (fijaba `history-processor.js`).
+
 ## Los artistas excluidos (tanda 158, v=395)
 
 `gen-stats.py` saca del historial las reproducciones de una lista **privada** de artistas, anteriores a una fecha. Lo de esa fecha en adelante

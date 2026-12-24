@@ -8,7 +8,7 @@
 //      lista completa, no guarda (`faltanMeGusta`). Con la lista completa sí, aunque tenga menos: se pueden quitar;
 //   3. en lo automático, además, si de algo quedó menos de la mitad, no guarda (`faltanCosas`).
 
-import { CENSO, serializar, entradaDe } from './copia-completa.js?v=395';
+import { CENSO, serializar, entradaDe } from './copia-completa.js?v=396';
 
 const HORA = 60 * 60 * 1000, DIA = 24 * HORA;
 export const CADA_MS = 20 * HORA;        // cada cuánto se guarda, como mucho

@@ -13,9 +13,9 @@
 //
 // Devuelve la misma forma que los JSONs del repo (mismos `version` numbers).
 
-import { isJunkTrack } from './util/junk.js?v=395';
-import { songKey } from './util/song-identity.js?v=395';
-import { PRIMER_SKIPPED_TRUE } from './util/corte-saltos.js?v=395';
+import { isJunkTrack } from './util/junk.js?v=396';
+import { songKey } from './util/song-identity.js?v=396';
+import { PRIMER_SKIPPED_TRUE } from './util/corte-saltos.js?v=396';
 
 // ---- Configuración (igual a gen-stats.py) ----
 const MIN_MS = 30000;
@@ -71,8 +71,9 @@ const RUN_GAP_S = 3 * 3600;
 // Wrapped ya muestra como tal. Con base >= 60 min el récord mide lo que dice
 // medir: que alguien que ya escuchabas pasó a escucharse mucho más.
 const GROWTH_MIN_BASE = 60;
-const ARTIST_TRACKS_VERSION = 3;  // v3 (v=308, `#puertas`): `totals` suma [6] = [nombre, trackId] del tema de entrada y [7] = el día del primer tema DISTINTO (otro `songKey`) o null, espejo de gen-stats.py. v2: `totals` lleva el día de la primera play válida del artista
+const ARTIST_TRACKS_VERSION = 4;  // v4 (tanda 159): `totals` suma [8] = 24 enteros, las plays válidas por hora UTC (null con menos de HORAS_MIN_PLAYS), y arriba va `horas`, lo mismo de todo el historial. La hora argentina la pone el navegador (`util/hora-local.js`). v3 (v=308, `#puertas`): `totals` suma [6] = [nombre, trackId] del tema de entrada y [7] = el día del primer tema DISTINTO (otro `songKey`) o null, espejo de gen-stats.py. v2: `totals` lleva el día de la primera play válida del artista
 const ARTIST_TRACKS_TOP_N = 6;
+const HORAS_MIN_PLAYS = 20; // con menos plays válidas, el horario de un artista es ruido: va null (espejo de gen-stats.py)
 const DETAIL_MIN_PLAYS = 5;
 const MILESTONE_TARGETS = new Set([1, 10000, 25000, 50000, 75000, 100000, 125000, 150000, 175000, 200000, 250000, 300000]);
 const TOP_N_YEAR = 40;
@@ -467,6 +468,9 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
 
   const monthlyMs = new Map();
   const heatmap = Array.from({ length: 7 }, () => new Array(24).fill(0));
+  // Plays válidas por hora UTC: de cada artista y de todo el historial (T159).
+  const artistHoras = new Map();
+  const horasTodas = new Array(24).fill(0);
 
   const trackUriStats = new Map(); // uri → { p, ms }
   const trackUriPartial = new Map(); // uri → { p, ms } (solo <30s)
@@ -634,6 +638,10 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
     monthlyMs.set(ym, (monthlyMs.get(ym) || 0) + ms);
 
     heatmap[weekday][hour] += ms;
+    let ah = artistHoras.get(artist);
+    if (!ah) { ah = new Array(24).fill(0); artistHoras.set(artist, ah); }
+    ah[hour]++;
+    horasTodas[hour]++;
 
     let u = trackUriStats.get(uri);
     if (!u) { u = { p: 0, ms: 0 }; trackUriStats.set(uri, u); }
@@ -1202,6 +1210,8 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
       // v3: [6] el tema de entrada y [7] el día del segundo tema (dato crudo:
       // las cuentas las hace `#puertas`).
       ...entradaYSegundo(artistEntrada.get(artistName), artistTemasDia.get(artistName), artistName),
+      // v4: [8] las plays por hora UTC; suman [0].
+      (artistPlays.get(artistName) || 0) >= HORAS_MIN_PLAYS ? artistHoras.get(artistName) : null,
     ];
     tks.sort((a, b) =>
       (trackPlaysCount.get(b) || 0) - (trackPlaysCount.get(a) || 0) ||
@@ -1220,6 +1230,7 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
   const artistTracks = {
     version: ARTIST_TRACKS_VERSION,
     generated_at: generatedAt,
+    horas: horasTodas, // v4: suman totals.plays_valid
     artists: artistTracksOut,
     totals: artistTotalsOut,
   };

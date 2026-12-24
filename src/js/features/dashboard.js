@@ -35,6 +35,7 @@ import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.
 import { TEXTOS_AUTO } from '../util/nube-auto.js';
 import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js';
 import { fmtDiaCorto } from '../util/fecha.js';
+import { semanaEnHoraLocal } from '../util/hora-local.js';
 
 let charts = [];
 let _loadController = null;
@@ -1260,7 +1261,7 @@ function renderDashboard(container, stats) {
         <div class="card dash-chart-card dash-chart-wide">
           <h3>Heatmap — cuándo escuchas <span style="font-weight:400;color:var(--color-text-muted);font-size:13px">· min / día × hora</span></h3>
           <div id="history-heatmap" style="display:flex;justify-content:center;align-items:center;padding:8px 0"></div>
-          <p class="chart-note">Cada celda son los minutos acumulados en ese día de la semana y esa hora, en horario UTC. Cuanto más intenso el color, más escucha.</p>
+          <p class="chart-note">Cada celda son los minutos acumulados en ese día de la semana y esa hora, en hora argentina. Cuanto más intenso el color, más escucha.</p>
         </div>
         <div class="card dash-chart-card dash-chart-wide">
           <h3>Top 20 artistas <span style="font-weight:400;color:var(--color-text-muted);font-size:13px">· por tiempo escuchado real</span></h3>
@@ -1460,8 +1461,8 @@ function pintarGraficosHistorial(h) {
     });
   }
 
-  // Heatmap 7×24
-  renderHeatmap(h.heatmap);
+  // Heatmap 7×24. El dato viene en UTC; la hora argentina se pone acá (T159).
+  renderHeatmap(semanaEnHoraLocal(h.heatmap));
 
   // Top 20 artistas por minutos (bar horizontal)
   const topArtists = (h.top_artists_all_time || []).slice(0, 20);

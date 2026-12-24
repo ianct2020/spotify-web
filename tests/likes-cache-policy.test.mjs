@@ -281,8 +281,8 @@ ok(OWNER_KEY_LIST.includes('history_track_plays_v7') && OWNER_KEY_LIST.includes(
 // v=308 (tanda 56): `ARTIST_TRACKS_VERSION` 2 → 3 (el tema de entrada de `#puertas`).
 // El assert sigue a la versión, como el de plays v5 de arriba.
 // Tanda 84 (export nuevo, mismo formato): artist_tracks v3 → v4.
-ok(OWNER_KEY_LIST.includes('history_artist_tracks_v5'),
-  'incluye history_artist_tracks_v5, que la copia vieja se olvidaba');
+ok(OWNER_KEY_LIST.includes('history_artist_tracks_v6'),
+  'incluye history_artist_tracks_v6, que la copia vieja se olvidaba');
 
 // ── La identidad sin confirmar no concede acceso al historial ───────────────
 //

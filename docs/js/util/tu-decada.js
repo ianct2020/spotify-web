@@ -14,9 +14,9 @@
 // 🔴 `contradice`: nadie escucha un disco antes de que salga. Si el año elegido es posterior al de la
 // primera escucha, se eligió otro disco y el dato no vale.
 
-import { albumKey } from './album-key.js?v=395';
-import { baseDeEdicion, tieneAgregadoDeEdicion } from './edition-suffix.js?v=395';
-import { normalizarNombre } from './mb-pais.js?v=395';
+import { albumKey } from './album-key.js?v=396';
+import { baseDeEdicion, tieneAgregadoDeEdicion } from './edition-suffix.js?v=396';
+import { normalizarNombre } from './mb-pais.js?v=396';
 
 // Una regrabación («Disco (Alguien's Version)») es otro disco, con otro año. `baseDeEdicion` se la
 // come, así que estos nombres no pasan por ella.

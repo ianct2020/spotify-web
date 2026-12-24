@@ -1,0 +1,95 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco horario — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `horario.html` (tanda 159) ──────────────────────────
+//
+// La app ENTERA como el owner simulado, contra la Spotify simulada, con el historial y los me gusta INVENTADOS sembrados en
+// IndexedDB (la receta de `siempre-y-play-caso.html`). `?statsfm=1`: con usuario de stats.fm y su respuesta, simulados.
+// `?foto=ficha|calor` deja la vista lista y marca `data-foto="listo"` (las capturas del informe).
+
+import { instalarRedSimulada, esperarReal, anclar, crearLikes } from '/banco/simulado.mjs';
+import { stats, indice, plays, topStatsfm, ARTISTA } from '/banco/horario-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+window.__errores = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const sim = instalarRedSimulada();
+window.__sim = sim;
+sim.ruta('GET', /^\/me$/, () => ({ id: HISTORY_OWNER_ID, display_name: 'Banco' }));
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [], total: 0, next: null }));
+sim.ruta('GET', /^\/search/, () => ({ artists: { items: [] }, albums: { items: [] }, tracks: { items: [] } }));
+sim.rutaExterna(/^https:\/\/api\.stats\.fm\//, () => topStatsfm());
+localStorage.setItem('fonoteca_last_user_id', HISTORY_OWNER_ID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: HISTORY_OWNER_ID, display_name: 'Banco' }));
+const { prefKey } = await import('/js/storage.js');
+localStorage.setItem(prefKey('fonoteca_anim_v1'), 'nunca');
+if (q.get('statsfm')) localStorage.setItem(prefKey('statsfm_username'), 'usuario-inventado');
+else localStorage.removeItem(prefKey('statsfm_username'));
+localStorage.removeItem('spotify_artist_imgs_v1');   // la foto del artista, en frío en cada marco: la misma cuenta siempre
+
+// Todo lo que sale por `fetch` queda anotado (a cualquier host y a `/data/`); `/data/*` da 404: ningún JSON del repo.
+window.__pedidos = [];
+const debajo = window.fetch;
+window.fetch = (entrada, opciones = {}) => {
+  const url = typeof entrada === 'string' ? entrada : (entrada instanceof URL ? entrada.href : entrada.url);
+  const abs = new URL(url, location.href);
+  if (!abs.pathname.startsWith('/banco/')) window.__pedidos.push(abs.host === location.host ? abs.pathname : abs.host + abs.pathname);
+  if (abs.origin === location.origin && /\/data\//.test(abs.pathname)) return Promise.resolve(new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } }));
+  return debajo(url === entrada ? entrada : url, opciones);
+};
+
+// Chart.js viene del CDN y acá no hay red: uno de mentira que llena su caja con barras. El alto lo pone la caja.
+window.Chart = class {
+  constructor(donde, cfg) {
+    const canvas = donde.canvas || donde, caja = canvas.parentElement.getBoundingClientRect();
+    canvas.width = Math.round(caja.width); canvas.height = Math.round(caja.height);
+    const ctx = canvas.getContext('2d'), datos = (cfg.data.datasets[0]?.data || []).map(Number), color = cfg.data.datasets[0]?.backgroundColor;
+    const max = Math.max(1, ...datos), w = canvas.width / Math.max(1, datos.length);
+    ctx.fillStyle = typeof color === 'string' ? color : '#888';
+    datos.forEach((n, i) => { const alto = (canvas.height - 20) * n / max; ctx.fillRect(i * w + 1, canvas.height - 10 - alto, Math.max(1, w - 2), alto); });
+  }
+  destroy() {} resize() {} update() {}
+};
+
+const { OWNER_KEYS } = await import('/js/history-keys.js');
+const { idbSetCached } = await import('/js/idb.js');
+const SIGLO = 100 * 365 * 24 * 60;
+await anclar(idbSetCached(OWNER_KEYS.stats, stats(), SIGLO));
+await anclar(idbSetCached(OWNER_KEYS.artistTracks, indice(), SIGLO));
+await anclar(idbSetCached(OWNER_KEYS.plays, plays(), SIGLO));
+await anclar(idbSetCached(OWNER_KEYS.listened, { version: 2, totals: { albums: 0, years: 1 }, years: [{ year: 2024, count: 0, albums: [] }] }, SIGLO));
+await anclar(idbSetCached('all_liked_tracks', crearLikes(), null));
+
+const FOTO = q.get('foto');
+location.hash = FOTO === 'calor' ? '#dashboard' : '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && document.querySelector(FOTO === 'calor' ? '#dash-start-btn' : '.home-card'), { que: 'que la app arranque', vueltas: 8000 });
+const { openArtistCard } = await import('/js/features/artist-card.js');
+window.__abrirFicha = (name) => openArtistCard({ name });
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+window.__listo = true;
+if (FOTO) {
+  if (FOTO === 'ficha') {
+    window.__abrirFicha(ARTISTA);
+    await esperarReal(() => document.querySelector('#ac-horario') && document.querySelector('#ac-statsfm')?.textContent.trim(), { que: 'la ficha', vueltas: 8000 });
+  } else {
+    document.querySelector('#dash-start-btn').click();   // el Dashboard no carga solo: lee los me gusta sembrados
+    await esperarReal(() => document.querySelector('#history-heatmap .heatmap-cell'), { que: 'el mapa de calor', vueltas: 8000 });
+    document.querySelector('#history-heatmap').closest('.card').scrollIntoView({ block: 'center', behavior: 'instant' });
+  }
+  document.documentElement.dataset.foto = 'listo';
+}
+</script>
+</body></html>

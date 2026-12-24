@@ -103,8 +103,9 @@ SKIP_STATS_VERSION = 5      # v5 (tanda 90, `#menos-salteas`): `tracks[id]` suma
 LISTENED_VERSION = 2         # bump: excluye "Sonido Para Sacar Agua Del Movil"
 TRACK_DETAIL_VERSION = 1     # ficha de canción: plays por mes + primera/última + récords del track
 RECORDS_VERSION = 3          # v3: seis récords nuevos (día con más artistas, tema en más años, artista con más días, abandonado, crecimiento, racha de artista). v2: excluye todas las variantes del sonido saca-agua
-ARTIST_TRACKS_VERSION = 3    # v3 (v=308, `#puertas`): `totals` suma dos campos al final (append): [6] = [nombre, trackId] del TEMA DE ENTRADA (la primera play válida, la misma que fija [5]; a igualdad de `ts`, el menor trackId) y [7] = el día de la primera play válida de un tema DISTINTO (otro `song_key`), o None. v2: `totals` lleva un 6º campo con el DÍA de la primera play válida del artista (ficha de artista: «primera vez»). v=126: top de tracks por artista desde el historial COMPLETO (ficha de artista)
+ARTIST_TRACKS_VERSION = 4    # v4 (tanda 159): `totals` suma [8] = 24 enteros, las plays válidas por hora UTC (None con menos de HORAS_MIN_PLAYS), y arriba va `horas`, lo mismo de todo el historial. La hora argentina la pone el navegador (`util/hora-local.js`). v3 (v=308, `#puertas`): `totals` suma dos campos al final (append): [6] = [nombre, trackId] del TEMA DE ENTRADA (la primera play válida, la misma que fija [5]; a igualdad de `ts`, el menor trackId) y [7] = el día de la primera play válida de un tema DISTINTO (otro `song_key`), o None. v2: `totals` lleva un 6º campo con el DÍA de la primera play válida del artista (ficha de artista: «primera vez»). v=126: top de tracks por artista desde el historial COMPLETO (ficha de artista)
 ARTIST_TRACKS_TOP_N = 6      # la ficha muestra 5; guardamos 6 de colchón
+HORAS_MIN_PLAYS = 20         # con menos plays válidas, el horario de un artista es ruido: va None (espejo en history-processor.js)
 DETAIL_MIN_PLAYS = 5         # solo tracks con >=N plays válidas entran al detalle (controla peso)
 MILESTONE_TARGETS = {1, 10000, 25000, 50000, 75000, 100000, 125000, 150000, 175000, 200000, 250000, 300000}
 TOP_N_YEAR = 40       # top X por año
@@ -602,6 +603,9 @@ def build_stats(plays, img_idx, dias_local=None):
 
     # heatmap 7x24 (0=lunes)
     heatmap = [[0]*24 for _ in range(7)]
+    # plays válidas por hora UTC: de cada artista y de todo el historial (T159)
+    artist_horas = defaultdict(lambda: [0]*24)
+    horas_todas = [0]*24
 
     # índice de plays por track para cruce con likes (solo plays >=30s)
     track_uri_stats = defaultdict(lambda: {"p": 0, "ms": 0})
@@ -792,6 +796,8 @@ def build_stats(plays, img_idx, dias_local=None):
 
         # heatmap: lunes=0 en Python (weekday())
         heatmap[dt.weekday()][dt.hour] += ms
+        artist_horas[artist][dt.hour] += 1
+        horas_todas[dt.hour] += 1
 
         # índice por uri
         u = track_uri_stats[uri]
@@ -1075,6 +1081,8 @@ def build_stats(plays, img_idx, dias_local=None):
             # v3: [6] el tema de entrada y [7] el día del segundo tema (dato
             # crudo: las cuentas las hace `#puertas` en el navegador).
             *entrada_y_segundo(artist_entrada.get(artist_name), artist_temas_dia.get(artist_name), artist_name),
+            # v4: [8] las plays por hora UTC; suman [0].
+            artist_horas[artist_name] if artist_plays[artist_name] >= HORAS_MIN_PLAYS else None,
         ]
         artist_tracks_out[artist_name] = [
             [
@@ -1089,6 +1097,7 @@ def build_stats(plays, img_idx, dias_local=None):
     artist_tracks_payload = {
         "version": ARTIST_TRACKS_VERSION,
         "generated_at": stats["generated_at"],
+        "horas": horas_todas,  # v4: suman totals.plays_valid
         "artists": artist_tracks_out,
         "totals": artist_totals_out,
     }

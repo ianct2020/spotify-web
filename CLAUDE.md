@@ -59,6 +59,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
 - **Abrir una vista no gasta cuota ni escribe en la cuenta.** Lo caro va detrás de un botón que dice lo que cuesta. Si cambia lo que
   pide una vista, se actualiza su fila en «💰 Cuánto cuesta».
 - **Fechas del historial**: el día que dice el dato, con `fmtDia()`; nunca se pasa a hora local (salvo `#lluvia`, que tiene su archivo).
+  Las **horas** del mapa de calor y de la ficha de artista sí se muestran en hora argentina, con `util/hora-local.js`; las fechas, no.
 - **Borrar me gusta** va siempre por `util/borrado-verificado.js`, con su `guarda` explícita.
 - **Me gusta en caché**: quien los lee o escribe mira `hayLikesDeOtro()` y `epocaDeLikes()`. `source === 'empty'` es «no están
   cargados», no «cero me gusta».
@@ -102,7 +103,7 @@ Cada nombre es un pedazo del título en `HISTORIAL.md`; no están todos (para el
 - **Descubrir**: Los filtros de descubrir comparaban · Ninguna apertura de vista gasta cuota · La vista pinta lo guardado · «Guardar» en la barra de selección · Seguir artistas · Playlists por estilo · Billboard por época
 - **Álbumes y W-Three**: Un solo resolutor de id de álbum · «Por escuchar» en `#listened` · «Por escuchar» a pantalla completa · Tamaño de la playlist «w three» · Añadir a me gusta desde el modal de W-Three
 - **Reproductor**: El reproductor de previews · Pasar al preview siguiente · Adelantar dentro del preview · El ⏸ de las tarjetas pausa · El embed de previews
-- **Vistas del historial**: Tu década · `#calendario`: el detalle por día · `#lluvia`: cuando llueve · `#mapa`: tus países · `#generos`: buscar los géneros · `#mapa-artistas`: el mapa de artistas · `#puertas`: puertas de entrada · `#menos-salteas` · «Siempre» en `#wrapped` · La postal del año
+- **Vistas del historial**: El horario de cada artista · Tu década · `#calendario`: el detalle por día · `#lluvia`: cuando llueve · `#mapa`: tus países · `#generos`: buscar los géneros · `#mapa-artistas`: el mapa de artistas · `#puertas`: puertas de entrada · `#menos-salteas` · «Siempre» en `#wrapped` · La postal del año
 - **Aspecto**: Paleta de colores · `--color-text-muted` pasa AA · Las reglas de `@media` que nadie aplicaba · El checkbox genérico · Animaciones de entrada al scrollear · El tope de `lazy-img` · El pill y las tarjetas
 - **Compartir la app**: Qué anda sin los datos de Ian · Dos candados distintos
 - **Textos y deploy**: Copy de la interfaz · NUNCA `git add -A` · La red en las pruebas · Cada despliegue, su propio `?v=`
