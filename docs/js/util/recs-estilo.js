@@ -15,8 +15,8 @@
 // 🔴 No se escribe ninguna regla dos veces (v=219): qué es un género lo decide `generosDeArtista`
 // (`generos-regla.js`) y a quién le falta buscar, `faltaBuscar` (`generos-mb.js`).
 
-import { generosDeArtista } from './generos-regla.js?v=401';
-import { faltaBuscar } from './generos-mb.js?v=401';
+import { generosDeArtista } from './generos-regla.js?v=402';
+import { faltaBuscar } from './generos-mb.js?v=402';
 
 // ── Los topes ────────────────────────────────────────────────────────────────
 //

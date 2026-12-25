@@ -18,6 +18,8 @@
 //   F. Salir a mitad de una búsqueda: 0 `/search` más, 0 escrituras en el DOM, y la respuesta que venía en camino queda guardada.
 //   G. Dos pestañas: una busca y la otra lo dice, con 0 `/search`; cuando le toca, no repite lo que buscó la primera.
 //   H. «Limpiar caché»: lo buscado sigue.
+//   J. (T163) Un tema que contesta 500 siempre para la búsqueda y queda para el final: la siguiente busca los otros antes. El dudoso sale
+//      sin marcar, con su aviso, y «Crear playlist» no lo cuenta.
 //   I. Contraste ≥ 4,5 de los textos en los cuatro presets (se dice el peor) y nada desborda a 1366×591 ni a 390×844.
 //   Y en todo el banco: ningún DELETE ni PUT, 0 rutas sin simular, 0 hosts externos, 0 `/me/tracks`, 0 errores.
 //
@@ -26,7 +28,7 @@
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
-import { ESPERADO, VERSION_CINCO, uriDe, titulo } from '/banco/billboard-datos.mjs';
+import { ESPERADO, VERSION_CINCO, uriDe, titulo, ROTO, DUDOSO } from '/banco/billboard-datos.mjs';
 
 const q = new URLSearchParams(location.search);
 const MEDIR = q.get('medir') === '1';
@@ -124,9 +126,16 @@ const datos = {};
 try {
   if (FOTO) {
     document.getElementById('progreso').remove();
-    const f = q.get('ancho') === '390' ? abrirMarco('foto', '', 390, 844) : abrirMarco('foto');
+    const f = q.get('ancho') === '390' ? abrirMarco('foto', '', 390, 844) : abrirMarco('foto', FOTO === 't163' ? '&version=73' : '');
     await abrirVista(f, 'la foto');
     if (FOTO === 'tanda') await buscar(f, 25, 'la foto');
+    if (FOTO === 't163') {
+      elegir(f, '#bb-decada', 1970);
+      await esperarReal(() => quieta(f) && /^3 temas/.test(cuenta(f)), { que: 'los años 70 (la foto)', vueltas: VUELTAS });
+      await buscar(f, 25, 'la foto'); await buscar(f, 25, 'la foto');
+      await asentar();
+      filas(f)[0].scrollIntoView({ block: 'center' });
+    }
     listo('foto');
   } else {
   let f = null;
@@ -342,6 +351,29 @@ try {
     progreso('G');
   }
 
+  if (corre('J')) {
+    const j = abrirMarco('j');
+    await abrirVista(j, 'J');
+    elegir(j, '#bb-decada', 1970);
+    await esperarReal(() => quieta(j) && /^3 temas/.test(cuenta(j)), { que: 'los años 70 (J)', vueltas: VUELTAS });
+    const uno = await buscar(j, 25, 'J, la primera');
+    const aviso = texto($(j, '.bb-error'));
+    const dos = await buscar(j, 25, 'J, la segunda');
+    const g = await guardados(j);
+    const fs = filas(j);
+    const duda = fs.find((x) => x.textContent.includes(titulo(DUDOSO)));
+    const marcadas = fs.filter((x) => x.querySelector('.bb-check').checked).length;
+    const dice = texto(duda?.querySelector('.bb-otro-artista'));
+    datos.j = `primera ${uno.join(',')} («${aviso}») · segunda ${dos.join(',')} · guardadas ${g.length} · ${fs.length} filas, ${marcadas} marcadas · «${dice}» · «${texto($(j, '#bb-crear'))}»`;
+    afirmar(igual(uno, [ROTO]), `J: la primera para en el que falla (${uno.join(',')})`);
+    afirmar(aviso.startsWith(`La búsqueda ha fallado con «${titulo(ROTO)}», de Alfazeta, después de 1 búsqueda. Ese tema queda para el final: puedes seguir buscando.`) && /Spotify 500/.test(aviso), `J: lo dice, con el error crudo («${aviso}»)`);
+    afirmar(igual(dos, [DUDOSO, 73, ROTO]), `J: la segunda busca los otros dos antes (${dos.join(',')})`);
+    afirmar(g.length === 2, `J: el que falla no se guarda (${g.length})`);
+    afirmar(duda && !duda.querySelector('.bb-check').checked && dice === 'Puede ser de otro artista: Alfazeta Cosmos.', `J: el dudoso, sin marcar y dicho («${dice}»)`);
+    afirmar(fs.length === 2 && marcadas === 1 && texto($(j, '#bb-crear')) === 'Crear playlist con 1', `J: «Crear playlist» no lo cuenta (${fs.length}, ${marcadas}, «${texto($(j, '#bb-crear'))}»)`);
+    progreso('J');
+  }
+
   const junta = (fn) => marcos.flatMap(([n, m]) => fn(m).map((x) => `${n}: ${x}`));
   const errores = junta((m) => win(m).__errores);
   afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
@@ -355,7 +387,7 @@ try {
   afirmar(meTracks.length === 0, `0 GET /me/tracks (${meTracks.join(', ')})`);
   const otros = junta((m) => win(m).__datosAjenos);
   afirmar(otros.length === 0, `ningún otro JSON del repo (${otros.join(', ')})`);
-  const resumen = (MEDIR ? 'medido' : 'ok') + ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i'].map((k) => (datos[k] ? ` · ${k.toUpperCase()}: ${datos[k]}` : '')).join('')
+  const resumen = (MEDIR ? 'medido' : 'ok') + ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].map((k) => (datos[k] ? ` · ${k.toUpperCase()}: ${datos[k]}` : '')).join('')
     + ` · errores=${errores.length} · externas=${externas.length} · sin simular=${ajenas.length} · reloj virtual=${Math.round(performance.now())} ms`;
   document.documentElement.setAttribute('data-resumen', resumen);
   document.getElementById('progreso').textContent = resumen;

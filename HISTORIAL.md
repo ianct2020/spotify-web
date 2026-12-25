@@ -1,5 +1,31 @@
 # spotify-web — Notas técnicas
 
+## Billboard reconoce mejor lo que contesta Spotify (tanda 163, v=402)
+
+`#billboard` dejaba afuera temas que Spotify sí había contestado y elegía alguno de otro. Todo el cambio está en `util/billboard.js`: lo ya buscado
+se vuelve a mirar al pintar, sin gastar una búsqueda. `track-match.js` no se tocó (lo usan los previews, las letras, `#similar`, `#recs` y los me gusta).
+
+- 🔴 **Un candidato es seguro, dudoso o ninguno.** El dudoso sale **sin marcar** y con «Puede ser de otro artista: …». Dudoso = la única relación es un
+  nombre de UNA palabra contenido en otro («Alfa» y «Alfa Cosmos»: por el nombre no se sabe si es la misma persona), o solo coincide un **invitado**.
+- 🔴 **Un invitado solo no alcanza para seguro**: dos temas homónimos con el mismo invitado son de dos personas distintas.
+- **El artista se compara con CADA artista del candidato**, y además con todos juntos. «Igual» = igual sin espacios, puntos ni «The». Si es igual solo así y el
+  título anuncia un invitado que el tema no tiene, es dudoso: apareció leyendo la lista, con dos artistas que solo se distinguen por un apóstrofo.
+- **El título** acepta además «&» = «and» = «'n'», iguales sin espacios ni puntos, tapados con asteriscos y una sola palabra con coletilla de versión.
+- **Imitaciones afuera** (karaoke, tribute, «in the style of»…), salvo que el tema lo diga. **Otra versión** avisa también sin marcador («- Fulano Soul Version»).
+- **Los empates** dentro de cada grupo: la versión menos lejana, el que lo firma primero (un remake con el original de invitado no le gana) y el orden de Spotify.
+- **«Alfa x Beta»**: se busca «Alfa», con `artistaDeBusqueda()`. Cambian 105 búsquedas de 32.778. 🔴 `artistaPrincipal()` no cambió: es la del horneado. No se
+  rehorneó porque con la «X» como separador cambiaba un solo tema, y rehornear puede cambiar claves de lo ya buscado y enviado.
+- **La cola ya no se traba**: la tanda sigue parando en el primer error, pero si no es un 429 ese tema va al final de la búsqueda siguiente (solo en memoria).
+
+Medido sobre 1.511 respuestas de Spotify ya guardadas: de 1.344 temas con respuesta buena se elegían 1.318 y ahora 1.334 (1 dudoso, 43 con aviso de otra
+versión); de 167 sin ella, 19 y ahora 23 (10 dudosos). 0 perdidos; 31 que salían marcados ahora no. Homónimos del Hot 100 (26.844 pares): 191 antes, 172
+seguros y 54 dudosos ahora. `plan()` con 3.421 temas buscados: unos 157 ms antes, 215 ahora.
+
+- **No medido**: cuánto encuentra la búsqueda de la app en la Spotify de verdad, y cuánto trae la de los artistas unidos con «X».
+
+Guardas: `tests/billboard.test.mjs` (contra v=401, 38 rojos; verde, 241 de 241) y la puerta J del banco `billboard` (contra v=401, roja; con la tanda, 5 de 5
+verdes: con 0 rojas en 5, la tasa puede ser hasta 3/5).
+
 ## El detalle por día entre navegadores, y el control del export nuevo (tanda 164, v=401)
 
 Todo listo para el export de enero, sin tenerlo. No se horneó nada: los números de la app son los mismos. Los pasos, en `EXPORT-NUEVO.md` del repo privado.
@@ -273,7 +299,7 @@ todavía no has escuchado, y una playlist con ellos. Por defecto, los años 80 y
   (solo tu top por artista); la vista dice cuál usó. Con los tres JSON sin leer, `avisoHistorialIlegibleHtml()`.
 - 🔴 **Abrir no busca nada.** «Buscar N» = N `/search`, de una en una, con `{ _maxRetries: 0 }`, y **para en el primer error**, sea cual sea
   (`util/billboard-busqueda.js`): la cuota de `/search` la comparte toda la app. ⚠️ Si Spotify contestara siempre un error a UN tema
-  concreto, la cola se quedaría en él: la regla es parar, no saltarlo.
+  concreto, la cola se quedaba en él: **resuelto en la tanda 163** (sigue parando, pero ese tema va al final).
 - **Se guarda lo que contestó Spotify** (hasta 10 candidatos) en `billboard_tema_v1_<titulo|artista>` (IndexedDB, sin caducidad), antes de
   pedir el siguiente; qué candidato se elige se recalcula al pintar, así que mejorar la regla no gasta cuota. Vacío se guarda; ilegible, no.
   «Limpiar caché» lo conserva y la copia completa lo lleva, junto con `billboard_enviados_v1` y `billboard_playlists_v1`

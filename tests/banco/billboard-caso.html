@@ -11,11 +11,12 @@
 // década de 60 temas INVENTADOS (`billboard-datos.mjs`). Por la URL:
 //   · `sigue=1`: NO borra lo guardado (es «recargar» o «la otra pestaña»). Sin él, arranca de cero;
 //   · `falla=N`: la búsqueda número N contesta 429;
+//   · `version=N`: el tema N contesta otra versión, sin marcador (la foto de T163);
 //   · `retiene=N`: la búsqueda número N no contesta hasta que la madre llame a `window.__soltar()`.
 // `/data/billboard/*` lo contesta el caso; cualquier otro `/data/*`, 404 y anotado. Arranca en `#home`.
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
-import { UID, DECADAS, LIKES, DAYS, contesta, titulo } from '/banco/billboard-datos.mjs';
+import { UID, DECADAS, LIKES, DAYS, contesta, titulo, ROTO } from '/banco/billboard-datos.mjs';
 
 window.__errores = [];
 window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
@@ -25,6 +26,7 @@ console.error = (...a) => { window.__errores.push('console.error: ' + a.map(Stri
 
 const q = new URLSearchParams(location.search);
 const FALLA = Number(q.get('falla')) || 0;
+const VERSION = Number(q.get('version')) || 0;
 const RETIENE = Number(q.get('retiene')) || 0;
 const sim = instalarRedSimulada();
 window.__sim = sim;
@@ -47,12 +49,13 @@ const soltar = [];
 window.__soltar = () => soltar.splice(0).forEach((f) => f());
 sim.ruta('GET', /^\/search\?/, async ({ url }) => {
   const consulta = url.searchParams.get('q');
-  const n = Array.from({ length: 60 }, (_, i) => i + 1).find((i) => consulta.includes(`track:"${titulo(i)}"`)) || 0;
+  const n = Array.from({ length: 80 }, (_, i) => i + 1).find((i) => consulta.includes(`track:"${titulo(i)}"`)) || 0;
   window.__buscadas.push(n);
   const cual = window.__buscadas.length;
   if (cual === FALLA) return { __status: 429, body: { error: { status: 429, message: 'banco: sin cuota' } } };
+  if (n === ROTO) return { __status: 500, body: { error: { status: 500, message: 'banco: este tema falla siempre' } } };
   if (cual === RETIENE) await new Promise((r) => soltar.push(r));
-  return { tracks: { items: contesta(n) } };
+  return { tracks: { items: n && n === VERSION ? contesta(n).map((t) => ({ ...t, name: `${t.name} - Fulano Soul Version` })) : contesta(n) } };
 });
 
 window.__datosAjenos = [];

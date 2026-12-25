@@ -11,6 +11,8 @@
 //   6. El dato horneado: la forma, el orden y las cuentas medidas.
 //   7. Lectura estática: abrir no busca, nada borra, el censo, «Limpiar caché» y los módulos que la tanda no toca.
 //
+//   8. (T163) Lo que se reconoce de más, lo dudoso, las imitaciones, los artistas unidos con «X» y la cola que no se traba.
+//
 // `RAIZ_T156=/otra/copia node tests/billboard.test.mjs` lo corre contra otra copia (así se midió el rojo contra 9426027).
 
 import { readFileSync, existsSync } from 'node:fs';
@@ -185,6 +187,100 @@ if (B && T) {
   igual('5l con el candado libre, busca', [libre.pedidas, pedido], [1, ['fonoteca-billboard', { ifAvailable: true }]]);
 }
 
+// ── 8. T163 ──────────────────────────────────────────────────────────────────
+if (B) {
+  // `S` seguro, `D` dudoso, `+v` otra versión; `null`, ninguno.
+  const que = (t, ...cs) => { const r = B.elegirCandidato(t, cs); return r && `${r.pista.id.slice(-1)}${r.dudoso ? 'D' : 'S'}${r.otraVersion ? '+v' : ''}`; };
+  const uno = (titulo, nombre, artista = 'Alfa', ...suyos) => que(tema(titulo, artista), cand(1, nombre, ...(suyos.length ? suyos : [artista])));
+  for (const [caso, sale, esperado] of [
+    // El título.
+    ['«&» es «and»', uno('Zeta & Omega', 'Zeta And Omega'), '1S'], ['«and» es «&»', uno('Zeta And Omega', 'Zeta & Omega'), '1S'],
+    ["«'n'» es «and»", uno("Zeta 'N' Omega", 'Zeta and Omega'), '1S'], ['una «N» sin apóstrofo no es «and»', uno('Grupo N', 'Grupo And'), null],
+    ['sin puntos', uno('Tema A.B.', 'Tema AB'), '1S'], ['sin espacios', uno('Par Alfa', 'Paralfa'), '1S'], ['otra palabra pegada', uno('Par Alfa', 'Paralfar'), null],
+    ['el paréntesis suelto', uno('Tema (De La Zeta)', 'Tema De La Zeta'), '1S'],
+    ['tapado', uno('Zorro', 'Z*rro'), '1S'], ['tapado en el pedido', uno('Z**ro Uno', 'Zorro Uno'), '1S'], ['tapado y otra letra', uno('Zorro', 'Z*rra'), null],
+    ['tapado y otro largo', uno('Zorro', 'Z*rros'), null], ['tapado corto', uno('Oso', 'O*o'), null], ['todo tapado', uno('Zorro', '*****'), null],
+    ['una palabra con coletilla', uno('Tema', 'Tema - Radio Version'), '1S'], ['una palabra con coletilla entre paréntesis', uno('Tema', 'Tema (Radio Mix)'), '1S'],
+    ['una palabra y otra más', uno('Tema', 'Tema Loco'), null], ['una palabra, otra más y coletilla', uno('Tema', 'Tema Loco - Radio Version'), null],
+    ['la coletilla no es de versión', uno('Tema', 'Tema - Loco'), null],
+    // El artista.
+    ['sin guion', uno('Tema Uno', 'Tema Uno', '77-ers', '77ers'), '1S'], ['apóstrofo y asterisco', uno('Tema Uno', 'Tema Uno', "'N Alfa", '*NALFA'), '1S'],
+    ['sin «The»', uno('Tema Uno', 'Tema Uno', 'The Zetaomega', 'Zeta Omega'), '1S'],
+    ['los dos de la barra', uno('Tema Uno', 'Tema Uno', 'Alfa/BTA Featuring Gama', 'BTA', 'Gama'), '1S'],
+    ['parecido a uno, con otro al lado', uno('Tema Uno', 'Tema Uno', 'Zetamegax', 'Zetamegas', 'Persona Larga Distinta'), '1S'],
+    ['contención de dos palabras', uno('Tema Uno', 'Tema Uno', 'Alfa Beta', 'Alfa Beta Cosmos'), '1S'],
+    ['una palabra sola contenida', uno('Tema Uno', 'Tema Uno', 'Alfa', 'Alfa Cosmos'), '1D'], ['al revés', uno('Tema Uno', 'Tema Uno', 'Alfa Cosmos', 'Alfa'), '1D'],
+    ['«The» no cuenta como palabra', uno('Tema Uno', 'Tema Uno', 'The Alfa', 'The Alfa Cosmos'), '1D'],
+    ['una palabra sola y el invitado', uno('Tema Uno', 'Tema Uno', 'Alfa Featuring Gama', 'Alfa Cosmos', 'Gama'), '1S'],
+    ['solo el invitado', uno('Tema Uno', 'Tema Uno', 'Alfa Featuring Gama Delta', 'Zeta', 'Gama Delta'), '1D'],
+    ['nadie', uno('Tema Uno', 'Tema Uno', 'Alfa Featuring Gama', 'Zeta', 'Omega'), null],
+    ['el unido con «x»', uno('Tema Uno', 'Tema Uno', 'Alfa Uno x Beta', 'Alfa Uno'), '1S'], ['el segundo de la «x» es un invitado', uno('Tema Uno', 'Tema Uno', 'Alfa x Beta Dos', 'Beta Dos'), '1D'],
+    ['igual sin puntuación, con un invitado que el tema no tiene', uno('Tema Uno', 'Tema Uno - Feat. Zeta', "A'lfa", 'Alfa'), '1D'],
+    ['igual sin puntuación, con su invitado', uno('Tema Uno', 'Tema Uno (feat. Zeta)', "A'lfa Featuring Zeta", 'Alfa', 'Zeta'), '1S'],
+    // Imitaciones.
+    ['una banda tributo', uno('Tema Uno', 'Tema Uno', 'Alfa Beta', 'Alfa Beta Tribute Band'), null], ['karaoke', uno('Tema Uno', 'Tema Uno (Karaoke Version)'), null],
+    ['al estilo de', uno('Tema Uno', 'Tema Uno (In The Style Of Alfa)'), null], ['popularizado por', uno('Tema Uno', 'Tema Uno (Made Popular By Alfa)'), null],
+    ['una pista de acompañamiento', uno('Tema Uno', 'Tema Uno - Backing Track'), null], ['si el tema lo pide, entra', uno('Tribute Uno', 'Tribute Uno'), '1S'],
+    ['«Atributo» no es un tributo', uno('Tema Uno', 'Tema Uno', 'Los Atributes', 'Los Atributes'), '1S'],
+    // Otra versión.
+    ['una versión sin marcador', uno('Tema Uno', 'Tema Uno - Fulano Soul Version'), '1S+v'], ['Radio Version no', uno('Tema Uno', 'Tema Uno - Radio Version'), '1S'],
+    ['2011 Remaster no', uno('Tema Uno', 'Tema Uno - 2011 Remaster'), '1S'], ['Digitally Remastered no', uno('Tema Uno', 'Tema Uno (Digitally Remastered 1999)'), '1S'],
+    ['la pide el título', uno('Tema Uno (Fulano Mix)', 'Tema Uno - Fulano Mix'), '1S'], ['Radio Edit avisa, como antes', uno('Tema Uno', 'Tema Uno - Radio Edit'), '1S+v'],
+  ]) igual(`8a ${caso}`, sale, esperado);
+
+  const T1 = tema('Tema Uno', 'Alfa');
+  for (const [caso, sale, esperado] of [
+    ['un seguro después de un dudoso', que(T1, cand(1, 'Tema Uno', 'Alfa Cosmos'), cand(2, 'Tema Uno', 'Alfa')), '2S'],
+    ['un directo seguro antes que un estudio dudoso', que(T1, cand(1, 'Tema Uno', 'Alfa Cosmos'), cand(2, 'Tema Uno - Live', 'Alfa')), '2S+v'],
+    ['el original antes que un remake con el mismo de invitado', que(T1, cand(1, 'Tema Uno', 'Zeta', 'Alfa'), cand(2, 'Tema Uno', 'Alfa')), '2S'],
+    ['entre dos versiones, la menos lejana', que(T1, cand(1, 'Tema Uno - Fulano Remix', 'Alfa'), cand(2, 'Tema Uno - Radio Edit', 'Alfa')), '2S+v'],
+    ['si todo empata, el orden de Spotify', que(T1, cand(1, 'Tema Uno', 'Alfa'), cand(2, 'Tema Uno', 'Alfa')), '1S'],
+  ]) igual(`8b ${caso}`, sale, esperado);
+  const pd = B.plan([T1], { buscados: new Map([[B.claveDeTema(T1), { candidatos: [cand(1, 'Tema Uno', 'Alfa Cosmos')] }]]) });
+  igual('8c la fila del plan lleva `dudoso`', pd.listos.map((f) => [f.dudoso, f.otraVersion]), [[true, false]]);
+
+  // Lo que ya conoces, escrito de la otra forma, no gasta una búsqueda.
+  const conocido = (t, a) => B.indiceDeEscuchas(null, { artists: { [a]: [[t, 5, 1, id(1)]] } });
+  igual('8d «&», «and» y los espacios, en tus escuchas', [B.veces(tema('Zeta & Omega', 'Alfa'), conocido('Zeta and Omega', 'Alfa')), B.veces(tema("Zeta 'N' Omega", 'Alfa'), conocido('Zeta & Omega', 'Alfa')),
+    B.veces(tema('Par Alfa', 'Alfa'), conocido('Paralfa', 'Alfa')), B.veces(tema('Zeta & Omega', 'Alfa'), conocido('Zeta and Omega', 'Gama'))], [5, 5, 5, 0]);
+
+  // Los artistas unidos con «X».
+  const artistaQue = (a) => B.consulta(tema('Tema', a)).match(/artist:"([^"]*)"/)?.[1];
+  for (const [entra, sale] of [
+    ['Alfa x Beta', 'Alfa'], ['Alfa Uno X Beta x Gama', 'Alfa Uno'], ['Alfa X Beta Featuring Gama', 'Alfa'],
+    ['Alfa Nas X', 'Alfa Nas X'], ['Alfa Nas X & Beta', 'Alfa Nas X'], ['Mia X Featuring Beta', 'Mia X'], ['Mia X With Beta', 'Mia X'], ['Mia X, Beta', 'Mia X'],
+    ['Alfa X', 'Alfa X'], ['X Alfadores', 'X Alfadores'], ['Alfax Beta', 'Alfax Beta'],
+  ]) igual(`8e se busca «${entra}»`, artistaQue(entra), sale);
+  igual('8f `artistaPrincipal` no cambia: la usa el horneado', B.artistaPrincipal('Alfa x Beta'), 'Alfa x Beta');
+  // La consulta de antes de T163, para contar cuántas cambian sobre el dato de verdad.
+  const DECADAS_T163 = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];
+  const { limpiaParaQuery } = await import(pathToFileURL(join(RAIZ, 'src/js/util/track-match.js')).href);
+  let cambian = 0, total = 0, antes2010 = 0;
+  for (const d of DECADAS_T163) for (const t of JSON.parse(readFileSync(join(RAIZ, `src/data/billboard/hot100-${d}.json`), 'utf8')).temas) {
+    total++;
+    if (B.consulta(t).endsWith(`artist:"${limpiaParaQuery(B.artistaPrincipal(t[1]))}"`)) continue;
+    cambian++;
+    if (d < 2010) antes2010++;
+  }
+  igual('8g cambian exactamente 105 búsquedas de 32.778, todas desde 2010', [cambian, total, antes2010], [105, 32778, 0]);
+
+  // La cola.
+  igual('8h el texto de un error que no es la cuota', B.textoCorte({ tipo: 'error', busquedas: 5, tema: tema('Tema', 'Alfa') }),
+    'La búsqueda ha fallado con «Tema», de Alfa, después de 5 búsquedas. Ese tema queda para el final: puedes seguir buscando.');
+  igual('8i sin tema (un 429), el de siempre', B.textoCorte({ tipo: 'error', busquedas: 5, tema: null }), 'Spotify dejó de contestar después de 5 búsquedas. Lo encontrado queda guardado: sigue mañana desde aquí.');
+}
+if (B && T) {
+  const cola = [tema('Tema Cero', 'Alfa'), tema('Tema Malo', 'Alfa'), tema('Tema Dos', 'Alfa')];
+  for (const status of [500, 429]) {
+    let pedidas = 0;
+    const r = await T.buscarTanda({
+      temas: cola, esperar: async () => {}, seguir: () => true, guardar: async () => {},
+      pedir: async (url) => { pedidas++; if (/Malo/.test(url)) throw Object.assign(new Error(`Spotify ${status}`), { status }); return { tracks: { items: [] } }; },
+    });
+    igual(`8j un ${status} para en el acto y dice qué tema fue`, [pedidas, r.corte.tipo, r.corte.busquedas, r.corte.error.status, r.corte.tema?.[0]], [2, 'error', 2, status, 'Tema Malo']);
+  }
+}
+
 // ── 6. el dato horneado ──────────────────────────────────────────────────────
 const CUENTAS = {
   1950: [925, 147, 358, 420], 1960: [6848, 1059, 2477, 3312], 1970: [5295, 940, 1969, 2386], 1980: [4113, 969, 1531, 1613],
@@ -231,6 +327,12 @@ igual('7g el censo: lo enviado', censo('billboard_enviados_v1'), ['ls', false, '
 igual('7h el censo: las playlists', censo('billboard_playlists_v1'), ['ls', false, 'pref', 1, true, 'mapa']);
 for (const c of ['billboard_tema_v1_', 'billboard_enviados_v1', 'billboard_playlists_v1']) comprobar(`7i el _leeme de la copia nombra ${c}`, JSON.stringify(C.LEEME).includes(c));
 comprobar('7j «Limpiar caché» conserva lo buscado, y lo dice', L.CONSERVAR_PREFIJOS.includes('billboard_tema_v1_') && /los temas de Billboard que ya buscaste/.test(L.LO_QUE_SE_CONSERVA));
+
+{
+  let cambio = null;
+  try { cambio = execFileSync('git', ['-C', AQUI, 'diff', '--stat', '7448f1ba', '--', 'src/data/billboard'], { encoding: 'utf8' }); } catch { /* lo dice el assert */ }
+  comprobar('7l T163 no toca el dato del Hot 100', cambio === '', cambio === null ? 'git diff falló' : cambio);
+}
 
 // T158: `scripts/gen-stats.py` salió de esta lista (ahora filtra a los artistas excluidos). Los otros cuatro siguen fijos.
 for (const f of ['src/js/util/resolver-tema.js', 'src/js/util/track-match.js', 'src/js/util/song-identity.js', 'src/js/api.js']) {

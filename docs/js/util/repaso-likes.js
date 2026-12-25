@@ -10,7 +10,7 @@
 //   · qué playlist se elige sola al abrir («w five» y sus formas, exactamente);
 //   · los textos, en castellano de España y con `toLocaleString('es-ES')` (que NO agrupa cuatro cifras: 1234 → «1234»).
 
-import { identidadDeCancion } from './likes-de-la-obra.js?v=401';
+import { identidadDeCancion } from './likes-de-la-obra.js?v=402';
 
 const ID_SPOTIFY = /^[a-zA-Z0-9]{22}$/;
 const NO_PISTA = new Set(['episode', 'audiobook', 'chapter', 'show']);

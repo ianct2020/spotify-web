@@ -224,7 +224,7 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # y el corazón pasa 3:1 en los cuatro presets. Rojo contra 6d453c2 (puerta B: no hay botón).
 # `billboard` entró en v=392 (tanda 156): la vista nueva #billboard en la app ENTERA, con una década de 60 temas inventados. Abrir = 1
 # `/me` y 0 `/search`; «Buscar 25» = 25, nunca de lo que ya conoces ni de lo ya buscado; un 429 para todo; crear y añadir a la playlist;
-# salir a mitad; dos pestañas; «Limpiar caché»; contraste y desborde. Espera 18 s quieta a propósito: ver su `PRESUPUESTO`.
+# salir a mitad; dos pestañas; «Limpiar caché»; un tema que falla siempre y uno dudoso (T163); contraste y desborde. Espera 18 s quieta a propósito: ver su `PRESUPUESTO`.
 # `repaso-likes` entró en v=389 (tanda 153): la vista nueva #repaso-likes en la app ENTERA con la Spotify simulada, un usuario, sus
 # playlists y sus me gusta INVENTADOS: abrir = /me + /me/playlists (0 en caliente) y ningún item ni contains; «Repasar» «w five» = snapshot +
 # items + 1 contains, 3 faltan (1 con like de otra edición, sin marcar), 1 local y 1 episodio saltados; «Dar like a 2» = 1 PUT + 1 contains;

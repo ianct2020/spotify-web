@@ -10,11 +10,11 @@
 // regla junta ediciones a propósito: «X (Acoustic)» cuenta como «X», y dos discos que se llaman igual, como uno. Para no enseñar algo está
 // bien; para borrarlo, no. Marcado va solo el mismo disco (`esElMismo`) con algún me gusta.
 
-import { indiceDelRegistro, estaRegistrado } from './registro-escuchados.js?v=401';
-import { cruzarConTracklist } from './likes-de-la-obra.js?v=401';
-import { normalizarNombre } from './mb-pais.js?v=401';
-import { releaseKind } from './release-size.js?v=401';
-import { ALBUMES_QUITADOS_LOG_MAX } from './topes-registros.js?v=401';
+import { indiceDelRegistro, estaRegistrado } from './registro-escuchados.js?v=402';
+import { cruzarConTracklist } from './likes-de-la-obra.js?v=402';
+import { normalizarNombre } from './mb-pais.js?v=402';
+import { releaseKind } from './release-size.js?v=402';
+import { ALBUMES_QUITADOS_LOG_MAX } from './topes-registros.js?v=402';
 
 /** De a cuántos se saca y se comprueba. Es el tope de uris de `/me/library` (`LIBRARY_URIS_POR_REQUEST`, `api.js`): cada lote, una petición. */
 export const LOTE = 40;

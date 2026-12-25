@@ -13,12 +13,12 @@
 // Con el buscador saturado, MusicBrainz contesta 503 (`x-ratelimit-who: search-shed`) aunque se respete el ritmo: la
 // tanda 168 vio más de la mitad de los pedidos así, una noche. Por eso un fallo se reintenta y nunca se guarda.
 
-import { esperaTrasFallo, FALLOS_PARA_PAUSAR, INTERVALO_MS, duracionCorta, ritmoDesde } from './mapa-escaneo.js?v=401';
-import { prefijoGeneros } from './generos-artista.js?v=401';
+import { esperaTrasFallo, FALLOS_PARA_PAUSAR, INTERVALO_MS, duracionCorta, ritmoDesde } from './mapa-escaneo.js?v=402';
+import { prefijoGeneros } from './generos-artista.js?v=402';
 // v=314: «Cuánto se sabe» decide con la regla del género (ver la cabecera de `generos-regla.js`, que importa
 // `yaBuscado` de acá: el import es circular a propósito y ninguno de los dos usa lo del otro al cargarse).
-import { generosDeArtista } from './generos-regla.js?v=401';
-import { preguntarGeneros, loQueSeGuarda, faltaBuscar, tieneMarca } from './generos-mb.js?v=401';
+import { generosDeArtista } from './generos-regla.js?v=402';
+import { preguntarGeneros, loQueSeGuarda, faltaBuscar, tieneMarca } from './generos-mb.js?v=402';
 
 // La dicen las cuatro vistas que toman el candado (`features/mapa.js` también).
 export const TEXTO_OCUPADO = 'Ya hay una búsqueda de países o de géneros en marcha en otra pestaña.';

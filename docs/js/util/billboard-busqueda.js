@@ -4,13 +4,13 @@
 //   · un tema cada vez, `PAUSA_MS` entre búsquedas y ningún reintento automático (`_maxRetries: 0`);
 //   · cada respuesta se guarda APENAS llega, antes de pedir la siguiente: cortar no pierde nada de lo pagado;
 //   · el primer error (429, la pausa, 5xx, la red, una respuesta que no tiene la forma esperada) para la tanda. Ese tema no se guarda:
-//     «Spotify falló» no es «Spotify no lo tiene»;
+//     «Spotify falló» no es «Spotify no lo tiene». El corte dice qué tema fue: si no era la cuota, la vista lo deja para el final (T163);
 //   · lo ya guardado no se vuelve a pedir, tampoco si lo buscó otra pestaña después de que se abriera esta (`leer`).
 //
 // 🔴 Se guarda lo que CONTESTÓ Spotify, no qué candidato se eligió: `elegirCandidato` se recalcula al pintar, así que la regla se puede
 // arreglar sin gastar otra búsqueda.
 
-import { claveDeTema, consulta } from './billboard.js?v=401';
+import { claveDeTema, consulta } from './billboard.js?v=402';
 
 export const PREFIJO_TEMA = 'billboard_tema_v1_';
 export const CANDADO = 'fonoteca-billboard';
@@ -52,7 +52,7 @@ export function registroDe(items, fecha) {
  * @param {() => boolean} o.seguir   `false` = «Parar» o la ruta cambió
  * @param {(paso: { clave: string, registro: object, busquedas: number }) => void} [o.alGuardar]
  * @param {LockManager} [o.candados]   `navigator.locks`; sin él, no hay candado entre pestañas
- * @returns {Promise<{ ocupado?: true, busquedas: number, corte: null | { tipo: 'error'|'lectura'|'guardado'|'parada', busquedas: number, error?: Error } }>}
+ * @returns {Promise<{ ocupado?: true, busquedas: number, corte: null | { tipo: 'error'|'lectura'|'guardado'|'parada', busquedas: number, error?: Error, tema?: Array } }>}
  *   `busquedas` cuenta también la que falló.
  */
 export async function buscarTanda(o) {
@@ -62,7 +62,7 @@ export async function buscarTanda(o) {
 
 async function recorrer({ temas, cuantas = temas.length, pedir, guardar, leer = null, esperar, seguir, alGuardar = () => {}, ahora = () => new Date() }) {
   let busquedas = 0;
-  const cortar = (tipo, error) => ({ busquedas, corte: { tipo, busquedas, ...(error ? { error } : {}) } });
+  const cortar = (tipo, error, tema) => ({ busquedas, corte: { tipo, busquedas, ...(error ? { error } : {}), ...(tema ? { tema } : {}) } });
   for (const tema of temas) {
     if (busquedas >= cuantas) break;
     if (!seguir()) return cortar('parada');
@@ -81,7 +81,7 @@ async function recorrer({ temas, cuantas = temas.length, pedir, guardar, leer = 
       items = (await pedir(urlDeBusqueda(tema), { _maxRetries: 0 }))?.tracks?.items;
       if (!Array.isArray(items)) throw new Error('Spotify ha contestado algo que no se entiende.');
     } catch (error) {
-      return cortar('error', error);
+      return cortar('error', error, tema);
     }
     const registro = registroDe(items, ahora().toISOString());
     try { await guardar(clave, registro); } catch (error) { return cortar('guardado', error); }

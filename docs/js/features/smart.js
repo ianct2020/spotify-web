@@ -1,7 +1,7 @@
-import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, getAllUserPlaylists, invalidatePlaylistsCache } from '../api.js?v=401';
-import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=401';
-import { showToast } from '../ui/toast.js?v=401';
-import { isZombieItem } from '../util/zombie.js?v=401';
+import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, getAllUserPlaylists, invalidatePlaylistsCache } from '../api.js?v=402';
+import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=402';
+import { showToast } from '../ui/toast.js?v=402';
+import { isZombieItem } from '../util/zombie.js?v=402';
 
 // `likes` es SIEMPRE el pool ya limpio de zombis: todo lo que se agrupa por
 // año, por década o se sortea sale de acá, así que ninguna de las tres pestañas

@@ -21,7 +21,7 @@ import { showToast } from '../ui/toast.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import {
   DECADAS, DECADA_DEFECTO, RANGOS, RANGO_DEFECTO, seleccionar, plan, indiceDeEscuchas, indiceDeLikes, etiquetaDecada, claveDeSeleccion,
-  nombreSugerido, textoCuenta, textoCorte, textoOtraVersion, TEXTO_FUENTE, TEXTO_COSTE, TITULO_COSTE, TEXTO_OCUPADO,
+  nombreSugerido, textoCuenta, textoCorte, textoOtraVersion, textoOtroArtista, claveDeTema, TEXTO_FUENTE, TEXTO_COSTE, TITULO_COSTE, TEXTO_OCUPADO,
 } from '../util/billboard.js';
 import { buscarTanda, PREFIJO_TEMA } from '../util/billboard-busqueda.js';
 
@@ -67,7 +67,7 @@ export function render(container) {
     ruta: vigilarRuta(),
     decada: DECADA_DEFECTO, anio: null, rango: RANGO_DEFECTO, cuantas: TANDA_DEFECTO,
     porDecada: new Map(), likes: null, sinLikes: false, indice: null, plays: null, buscados: new Map(), enviados: new Set(),
-    plan: null, marcas: new Map(), visibles: POR_PAGINA,
+    plan: null, fallaron: new Set(), marcas: new Map(), visibles: POR_PAGINA,
     cargando: true, buscando: false, parar: false, progreso: null, escribiendo: false,
   };
   const opcion = (valor, texto, elegida) => `<option value="${valor}"${elegida ? ' selected' : ''}>${escapeHtml(texto)}</option>`;
@@ -229,7 +229,7 @@ function pintarControles(st) {
   pintarBotones(st);
 }
 
-const marcada = (st, fila) => st.marcas.get(fila.clave) ?? !fila.otraVersion;
+const marcada = (st, fila) => st.marcas.get(fila.clave) ?? !(fila.otraVersion || fila.dudoso);
 const marcadas = (st) => st.plan.listos.filter((f) => marcada(st, f));
 
 function pintarBotones(st) {
@@ -260,6 +260,7 @@ function filaHtml(st, f) {
         <span style="display:block">${escapeHtml(titulo)}</span>
         <span class="bb-artista" style="display:block;${CHICO}">${escapeHtml(artista)}</span>
         ${f.otraVersion ? `<span class="bb-otra-version" style="display:block;${CHICO}">${escapeHtml(textoOtraVersion(f.pista.n))}</span>` : ''}
+        ${f.dudoso ? `<span class="bb-otro-artista" style="display:block;${CHICO}">${escapeHtml(textoOtroArtista(f.pista.a))}</span>` : ''}
       </span>
       <span class="bb-puesto" style="flex:none;${CHICO}">${anio} · puesto ${puesto}</span>
     </label>`;
@@ -312,10 +313,17 @@ function pintarResultado(st) {
 }
 
 // ── Buscar ───────────────────────────────────────────────────────────────────
+// Lo que falló sin ser la cuota va al final, lo último que falló lo último: si no, un tema que siempre da error trabaría la cola. Solo en memoria.
+function enCola(st) {
+  const faltan = new Map(st.plan.porBuscar.map((t) => [claveDeTema(t), t]));
+  const alFinal = [...st.fallaron].filter((c) => faltan.has(c)).map((c) => faltan.get(c));
+  return [...st.plan.porBuscar.filter((t) => !st.fallaron.has(claveDeTema(t))), ...alFinal];
+}
+
 async function buscar(st) {
   if (st.cargando || st.buscando || st.escribiendo || !st.plan?.porBuscar.length) return;
   const { ruta } = st;
-  const temas = st.plan.porBuscar;
+  const temas = enCola(st);
   st.buscando = true;
   st.parar = false;
   st.progreso = { hechas: 0, cuantas: Math.min(st.cuantas, temas.length) };
@@ -347,6 +355,11 @@ async function buscar(st) {
   }
   st.buscando = false;
   if (r.corte?.error) console.warn('[billboard] la búsqueda paró:', r.corte.error);
+  if (r.corte?.tema) {
+    const clave = claveDeTema(r.corte.tema);
+    if (r.corte.error?.status === 429) r.corte.tema = null;
+    else { st.fallaron.delete(clave); st.fallaron.add(clave); }
+  }
   if (!ruta.vigente()) return;
   pintarTodo(st);
   if (r.ocupado) $('#bb-aviso').innerHTML = errorHtml(TEXTO_OCUPADO);

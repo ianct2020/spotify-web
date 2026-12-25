@@ -17,7 +17,11 @@ const archivo = (temas) => ({ version: 1, fuente: 'inventada', commit: 'inventad
 export const DECADAS = {
   1980: archivo([...TOP, ...JOYITAS]),
   1990: archivo([['Tema t156inventada noventa', ARTISTA, 1994, 70, 5]]),
+  // T163, puerta J: el primero contesta 500 siempre; el segundo, de «Alfazeta Cosmos» (dudoso); el tercero, bien.
+  1970: archivo([71, 72, 73].map((n) => [titulo(n), 'Alfazeta', 1974, n, 5])),
 };
+export const ROTO = 71;
+export const DUDOSO = 72;
 
 const pista = (n, nombre = titulo(n), artista = ARTISTA) => ({
   id: idDe(n), uri: uriDe(n), type: 'track', name: nombre, duration_ms: 200000, track_number: 1,
@@ -28,6 +32,8 @@ export const VERSION_CINCO = `${titulo(5)} - Live`;
 export function contesta(n) {
   if (n === 5) return [pista(5, VERSION_CINCO)];
   if (n === 6) return [];
+  if (n === DUDOSO) return [pista(n, titulo(n), 'Alfazeta Cosmos')];
+  if (n === 73) return [pista(n, titulo(n), 'Alfazeta')];
   if (n === 9) return [pista(9, titulo(9), 'Persona distinta zzz')];
   return [pista(n)];
 }
