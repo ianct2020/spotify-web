@@ -17,12 +17,12 @@
 // No borra nada, no saca nada de ninguna playlist y no reordena nada. La regla pura vive en `util/repaso-likes.js`.
 // Vigencia de ruta (v=174/v=195): después de cada `await`, si la ruta ya no es esta, no se toca el DOM.
 
-import { getAllPlaylistItems, checkLibraryContains, anadirLikes, getBestAvailableLikes } from '../api.js?v=398';
-import { getOwnPlaylists } from '../util/playlist-add.js?v=398';
-import { progressController, isCancelled, confirmModal, renderTrackRow, escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=398';
-import { showToast } from '../ui/toast.js?v=398';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=398';
-import { clasificarItems, faltantes, conOtraEdicion, elegirPorDefecto, textoCabecera, textoSaltadas, textoRepetidas } from '../util/repaso-likes.js?v=398';
+import { getAllPlaylistItems, checkLibraryContains, anadirLikes, getBestAvailableLikes } from '../api.js?v=399';
+import { getOwnPlaylists } from '../util/playlist-add.js?v=399';
+import { progressController, isCancelled, confirmModal, renderTrackRow, escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=399';
+import { showToast } from '../ui/toast.js?v=399';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
+import { clasificarItems, faltantes, conOtraEdicion, elegirPorDefecto, textoCabecera, textoSaltadas, textoRepetidas } from '../util/repaso-likes.js?v=399';
 
 const SECUNDARIO = 'color:var(--color-text-secondary)';
 

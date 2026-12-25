@@ -28,10 +28,15 @@ export const getCurrentUserId = async () => 'uid-inventado-t132';
 
 export const hasKey = () => true, setKey = () => {}, getKey = () => 'clave-inventada-t132';
 export const hasUsername = () => true, getUsername = () => 'usuario-inventado-t132', setUsername = () => {};
-export const getUserTopArtists = async () => [{ name: 'Fuente Inventada', playcount: 10 }];
+// T167 (v=399): los más escuchados salen de `getMyTop` (Spotify) y los parecidos y los temas, de `api/deezer.js`, que
+// el loader también manda acá. `getUserTopArtists` queda para cargar el código de antes con los MISMOS artistas.
+// `__T132.top` es la lista (o una función que tira); `__T132.similares` puede ser una función por artista.
+const top = async () => { const t = s()?.top; return typeof t === 'function' ? t() : t ?? [{ name: 'Fuente Inventada', playcount: 10 }]; };
+export const getUserTopArtists = top, getMyTop = async (...args) => { s().pedidosTop?.push(args); return top(); };
+export const TEXTO_PRO = 'frase-pro-inventada', TEXTO_DEEZER_NO_CONTESTA = 'Deezer no ha contestado. Vuelve a intentarlo.';
 // Tanda 143 (sumado): `__T132.similares`, si está, es la lista; si no, la de siempre.
-export const getSimilarArtists = async () => s()?.similares ?? [{ name: 'Recomendado Inventado', match: 1 }];
-export const getArtistTopTracks = async (nombre) => s().topTracks(nombre);
+export const getSimilarArtists = async (n) => { const x = s()?.similares; return typeof x === 'function' ? x(n) : x ?? [{ name: 'Recomendado Inventado', match: 1, id: 1, puesto: 1 }]; };
+export const getArtistTopTracks = async (nombre, limite, id) => s().topTracks(nombre, limite, id);
 // Tanda 143 (sumado, sin cambiar lo de antes): si el test pone `__T132.lastfm = { pedir, registro, guardar }`, las
 // cuatro de abajo van ahí (el Last.fm y el almacén de mentira de `tests/recs-estilo-candado.test.mjs`). Sin
 // `lastfm`, hacen lo de siempre.

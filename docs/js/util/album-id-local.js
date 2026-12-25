@@ -20,7 +20,7 @@
 // que se cruza la lista. No es la de #discover-artists (firma del álbum): ver
 // `util/discover-key.js`. Mezclarlas dentro de una vista rompe el cruce.
 
-import { albumKey } from './album-key.js?v=398';
+import { albumKey } from './album-key.js?v=399';
 
 /**
  * @param {Array<{track?:object}>} items  el `items` de getBestAvailableLikes()

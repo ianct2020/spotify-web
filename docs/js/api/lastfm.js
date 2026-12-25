@@ -1,6 +1,6 @@
-import { prefKey, migratePrefKey } from '../storage.js?v=398';
-import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=398';
-import { crearAlmacenGeneros, CLAVE_MIGRADO, filtrarEtiquetasLastfm } from '../util/generos-artista.js?v=398';
+import { prefKey, migratePrefKey } from '../storage.js?v=399';
+import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=399';
+import { crearAlmacenGeneros, CLAVE_MIGRADO, filtrarEtiquetasLastfm } from '../util/generos-artista.js?v=399';
 
 const LASTFM_KEY_STORAGE = 'lastfm_api_key';
 const LASTFM_USER_STORAGE = 'lastfm_username';
@@ -12,8 +12,8 @@ const BASE = 'https://ws.audioscrobbler.com/2.0/';
 // deliberado:
 //   - es de SOLO LECTURA: con ella no se puede escribir nada en Last.fm (no
 //     hay secret ni sesión de usuario; todos los métodos que usamos —
-//     artist.getsimilar, artist.gettoptags, tag.gettopartists,
-//     user.gettopartists— son públicos y de consulta);
+//     artist.gettoptags, artist.gettoptracks, tag.gettopartists— son
+//     públicos y de consulta);
 //   - no está atada a ninguna cuenta con datos privados;
 //   - sin ella, la key había que cargarla A MANO EN CADA MÁQUINA Y EN CADA
 //     ORIGEN, porque vivía solo en localStorage, que es por origen: la que
@@ -63,6 +63,12 @@ function hasUsername() {
   return !!getUsername();
 }
 
+// Desde el 1/12/2026 Last.fm solo contesta si el dueño de la clave paga Pro: a la del código le da un 403
+// con `{"error": 33}` (`CODIGO_PRO`, en `util/generos-escaneo.js`). La frase es UNA y la usan todos (v=399,
+// tanda 167). Con una clave propia de una cuenta Pro, todo lo de este archivo sigue andando.
+// Los parecidos y los temas de `#similar` y `#recs` ya no salen de acá: `api/deezer.js`.
+export const TEXTO_PRO = 'Last.fm ya no da estos datos gratis: desde diciembre de 2026 pide una cuenta Pro.';
+
 async function lastfmFetch(method, params = {}) {
   const key = getKey();
   if (!key) throw new Error('Last.fm API key no configurada');
@@ -74,21 +80,9 @@ async function lastfmFetch(method, params = {}) {
   });
   const res = await fetch(`${BASE}?${qs}`);
   const data = await res.json();
-  if (data.error) throw new Error(`Last.fm ${data.error}: ${data.message}`);
+  if (data.error) throw Object.assign(new Error(`Last.fm ${data.error}: ${data.message}`), { codigo: data.error });
   if (!res.ok) throw new Error(`Last.fm ${res.status}`);
   return data;
-}
-
-async function getSimilarArtists(artistName, limit = 50) {
-  const data = await lastfmFetch('artist.getsimilar', { artist: artistName, limit });
-  const list = data.similarartists?.artist || [];
-  return list.map(a => ({
-    name: a.name,
-    match: parseFloat(a.match) || 0,
-    mbid: a.mbid,
-    url: a.url,
-    image: (a.image || []).find(i => i.size === 'medium')?.['#text'] || null,
-  }));
 }
 
 async function getArtistTopTracks(artistName, limit = 20) {
@@ -139,16 +133,6 @@ async function getSimilarTags(tag) {
   const data = await lastfmFetch('tag.getsimilar', { tag });
   const list = data.similartags?.tag || [];
   return list.map(t => ({ name: t.name, url: t.url }));
-}
-
-async function getUserTopArtists(username, period = '6month', limit = 30) {
-  const data = await lastfmFetch('user.gettopartists', { user: username, period, limit });
-  const list = data.topartists?.artist || [];
-  return list.map(a => ({
-    name: a.name,
-    playcount: parseInt(a.playcount) || 0,
-    rank: parseInt(a['@attr']?.rank) || 0,
-  }));
 }
 
 // ── Las etiquetas de género por artista (v=312, tanda 60) ─────────────────────
@@ -267,12 +251,10 @@ export {
   hasUsername,
   lastfmFetch,
   pedirLastfmCrudo,
-  getSimilarArtists,
   getArtistTopTracks,
   getTopArtistsByTag,
   getArtistTopTags,
   getSimilarTags,
-  getUserTopArtists,
   getCachedTags,
   setCachedTags,
   mergeCachedTags,

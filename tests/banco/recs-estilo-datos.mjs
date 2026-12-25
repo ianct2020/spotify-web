@@ -6,11 +6,12 @@
 // contra la del código que prueba.
 
 export const UID = 'bancot132usuarioinventado';
-export const USUARIO_LASTFM = 'banco-t132-inventado';
 
-// Los tres «top artists» de 6 meses y sus similares (Last.fm). `Ya Me Gusta` está en los me gusta
-// (por `artists[0]`), así que no se recomienda.
-export const TOP = [['Fuente Uno', 100], ['Fuente Dos', 50], ['Fuente Tres', 10]];
+import { crearCatalogo } from '/banco/deezer-simulado.mjs';
+
+// T167 (v=399): los tres más escuchados salen de Spotify (`/me/top/artists`) y sus parecidos, de Deezer, en este orden (los
+// números eran el `match` de Last.fm: ya no cuentan). `Ya Me Gusta` está en los me gusta (por `artists[0]`), así que no se recomienda.
+export const TOP = ['Fuente Uno', 'Fuente Dos', 'Fuente Tres'];
 export const SIMILARES = {
   'Fuente Uno': [['Ya Me Gusta', 0.95], ['Niebla Alta', 0.9], ['Doble Bruma', 0.85], ['Bruma Corta', 0.8], ['Cumbia Lenta', 0.7], ['Vals Aparte', 0.6],
     ['Voz Sin Genero', 0.5], ['Nadie Conocido', 0.4], ['Nombre Cambiado', 0.3], ['Cuota Llena', 0.2], ['Caido Cinco', 0.15], ['Niebla Guardada', 0.1]],
@@ -18,7 +19,8 @@ export const SIMILARES = {
   'Fuente Tres': [['Niebla Alta', 0.5]],
 };
 // El orden de `recommendations` (por fuentes y a igualdad por puntaje), hecho a mano:
-//   Niebla Alta 3 fuentes · Doble Bruma 2 (100×0,85 + 50×0,9 = 130) · Bruma Corta 2 (80 + 25 = 105) ·
+// (T167) A igualdad de fuentes, la suma de (31 − puesto del tuyo) × (21 − puesto del parecido):
+//   Niebla Alta 3 fuentes · Doble Bruma 2 (30×18 + 29×19 = 1.091) · Bruma Corta 2 (30×17 + 29×18 = 1.032) ·
 //   y los de una fuente por su puntaje.
 export const RECOMENDADOS = ['Niebla Alta', 'Doble Bruma', 'Bruma Corta', 'Cumbia Lenta', 'Vals Aparte', 'Voz Sin Genero',
   'Nadie Conocido', 'Nombre Cambiado', 'Cuota Llena', 'Caido Cinco', 'Niebla Guardada'];
@@ -40,11 +42,11 @@ export const ETIQUETAS = {
 };
 export const SEMBRADO = { 'Niebla Guardada': ['niebla pop'] };
 
-// Los top tracks (Last.fm) de los cuatro de «niebla pop» y cómo resuelve cada uno en la Spotify simulada.
+// Los temas (Deezer, T167) de los cuatro de «niebla pop» y cómo resuelve cada uno en la Spotify simulada.
 //   Niebla Alta: 14 temas; el 3 está en tus me gusta y el 5 no está en Spotify.
 //   Doble Bruma: 6 temas, todos en Spotify.
 //   Bruma Corta: 20 temas; del 1 al 5 no están en Spotify.
-//   Niebla Guardada: `artist.gettoptracks` contesta 29 (Last.fm no contestó).
+//   Niebla Guardada: el pedido de sus temas falla (Deezer no contestó).
 export const TEMAS = { 'Niebla Alta': 14, 'Doble Bruma': 6, 'Bruma Corta': 20 };
 export const SIN_SPOTIFY = { 'Niebla Alta': [5], 'Bruma Corta': [1, 2, 3, 4, 5] };
 export const EN_ME_GUSTA = { 'Niebla Alta': [3] };
@@ -61,10 +63,10 @@ export const idDe = (artista, n) => (artista.replace(/[^A-Za-z]/g, '') + 'x'.rep
 //   «sin etiquetas de género». Tercera vez: 0.
 //   La lista de «niebla pop» con 10 temas por artista (tope 13 búsquedas por artista, 52 en total):
 //     Niebla Alta: busca 12 (1, 2, 3 = me gusta, 4, 5 = sin match, 6…12) → 10 de 10.
-//     Doble Bruma: busca 6 → 6 de 10, Last.fm solo tiene 6.
+//     Doble Bruma: busca 6 → 6 de 10, Deezer solo tiene 6.
 //     Bruma Corta: busca 13 (1-5 sin match) → 8 de 10, tope.
-//     Niebla Guardada: Last.fm no contestó → 0 búsquedas.
-//   = 31 búsquedas, 4 `artist.gettoptracks`, 24 temas tildados.
+//     Niebla Guardada: Deezer no contestó → 0 búsquedas.
+//   = 31 búsquedas, 4 pedidos de temas a Deezer (con el id que ya vino: sin buscar al artista), 24 temas tildados.
 export const ESPERADO = {
   pedidos1: RECOMENDADOS.filter((n) => n !== 'Niebla Guardada'),
   guardados1: RECOMENDADOS.filter((n) => !['Niebla Guardada', 'Cuota Llena', 'Caido Cinco'].includes(n)),
@@ -77,9 +79,9 @@ export const ESPERADO = {
     busquedas: 31, toptracks: 4, temas: 24, tope: 52,
     cabeceras: {
       'Niebla Alta': '10 de 10: 1 sin match en Spotify, 1 ya en tus me gusta.',
-      'Doble Bruma': '6 de 10: Last.fm solo tiene 6 temas.',
+      'Doble Bruma': '6 de 10: Deezer solo tiene 6 temas.',
       'Bruma Corta': '8 de 10: 5 sin match en Spotify, se llegó al tope de 13 búsquedas.',
-      'Niebla Guardada': 'Last.fm no contestó: este artista no tiene temas en la lista.',
+      'Niebla Guardada': 'Deezer no contestó: este artista no tiene temas en la lista.',
     },
   },
   // Con un 429 en la búsqueda número 20: Niebla Alta (12) + Doble Bruma (6) + Bruma Corta (1 sin match, y la 2.ª da 429).
@@ -123,11 +125,29 @@ export function buscar(q) {
 /**
  * El Last.fm de mentira (vive en la MADRE, o en el caso con `?foto=`). `responder(url)` → `{status, cuerpo}`.
  *   · `congelado = true`: lo que llegue se queda colgado hasta `soltar()`;
+ *   · `pro = true` (T167): todo contesta el error 33, con 403, como desde el 1/12/2026;
+ *   · `deezer(url, meta)` (T167): el Deezer de mentira, en el MISMO `log` (`deezer.buscar`, `deezer.related`, `deezer.top`);
+ *     `caidos` es un Set de nombres cuyo pedido de parecidos falla;
  *   · `log`: cada petición con su número, marco, método y artista.
  */
 export function crearLastfm() {
-  const lf = { log: [], congelado: false, colgadas: [], vecesPorArtista: {} };
+  const lf = { log: [], pro: false, caidos: new Set(), congelado: false, colgadas: [], vecesPorArtista: {} };
   lf.soltar = () => { const c = lf.colgadas; lf.colgadas = []; lf.congelado = false; c.forEach((f) => f()); };
+  const catalogo = crearCatalogo({
+    parecidos: { ...Object.fromEntries(Object.entries(SIMILARES).map(([n, l]) => [n, l.map(([x]) => x)])), 'Sin Parecidos': [] },
+    temas: { ...Object.fromEntries(Object.entries(TEMAS).map(([n, c]) => [n, Array.from({ length: c }, (_, i) => tituloDe(n, i + 1))])), 'Niebla Guardada': 'caido' },
+  });
+  lf.deezer = (url, meta = {}) => {
+    const entrada = { n: lf.log.length + 1, marco: meta.marco, metodo: catalogo.metodo(url), artista: catalogo.quien(url), status: null };
+    lf.log.push(entrada);
+    const contestar = () => {
+      const r = entrada.metodo === 'deezer.related' && lf.caidos.has(entrada.artista) ? 'caido' : catalogo.responder(url);
+      entrada.status = r === 'caido' ? 'caido' : 200;
+      return r;
+    };
+    if (lf.congelado) { entrada.status = 'colgada'; return new Promise((res) => lf.colgadas.push(() => res(contestar()))); }
+    return contestar();
+  };
   lf.responder = (url, meta = {}) => {
     const u = new URL(url);
     const metodo = u.searchParams.get('method');
@@ -136,12 +156,7 @@ export function crearLastfm() {
     lf.log.push(entrada);
     const contestar = () => {
       const ok = (obj) => { entrada.status = 200; return { status: 200, cuerpo: JSON.stringify(obj) }; };
-      if (metodo === 'user.gettopartists') {
-        return ok({ topartists: { artist: TOP.map(([name, playcount], i) => ({ name, playcount: String(playcount), '@attr': { rank: String(i + 1) } })) } });
-      }
-      if (metodo === 'artist.getsimilar') {
-        return ok({ similarartists: { artist: (SIMILARES[artista] || []).map(([name, match]) => ({ name, match: String(match), image: [] })) } });
-      }
+      if (lf.pro) { entrada.status = 403; entrada.codigo = 33; return { status: 403, cuerpo: JSON.stringify({ error: 33, message: 'banco: hace falta una cuenta Pro' }) }; }
       if (metodo === 'artist.gettoptags') {
         const r = ETIQUETAS[artista];
         const vez = (lf.vecesPorArtista[artista] = (lf.vecesPorArtista[artista] || 0) + 1);
@@ -151,12 +166,6 @@ export function crearLastfm() {
         }
         if (!r || r.error) { entrada.codigo = 6; return ok({ error: 6, message: 'The artist you supplied could not be found', links: [] }); }
         return ok({ toptags: { tag: r.tags, '@attr': { artist: r.artista || artista } } });
-      }
-      if (metodo === 'artist.gettoptracks') {
-        if (!TEMAS[artista]) { entrada.status = 200; entrada.codigo = 29; return { status: 200, cuerpo: JSON.stringify({ error: 29, message: 'banco: cuota de mentira' }) }; }
-        const limit = +u.searchParams.get('limit') || 50;
-        const n = Math.min(limit, TEMAS[artista]);
-        return ok({ toptracks: { track: Array.from({ length: n }, (_, i) => ({ name: tituloDe(artista, i + 1), playcount: String(1000 - i), listeners: '10', artist: { name: artista } })) } });
       }
       entrada.status = 400;
       return { status: 400, cuerpo: JSON.stringify({ error: 3, message: 'banco: método sin simular' }) };

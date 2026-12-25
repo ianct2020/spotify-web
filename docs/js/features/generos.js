@@ -35,16 +35,16 @@
 // ⚠️ La pestaña oculta NO está verificada (como en `#mapa`): la pantalla pide dejarla a la vista y
 // enseña el ritmo medido.
 
-import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=398';
-import { getCurrentUserId } from '../api.js?v=398';
-import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js?v=398';
-import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js?v=398';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=398';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=398';
-import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=398';
-import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=398';
-import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos } from '../util/generos-escaneo.js?v=398';
-import { armarGeneros } from '../util/generos-regla.js?v=398';
+import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=399';
+import { getCurrentUserId } from '../api.js?v=399';
+import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags, TEXTO_PRO } from '../api/lastfm.js?v=399';
+import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js?v=399';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=399';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
+import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=399';
+import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=399';
+import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos, CODIGO_PRO } from '../util/generos-escaneo.js?v=399';
+import { armarGeneros } from '../util/generos-regla.js?v=399';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR en las máquinas
 // de Ian) y salen dos formatos en la misma pantalla.
@@ -473,7 +473,8 @@ function htmlEscaneo(c, st) {
       botones = seguir;
       break;
     case 'key':
-      cuerpo = `<p class="mapa-estado-t">La clave de Last.fm no funciona (código ${fmt(st.codigoKey)}): Last.fm no acepta las peticiones de esta app.</p>
+      cuerpo = st.codigoKey === CODIGO_PRO ? `<p class="mapa-estado-t">${TEXTO_PRO}</p>
+        <p class="mapa-ayuda">Tus géneros ya buscados siguen aquí.</p>${progreso}` : `<p class="mapa-estado-t">La clave de Last.fm no funciona (código ${fmt(st.codigoKey)}): Last.fm no acepta las peticiones de esta app.</p>
         <p class="mapa-ayuda">La búsqueda se ha parado sin guardar nada de esa respuesta; lo que ya estaba buscado se queda. Vuelve a intentarlo más tarde.</p>${progreso}`;
       botones = seguir;
       break;

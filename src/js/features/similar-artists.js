@@ -1,5 +1,5 @@
 import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js';
-import { hasKey, setKey, getSimilarArtists, getArtistTopTracks } from '../api/lastfm.js';
+import { buscarArtista, getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js';
 import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js';
 import { showToast } from '../ui/toast.js';
 import { getPreview } from '../api/preview-providers.js';
@@ -11,6 +11,7 @@ import { guardarLanzamientoConAviso } from './discover-common.js';
 import { esEPoAlbum } from '../util/release-size.js';
 import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js';
 import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js';
+import { vigilarRuta } from '../util/vigencia-ruta.js';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
@@ -42,7 +43,7 @@ export function render(container) {
     onCambio: async (nombre) => {
       const artista = similarList.find(a => a.name === nombre) || { name: nombre };
       try {
-        // ⚠️ Acá la uri NO sale gratis, y es inevitable: un similar de Last.fm
+        // ⚠️ Acá la uri NO sale gratis, y es inevitable: un similar
         // es por definición alguien que NO está en tus me gusta, así que no hay
         // ninguna pista suya en memoria. Si ya se resolvieron sus top tracks en
         // esta sesión se reusa el primero; si no, la pieza compartida lo busca.
@@ -65,37 +66,8 @@ export function render(container) {
     cerrarMenuArtista();
   };
 
-  if (!hasKey()) {
-    renderKeySetup();
-    return suelta;
-  }
   renderSearch();
   return suelta;
-}
-
-function renderKeySetup() {
-  const content = document.getElementById('similar-content');
-  content.innerHTML = `
-    <div class="card" style="max-width:480px">
-      <h3 style="margin-bottom:8px">Configura tu Last.fm API key</h3>
-      <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:16px">
-        Sácala gratis en <a href="https://www.last.fm/api/account/create" target="_blank" style="color:var(--color-accent)">last.fm/api/account/create</a>. Se guarda solo en tu navegador (localStorage), nunca sale de tu equipo.
-      </p>
-      <input type="text" id="lastfm-key-input" placeholder="API key" autocomplete="off"
-             style="width:100%;padding:10px;background:var(--color-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-family:monospace;font-size:14px;margin-bottom:12px">
-      <button class="btn btn-primary" id="lastfm-key-save" style="width:100%">Guardar</button>
-    </div>
-  `;
-  document.getElementById('lastfm-key-save').onclick = () => {
-    const val = document.getElementById('lastfm-key-input').value.trim();
-    if (val.length < 20) {
-      showToast('Key inválida', 'error');
-      return;
-    }
-    setKey(val);
-    showToast('Key guardada', 'success');
-    renderSearch();
-  };
 }
 
 function renderSearch() {
@@ -158,13 +130,28 @@ async function searchSpotifyArtist(query) {
   }
 }
 
+// v=399 (tanda 167): Deezer no contestó. No es «no tiene»: se dice, con «Reintentar» y el crudo en la consola.
+function pintarSinRespuesta(el, error, reintentar) {
+  console.warn('[similar] Deezer no contestó:', error);
+  el.innerHTML = `
+    <div class="card" data-similar-fallo>
+      <p style="margin-bottom:12px">${TEXTO_DEEZER_NO_CONTESTA}</p>
+      <button class="btn btn-secondary btn-sm" id="similar-retry-btn">Reintentar</button>
+    </div>`;
+  document.getElementById('similar-retry-btn').onclick = reintentar;
+}
+
 async function pickSourceArtist(name) {
+  const ruta = vigilarRuta();
   sourceArtist = name;
+  similarList = [];
+  // Vigente la ruta, y que mientras tanto no se haya elegido a otro.
+  const vale = () => ruta.vigente() && sourceArtist === name;
   document.getElementById('similar-search-input').value = name;
   document.getElementById('similar-search-results').innerHTML = '';
 
   const panel = document.getElementById('similar-panel');
-  panel.innerHTML = `<div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Buscando similares vía Last.fm...</div></div>`;
+  panel.innerHTML = `<div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Buscando artistas parecidos en Deezer...</div></div>`;
 
   // Los ocultos desde la playlist, recién ACÁ y no en `render()`.
   //
@@ -175,19 +162,25 @@ async function pickSourceArtist(name) {
   // una vista que hoy es gratis. Mismo criterio que #recs, que lo llama dentro
   // de `run()` y no al pintar.
   artistasOcultos.ready().then(() => {
-    if (similarList.length && document.getElementById('similar-panel')) renderSimilarGrid();
+    if (ruta.vigente() && similarList.length && document.getElementById('similar-panel')) renderSimilarGrid();
   }).catch(() => {});
 
+  let esta, lista;
   try {
-    similarList = await getSimilarArtists(name, 50);
-    if (similarList.length === 0) {
-      panel.innerHTML = `<div class="card"><p>Last.fm no tiene similares para "${escapeHtml(name)}". Prueba con otra grafía.</p></div>`;
-      return;
-    }
-    renderSimilarGrid();
+    esta = await buscarArtista(name);
+    if (!vale()) return;
+    lista = esta ? await getSimilarArtists(name, 50) : [];
   } catch (e) {
-    panel.innerHTML = `<div class="card"><p style="color:var(--color-error)">${escapeHtml(e.message)}</p></div>`;
+    if (vale()) pintarSinRespuesta(panel, e, () => pickSourceArtist(name));
+    return;
   }
+  if (!vale()) return;
+  if (!lista.length) {
+    panel.innerHTML = `<div class="card"><p>${esta ? 'Deezer no tiene artistas parecidos a' : 'Deezer no encuentra a'} «${escapeHtml(name)}».</p></div>`;
+    return;
+  }
+  similarList = lista;
+  renderSimilarGrid();
 }
 
 function renderSimilarGrid() {
@@ -215,7 +208,7 @@ function renderSimilarGrid() {
             <div class="smart-card-title" style="font-size:15px">${escapeHtml(a.name)}</div>
           </button>
           <div class="art-card-footer">
-            <span class="smart-card-meta">match ${(a.match * 100).toFixed(0)}%</span>
+            <span class="smart-card-meta">Parecido n.º ${a.puesto}</span>
             ${botonMenuArtistaHtml(a.name)}
           </div>
         </div>
@@ -235,6 +228,7 @@ function renderSimilarGrid() {
 }
 
 async function pickSimilarArtist(artist) {
+  const ruta = vigilarRuta();
   currentSimilarPick = artist;
   resolvedTracks = [];
   pickedUris.clear();
@@ -244,33 +238,33 @@ async function pickSimilarArtist(artist) {
     <div style="margin-bottom:12px">
       <button class="btn btn-secondary btn-sm" id="similar-back-btn">← Volver a similares</button>
     </div>
-    <div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:14px">
-      ${artist.image
-        ? `<img src="${artist.image}" style="width:64px;height:64px;border-radius:50%;object-fit:cover">`
-        : `<div style="width:64px;height:64px;border-radius:50%;background:var(--color-elevated)"></div>`}
-      <div>
-        <h2 style="margin-bottom:2px">${escapeHtml(artist.name)}</h2>
-        <div style="color:var(--color-text-secondary);font-size:14px">match ${(artist.match * 100).toFixed(0)}% con ${escapeHtml(sourceArtist)}</div>
-      </div>
+    <div class="card" style="margin-bottom:16px">
+      <h2 style="margin-bottom:2px">${escapeHtml(artist.name)}</h2>
+      <div style="color:var(--color-text-secondary);font-size:14px">Parecido n.º ${artist.puesto} de ${escapeHtml(sourceArtist)}</div>
     </div>
     <div id="similar-tracks"><div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Buscando top tracks...</div></div></div>
   `;
   document.getElementById('similar-back-btn').onclick = renderSimilarGrid;
 
+  // «Volver a similares», tocar a otro o salir de la ruta: este `#similar-tracks` ya no está en la página.
+  const tracksEl = document.getElementById('similar-tracks');
+  const vale = () => ruta.vigente() && document.getElementById('similar-tracks') === tracksEl;
+  let topTracks;
   try {
-    const topTracks = await getArtistTopTracks(artist.name, 20);
-    if (topTracks.length === 0) {
-      document.getElementById('similar-tracks').innerHTML = `<div class="card"><p>No hay top tracks en Last.fm para este artista.</p></div>`;
-      return;
-    }
-    await resolveTracksOnSpotify(topTracks);
+    topTracks = await getArtistTopTracks(artist.name, 20, artist.id);
   } catch (e) {
-    document.getElementById('similar-tracks').innerHTML = `<div class="card"><p style="color:var(--color-error)">${escapeHtml(e.message)}</p></div>`;
+    if (vale()) pintarSinRespuesta(tracksEl, e, () => pickSimilarArtist(artist));
+    return;
   }
+  if (!vale()) return;
+  if (topTracks.length === 0) {
+    tracksEl.innerHTML = `<div class="card"><p>Deezer no tiene temas de «${escapeHtml(artist.name)}».</p></div>`;
+    return;
+  }
+  await resolveTracksOnSpotify(topTracks, tracksEl, vale);
 }
 
-async function resolveTracksOnSpotify(topTracks) {
-  const tracksEl = document.getElementById('similar-tracks');
+async function resolveTracksOnSpotify(topTracks, tracksEl, vale) {
   tracksEl.innerHTML = `<div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Buscando en Spotify (0/${topTracks.length})...</div></div>`;
 
   resolvedTracks = [];
@@ -300,7 +294,6 @@ async function resolveTracksOnSpotify(topTracks) {
           albumTotal: hit.album?.total_tracks,
           image: hit.album?.images?.[hit.album.images.length - 1]?.url,
           imageBig: hit.album?.images?.[0]?.url,
-          playcount: t.playcount,
           matched: true,
         });
       } else {
@@ -309,6 +302,7 @@ async function resolveTracksOnSpotify(topTracks) {
     } catch {
       resolvedTracks.push({ uri: null, name: t.name, artist: t.artist, matched: false });
     }
+    if (!vale()) return;
     tracksEl.querySelector('.empty-state div:last-child').textContent = `Buscando en Spotify (${i + 1}/${topTracks.length})...`;
   }
 
@@ -466,7 +460,7 @@ function renderResolvedTracks() {
 
     ${resolvedTracks.some(t => !t.matched) ? `
       <div style="font-size:12px;color:var(--color-text-muted);margin-bottom:8px">
-        "Sin match" = el nombre del track en Last.fm no coincide con ningún track de Spotify (título distinto, no disponible en tu región, o error tipográfico).
+        "Sin match" = el nombre del track en Deezer no coincide con ningún track de Spotify (título distinto, no disponible en tu región, o error tipográfico).
       </div>
     ` : ''}
 
@@ -506,7 +500,7 @@ async function createPlaylistFromPicks() {
 
   try {
     showProgress(`Creando "${name}"...`, 0, uris.length);
-    const playlist = await createPlaylist(name, `Descubrimiento vía Last.fm`, false);
+    const playlist = await createPlaylist(name, `Descubrimiento por artistas similares`, false);
     showProgress('Agregando tracks...', 0, uris.length);
     await addTracksToPlaylist(playlist.id, uris);
     invalidatePlaylistsCache();

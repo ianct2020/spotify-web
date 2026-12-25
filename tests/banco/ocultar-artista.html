@@ -142,8 +142,6 @@ try {
   limpiarVista(suelta);
 
   // ══ 2. #similar — la rejilla (punto 10) ═══════════════════════════════════
-  const { setKey } = await import('/js/api/lastfm.js');
-  setKey('clave-de-mentira-del-banco-1234');
   const similar = await import('/js/features/similar-artists.js');
   suelta = similar.render(main());
   $('#similar-search-input').value = ARTISTAS[0].name;

@@ -8,7 +8,7 @@ import { getArtistLikePreview } from '../util/artist-preview.js';
 import { hoverIn, hoverOut } from '../ui/preview-player.js';
 import { armRevealAll } from '../ui/reveal.js';
 import { hasUsername, getUsername, setUsername } from '../api/statsfm.js';
-import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey } from '../api/lastfm.js';
+import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey, TEXTO_PRO } from '../api/lastfm.js';
 import { prefKey, migratePrefKey } from '../storage.js';
 import { alpha } from '../ui/theme-panel.js';
 
@@ -325,9 +325,9 @@ function promptStatsfm() {
 }
 
 // La key de Last.fm viene por defecto en el código (ver api/lastfm.js: es de
-// solo lectura y está expuesta a propósito), así que esto no es un requisito
-// para usar la app: es el escape para poner la propia si la del código se quema
-// o si alguien quiere gastar su cuota y no la de Ian.
+// solo lectura y está expuesta a propósito), pero desde el 1/12/2026 Last.fm la
+// rechaza por no ser de una cuenta Pro (v=399, tanda 167): esto es para quien
+// tenga una clave Pro propia.
 function promptLastfm() {
   const propia = localStorage.getItem(prefKey('lastfm_api_key')) || '';
   const actual = getLastfmKey() || '';
@@ -337,9 +337,8 @@ function promptLastfm() {
       <div class="modal" style="max-width:520px">
         <h3 style="margin-bottom:8px">API key de Last.fm</h3>
         <p style="color:var(--color-text-secondary);font-size:13px;margin-bottom:12px">
-          ${lastfmIsDefaultKey() || propia
-            ? `La app trae una key horneada en el código, de solo lectura, así que <strong>no hace falta configurar nada</strong>. Carga una aquí solo si quieres usar la tuya.`
-            : `La key del código está vacía, así que hace falta cargar una para que anden «Por género», «Artistas similares», «Recomendaciones» y «Rabbit hole».`}
+          ${TEXTO_PRO} Con la key de una cuenta Pro vuelven a funcionar la búsqueda de etiquetas de género y «Rabbit hole».
+          «Artistas similares» y «Recomendaciones» no la necesitan.
           Se saca de <code>last.fm/api/accounts</code>.
         </p>
         <p style="color:var(--color-text-muted);font-size:12px;margin-bottom:12px">

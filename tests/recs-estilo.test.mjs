@@ -129,9 +129,10 @@ console.log('[3] armarLista');
   const a = (n) => r.artistas.find((x) => x.nombre === n) || {};
   const cab = (n) => fn(E, 'textoCabecera')?.(a(n), plan);
   ok(a('Lleno').temas?.length === 10 && a('Lleno').busquedas === 10 && cab('Lleno') === '10 de 10.', `un artista que llena: 10 de 10 y para de buscar (${a('Lleno').busquedas} búsquedas; «${cab('Lleno')}»)`);
-  ok(a('Todo Gusta').temas?.length === 0 && a('Todo Gusta').yaGusta === 12 && cab('Todo Gusta') === '0 de 10: 12 ya en tus me gusta, Last.fm solo tiene 12 temas.', `uno con todo en me gusta: «${cab('Todo Gusta')}»`);
+  ok(a('Todo Gusta').temas?.length === 0 && a('Todo Gusta').yaGusta === 12 && cab('Todo Gusta') === '0 de 10: 12 ya en tus me gusta, Deezer solo tiene 12 temas.', `uno con todo en me gusta: «${cab('Todo Gusta')}»`);
   ok(a('Sin Match').busquedas === 13 && a('Sin Match').sinMatch === 5 && a('Sin Match').temas?.length === 8 && cab('Sin Match') === '8 de 10: 5 sin match en Spotify, se llegó al tope de 13 búsquedas.', `uno con sin match, cortado por el tope de temas + 3: «${cab('Sin Match')}»`);
-  ok(a('Lastfm Cae').lastfmFallo && a('Lastfm Cae').busquedas === 0 && /Last\.fm no contestó/.test(cab('Lastfm Cae') || ''), `si Last.fm no da los temas de uno, ese lo dice y la lista sigue: «${cab('Lastfm Cae')}»`);
+  // T167 (v=399): los temas salen de Deezer; `lastfmFallo` pasó a `topFallo` y los tres textos lo nombran.
+  ok(a('Lastfm Cae').topFallo && a('Lastfm Cae').busquedas === 0 && /Deezer no contestó/.test(cab('Lastfm Cae') || ''), `si Deezer no da los temas de uno, ese lo dice y la lista sigue: «${cab('Lastfm Cae')}»`);
   ok(r.corte?.tipo === 'error' && r.corte?.error === ERROR, 'un error de /search PARA toda la lista, con el error crudo');
   ok(a('Se Corta').busquedas === 2 && a('Se Corta').sinMatch === 0 && a('Se Corta').temas?.length === 1 && cab('Se Corta') === '1 de 10: la búsqueda se cortó aquí.', `el error NO se cuenta como «sin match»: «${cab('Se Corta')}»`);
   ok(llamadas.length === 37 && r.busquedas === 37 && r.corte?.busquedas === 37 && !llamadas.some((n) => n.startsWith('Nunca')), `ni una búsqueda después del error (${llamadas.length} búsquedas; ${llamadas.filter((n) => n.startsWith('Nunca')).length} de «Nunca»)`);

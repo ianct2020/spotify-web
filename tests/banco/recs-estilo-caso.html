@@ -11,6 +11,8 @@
 //   · la Spotify simulada de `simulado.mjs` (`/me`, `/me/playlists`, `/me/tracks` con 3 me gusta
 //     INVENTADOS, `/search?type=track` con el catálogo inventado de `recs-estilo-datos.mjs`, y los dos
 //     POST de «Crear playlist»). Nada sale a `api.spotify.com`;
+//   · (T167) `/me/top/artists` y `/search?type=artist` también inventados, y un Deezer simulado (`deezer-simulado.mjs`), que se
+//     anota en el mismo registro que Last.fm. Nada sale a `api.deezer.com`;
 //   · un Last.fm simulado que vive en la MADRE (`parent.__lf`), para que su registro sobreviva a los
 //     iframes. Nada sale a `ws.audioscrobbler.com`.
 // La madre conduce desde afuera (mismo origen): cambia el hash, aprieta botones y lee el DOM.
@@ -25,7 +27,8 @@
 // `&preset=papel` aplica ese preset antes de la foto. Las animaciones de la app van en «siempre».
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
-import { UID, USUARIO_LASTFM, likes, buscar, crearLastfm, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
+import { UID, TOP, likes, buscar, crearLastfm, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
+import { instalarDeezer } from '/banco/deezer-simulado.mjs';
 
 const q = new URLSearchParams(location.search);
 const MARCO = q.get('marco') || 'x';
@@ -54,7 +57,10 @@ sim.ruta('GET', /^\/me\/tracks/, ({ url }) => {
   const off = +url.searchParams.get('offset') || 0, lim = +url.searchParams.get('limit') || 50;
   return { items: LIKES.slice(off, off + lim), total: LIKES.length, offset: off, limit: lim, next: off + lim < LIKES.length ? 'x' : null };
 });
+sim.ruta('GET', /^\/me\/top\/artists/, () => ({ items: TOP.map((name) => ({ id: name.replace(/ /g, '').padEnd(22, 'x'), name })), total: TOP.length }));
 sim.ruta('GET', /^\/search\?/, ({ url }) => {
+  // El buscador de `#similar`: Spotify devuelve al artista con el nombre buscado.
+  if (url.searchParams.get('type') === 'artist') return { artists: { items: [{ id: 'artistabuscado00000000', name: url.searchParams.get('q'), genres: [] }], total: 1 } };
   const n = ++window.__busquedas;
   if (window.__search429En && n >= window.__search429En) {
     return { __status: 429, body: { error: { status: 429, message: 'banco: QUOTA_EXCEEDED de mentira' } } };
@@ -68,8 +74,7 @@ sim.ruta('POST', /^\/playlists\/playlistinventadat1320\/items/, () => ({ snapsho
 
 localStorage.setItem('fonoteca_last_user_id', UIDM);
 localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UIDM, display_name: 'Banco' }));
-const { prefKey } = await import('/js/storage.js');
-localStorage.setItem(prefKey('lastfm_username'), USUARIO_LASTFM);
+const { prefKey } = await import('/js/storage.js');   // T167: sin usuario de Last.fm, que `#recs` ya no pide
 localStorage.setItem(prefKey('fonoteca_anim_v1'), 'siempre');
 window.Chart = class { destroy() {} resize() {} };
 
@@ -89,6 +94,8 @@ window.fetch = (entrada, opciones = {}) => {
     .then((r) => new Response(r.cuerpo, { status: r.status, headers: { 'content-type': 'application/json' } }));
 };
 
+instalarDeezer((url) => (FOTO ? window.__lfLocal : parent.__lf).deezer(url, { marco: MARCO }));
+
 window.__preset = async (id) => {
   const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
   applyTheme(PRESETS.find((x) => x.id === id).colors);
@@ -101,9 +108,31 @@ window.__listo = true;
 if (FOTO) {
   const $ = (s) => document.querySelector(s);
   const vueltas = async (n) => { let v = 0; await esperarReal(() => ++v > n, { que: 'que se asiente' }); };
+  // `?foto=similar` (T167): los parecidos a «Fuente Uno» en `#similar`.
+  if (FOTO === 'similar') {
+    location.hash = '#similar';
+    await esperarReal(() => $('#similar-search-input'), { que: '#similar', vueltas: 4000 });
+    $('#similar-search-input').value = 'Fuente Uno';
+    $('#similar-search-input').dispatchEvent(new Event('input'));
+    await esperarReal(() => $('.similar-search-item'), { que: 'el artista', vueltas: 8000 });
+    $('.similar-search-item').click();
+    await esperarReal(() => $('.art-card-pick'), { que: 'los parecidos', vueltas: 8000 });
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    await vueltas(20);
+    document.documentElement.dataset.foto = 'listo';
+    await new Promise(() => {});   // la foto ya está: que no siga
+  }
   location.hash = '#recs';
   await esperarReal(() => $('#recs-run-btn'), { que: '#recs', vueltas: 4000 });
   $('#recs-run-btn').click();
+  // `?foto=recs` (T167): solo la lista de recomendados.
+  if (FOTO === 'recs') {
+    await esperarReal(() => $('.art-card-pick'), { que: 'las recomendaciones', vueltas: 8000 });
+    document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    await vueltas(20);
+    document.documentElement.dataset.foto = 'listo';
+    await new Promise(() => {});   // la foto ya está: que no siga
+  }
   // `?foto=artista|artista-corte` (tanda 141): tocar UN artista (Niebla Alta), sin errores o con un 429 en su 2.ª búsqueda.
   const unArtista = FOTO === 'artista' || FOTO === 'artista-corte';
   if (unArtista) {

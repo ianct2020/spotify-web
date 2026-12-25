@@ -224,7 +224,7 @@ console.log('\n7. Los porcentajes que NO tienen el defecto siguen redondeando a 
   const casos = [
     ['dashboard.js', 'explicitPct', /explicitPct: likes\.length > 0 \? Math\.round\(/, dashboard],
     ['skips.js', 'ratio de la tarjeta', /ratio: Math\.round\(\(skip \/ total\) \* 100\)/, leer('src/js/features/skips.js')],
-    ['similar-artists.js', 'match del artista', /\(a\.match \* 100\)\.toFixed\(0\)/, leer('src/js/features/similar-artists.js')],
+    // T167 (v=399): `#similar` ya no enseña ningún porcentaje («Parecido n.º N»): Deezer da un orden.
   ];
   for (const [archivo, que, re, fuente] of casos) {
     ok(re.test(fuente), `${archivo} · ${que}: sigue redondeado a entero, sin decimal que separar`);

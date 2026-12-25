@@ -1,9 +1,10 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=398';
-import { hasKey, setKey, getTopArtistsByTag, getArtistTopTracks, getArtistTopTags } from '../api/lastfm.js?v=398';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=398';
-import { showToast } from '../ui/toast.js?v=398';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=398';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=398';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=399';
+import { hasKey, setKey, getTopArtistsByTag, getArtistTopTracks, getArtistTopTags, TEXTO_PRO } from '../api/lastfm.js?v=399';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=399';
+import { showToast } from '../ui/toast.js?v=399';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
+import { CODIGO_PRO } from '../util/generos-escaneo.js?v=399';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=399';
 
 const SUGGESTED_TAGS = [
   'rock', 'indie', 'hip-hop', 'electronic', 'pop', 'metal',
@@ -172,6 +173,18 @@ async function loadTag(tag) {
     });
   } catch (e) {
     if (!ruta.vigente()) return;
+    if (e.codigo === CODIGO_PRO) {
+      console.warn('[rabbit]', e);
+      panel.innerHTML = `
+        <div class="card" data-rabbit-pro>
+          <p style="margin-bottom:12px">${TEXTO_PRO}</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <a class="btn btn-secondary btn-sm" href="#similar">Artistas similares</a>
+            <a class="btn btn-secondary btn-sm" href="#genre">Por género</a>
+          </div>
+        </div>`;
+      return;
+    }
     panel.innerHTML = `<div class="card"><p style="color:var(--color-error)">${escapeHtml(e.message)}</p></div>`;
   }
 }

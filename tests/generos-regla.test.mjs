@@ -219,7 +219,8 @@ console.log('6. De conservación: el escaneo, la mezcla y el filtro, byte a byte
     ['src/js/features/generos.js', 'leerFrescos', 'e267d2b42c41e7ab4e18d903f9c347b4e7bb7e94caa78e39c9d28570f4689b33'],
     ['src/js/features/generos.js', 'arrancar', 'ada6021374a98a09ab8a2aaa450e6f113ee11f2aa581ee44dfc5c2473b1e7aae'],
     ['src/js/features/generos.js', 'programarPintado', 'cc7d2994d09d75962ee8cddb6a31beef7b1cf092bca5681b894ceff24d9edf78'],
-    ['src/js/features/generos.js', 'htmlEscaneo', '65b2bef4a497bbb76439813b4106c5aece326381cf19a68bbcf6f8cfbc41558a'],
+    // T167 (v=399): `htmlEscaneo` suma el texto del código 33 (Last.fm pide una cuenta Pro). Hasta v=398 era '65b2bef4a497bbb76439813b4106c5aece326381cf19a68bbcf6f8cfbc41558a'.
+    ['src/js/features/generos.js', 'htmlEscaneo', '3fadc280ce146a2040a9a498bac4576aa11cb8ecb91853509d3cf3368496a617'],
   ];
   const cuerpo = (src, n) => (src.match(new RegExp(`^([ \\t]*)(?:export )?(?:async )?function ${n}\\b[\\s\\S]*?\\n\\1\\}(?=\\n|$)`, 'm')) || [null])[0];
   const h = (s) => createHash('sha256').update(s).digest('hex');

@@ -176,7 +176,9 @@ try {
     tarjetas: $$(A, '.art-card-pick .smart-card-title').map(texto),
   };
   afirmar(JSON.stringify(datos.generar.tarjetas) === JSON.stringify(RECOMENDADOS), `A: las recomendaciones son las de la cuenta a mano, en su orden (${datos.generar.tarjetas.join(', ')})`);
-  afirmar(datos.generar.lastfm.length === 4 && datos.generar.lastfm[0] === 'user.gettopartists' && datos.generar.lastfm.slice(1).every((m) => m === 'artist.getsimilar'), `A: «Generar recomendaciones» = 1 user.gettopartists + 3 artist.getsimilar (${datos.generar.lastfm.join(', ')})`);
+  // T167 (v=399): eran 1 user.gettopartists + 3 artist.getsimilar. Ahora, 1 /me/top/artists a Spotify y 2 a Deezer por artista; a Last.fm, 0.
+  afirmar(datos.generar.lastfm.length === 6 && datos.generar.lastfm.every((m, i) => m === (i % 2 ? 'deezer.related' : 'deezer.buscar')), `A: «Generar recomendaciones» = 0 a Last.fm y 3 × (buscar + parecidos) a Deezer (${datos.generar.lastfm.join(', ')})`);
+  afirmar(datos.generar.spotify.filter((r) => r === 'GET /me/top/artists').length === 1, `A: y 1 /me/top/artists (${datos.generar.spotify.join(', ')})`);
   afirmar(datos.generar.spotify.every((r) => !r.includes('/search')), 'A: y ninguna búsqueda en Spotify');
   const boton = $(A, '#recs-estilo-btn');
   afirmar(boton && texto(boton) === 'Agrupar por estilo', 'B: con 2 o más artistas a la vista, el botón «Agrupar por estilo»');
@@ -258,13 +260,13 @@ try {
   const lfD = lf.log.length, bD = busquedas(B);
   await armar(B, 'B');
   datos.lista = {
-    busquedas: busquedas(B) - bD, toptracks: lf.log.slice(lfD).filter((e) => e.metodo === 'artist.gettoptracks').length,
-    otrasLastfm: lf.log.slice(lfD).filter((e) => e.metodo !== 'artist.gettoptracks').length,
+    busquedas: busquedas(B) - bD, toptracks: lf.log.slice(lfD).filter((e) => e.metodo === 'deezer.top').length,
+    otrasLastfm: lf.log.slice(lfD).filter((e) => e.metodo !== 'deezer.top').length,
     cabeceras: cabeceras(B), tildados: $$(B, '.recs-track-check').filter((c) => c.checked).length, filas: $$(B, '.recs-track-check').length,
     corte: !!$(B, '[data-recs-estilo-corte]'),
   };
   afirmar(datos.lista.busquedas === ESPERADO.lista.busquedas && datos.lista.busquedas <= ESPERADO.lista.tope, `D: ${datos.lista.busquedas} búsquedas = la cuenta a mano (${ESPERADO.lista.busquedas}), nunca más que el tope (${ESPERADO.lista.tope})`);
-  afirmar(datos.lista.toptracks === ESPERADO.lista.toptracks && datos.lista.otrasLastfm === 0, `D: ${datos.lista.toptracks} artist.gettoptracks y nada más a Last.fm`);
+  afirmar(datos.lista.toptracks === ESPERADO.lista.toptracks && datos.lista.otrasLastfm === 0, `D: ${datos.lista.toptracks} deezer.top y nada más, ni a Deezer ni a Last.fm`);
   afirmar(JSON.stringify(datos.lista.cabeceras) === JSON.stringify(ESPERADO.lista.cabeceras), `D: cada artista con su línea (${JSON.stringify(datos.lista.cabeceras)})`);
   afirmar(datos.lista.tildados === ESPERADO.lista.temas && datos.lista.filas === ESPERADO.lista.temas && !datos.lista.corte, `D: ${datos.lista.tildados} temas, todos tildados, sin aviso de corte`);
   afirmar(reg(B).escrituras.length === 0, 'D: armar la lista no escribe nada en Spotify');
@@ -288,7 +290,7 @@ try {
   datos.crear = { ...datos.crear, escrituras: esc.map((e) => `${e.metodo} ${e.ruta.split('?')[0]}`), cuerpo: esc[0]?.cuerpo, uris: urisMandadas.length, tildadas: tildadas.length };
   afirmar(datos.crear.sugerido === 'Recomendados: niebla pop', `F: el nombre sugerido («${datos.crear.sugerido}»)`);
   afirmar(esc.length === 2 && esc[0].metodo === 'POST' && esc[0].ruta === '/me/playlists' && items.length === Math.ceil(tildadas.length / 100), `F: 1 POST de playlist + ${Math.ceil(tildadas.length / 100)} de items (${datos.crear.escrituras.join(', ')})`);
-  afirmar(esc[0].cuerpo?.name === 'Recomendados: niebla pop' && esc[0].cuerpo?.description === 'Recomendado desde tus scrobbles · niebla pop', `F: con su nombre y su descripción (${JSON.stringify(esc[0].cuerpo)})`);
+  afirmar(esc[0].cuerpo?.name === 'Recomendados: niebla pop' && esc[0].cuerpo?.description === 'Recomendado desde lo que más escuchas · niebla pop', `F: con su nombre y su descripción (${JSON.stringify(esc[0].cuerpo)})`);
   afirmar(tildadas.length === ESPERADO.lista.temas - 1 && JSON.stringify([...urisMandadas].sort()) === JSON.stringify([...tildadas].sort()), `F: exactamente las ${tildadas.length} uris tildadas (${urisMandadas.length} mandadas)`);
   sinErrores(B, 'B');
   limpio(B, 'B');
@@ -607,10 +609,10 @@ try {
     `J: ${MEDIR_J ? `MEDIR [${datos.medirJ.join(' | ')}] ` : ''}429 en la ${datos.J2.hasta429}.ª, ${datos.J2.despues} después en 10 s; stats ${JSON.stringify(datos.J1.stats)}; tarjeta ${datos.J1.tarjeta}; ` +
     `J3 ${datos.J3.escrituras.join(' + ')} con ${datos.J3.uris} uris; J4 ${JSON.stringify(datos.J4.stats)} sin tarjeta ${!datos.J4.tarjeta}; ` +
     `J5 peor ${Object.entries(datos.J5).map(([k, v]) => `${k} ${v}`).join(', ')}; J6 1366 ${datos.J6.j1366}, 390 ${datos.J6.j390} · ` +
-    `A: abrir = Last.fm ${datos.abrir.lastfm} / Spotify ${datos.abrir.spotify}; generar = Last.fm ${datos.generar.lastfm.length} (${datos.generar.lastfm.join(', ')}) / Spotify ${datos.generar.spotify.length} (${datos.generar.spotify.join(', ')}) · ` +
+    `A: abrir = Last.fm ${datos.abrir.lastfm} / Spotify ${datos.abrir.spotify}; generar = Deezer ${datos.generar.lastfm.length} (${datos.generar.lastfm.join(', ')}) / Spotify ${datos.generar.spotify.length} (${datos.generar.spotify.join(', ')}) · ` +
     `B: agrupar 1 = ${datos.agrupar1.pedidos.length} gettoptags + Spotify [${datos.agrupar1.spotify.join(', ')}], 2 = ${datos.agrupar2.pedidos.length}, 3 = ${datos.agrupar3.lastfm} · ` +
     `C: ${JSON.stringify(datos.agrupar1.estilos)} «${datos.agrupar1.sin}» · ` +
-    `D: ${datos.lista.busquedas} /search + ${datos.lista.toptracks} gettoptracks (tope ${ESPERADO.lista.tope}), ${datos.lista.tildados} tildados · ` +
+    `D: ${datos.lista.busquedas} /search + ${datos.lista.toptracks} deezer.top (tope ${ESPERADO.lista.tope}), ${datos.lista.tildados} tildados · ` +
     `E: 429 en la ${datos.corte.busquedas}, ${datos.corte.despues} después · F: ${datos.crear.escrituras.join(' + ')} con ${datos.crear.uris} uris · ` +
     `G: etiquetas ${datos.salirEtiquetas.despues} pedidas y ${datos.salirEtiquetas.mutaciones} mutaciones (guardada la en vuelo: ${datos.salirEtiquetas.guardado}); lista ${datos.salirLista.despues} y ${datos.salirLista.mutaciones} · ` +
     `G (fuera de la vista, sin afirmar): ${[...new Set(datos.fueraDeLaVista)].join(', ') || 'nada'} · ` +

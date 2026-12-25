@@ -1,14 +1,15 @@
-import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=398';
-import { hasKey, setKey, getArtistTopTags, getCachedTags, setCachedTags, mergeCachedTags, cargarEtiquetas, contarEtiquetasGuardadas } from '../api/lastfm.js?v=398';
-import * as statsfm from '../api/statsfm.js?v=398';
-import { getGenresForArtist as mbGetGenres } from '../api/musicbrainz.js?v=398';
-import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=398';
-import { showToast } from '../ui/toast.js?v=398';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=398';
-import { bucketFor } from '../util/genre-reason.js?v=398';
-import { openGenreAudit } from './genre-detail.js?v=398';
-import { prefKey, migratePrefKey } from '../storage.js?v=398';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=398';
+import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=399';
+import { hasKey, setKey, getArtistTopTags, getCachedTags, setCachedTags, mergeCachedTags, cargarEtiquetas, contarEtiquetasGuardadas, TEXTO_PRO } from '../api/lastfm.js?v=399';
+import { CODIGO_PRO } from '../util/generos-escaneo.js?v=399';
+import * as statsfm from '../api/statsfm.js?v=399';
+import { getGenresForArtist as mbGetGenres } from '../api/musicbrainz.js?v=399';
+import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=399';
+import { showToast } from '../ui/toast.js?v=399';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=399';
+import { bucketFor } from '../util/genre-reason.js?v=399';
+import { openGenreAudit } from './genre-detail.js?v=399';
+import { prefKey, migratePrefKey } from '../storage.js?v=399';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=399';
 
 const NOISE_TAGS = new Set([
   'seen live', 'favorites', 'favorite', 'favourite', 'favourites',
@@ -563,6 +564,7 @@ async function fetchAllTags(artistNames) {
 
   let done = 0;
   let errors = 0;
+  let pidePro = false;
   const start = Date.now();
 
   for (const name of artistNames) {
@@ -583,9 +585,19 @@ async function fetchAllTags(artistNames) {
       guardar: tags => setCachedTags(name, tags, 'lastfm'),
       alFallar: e => {
         errors++;
+        pidePro = e.codigo === CODIGO_PRO;
         console.warn(`[genre] etiquetas de «${name}»:`, e.message);
       },
     });
+    // v=399 (tanda 167): el 33 no es de este artista: va a contestar lo mismo por todos. Se para en el
+    // primero y no se dice «Listo». Los dos botones que se nombran son los de arriba, con su texto de ahora.
+    if (pidePro) {
+      const sinAnalizar = artistNames.length - (done - (errors - 1));
+      const boton = (id) => `«${escapeHtml(document.getElementById(id)?.textContent || '')}»`;
+      textEl.innerHTML = `${TEXTO_PRO} ${sinAnalizar === 1 ? 'Se ha quedado 1 artista' : `Se han quedado ${sinAnalizar.toLocaleString('es-ES')} artistas`} sin analizar.
+        Para buscar sus géneros sin Last.fm tienes arriba ${boton('genre-statsfm-btn')} y ${boton('genre-mb-btn')}.`;
+      return;
+    }
     done++;
     const pct = ((done / artistNames.length) * 100).toFixed(1);
     const elapsed = (Date.now() - start) / 1000;

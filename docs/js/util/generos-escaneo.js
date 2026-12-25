@@ -30,11 +30,11 @@
 //     again later», 16 «temporarily unavailable, please try again» (temporales); 10 «Invalid API
 //     key» y 26 «API Key Suspended» (la key). Ninguno de esos se vio en la medición.
 
-import { esperaTrasFallo, FALLOS_PARA_PAUSAR, duracionCorta } from './mapa-escaneo.js?v=398';
-import { filtrarEtiquetasLastfm, prefijoGeneros } from './generos-artista.js?v=398';
+import { esperaTrasFallo, FALLOS_PARA_PAUSAR, duracionCorta } from './mapa-escaneo.js?v=399';
+import { filtrarEtiquetasLastfm, prefijoGeneros } from './generos-artista.js?v=399';
 // v=314: «Cuánto se sabe» decide con la regla del género (ver la cabecera de `generos-regla.js`, que importa
 // `yaBuscado` de acá: el import es circular a propósito y ninguno de los dos usa lo del otro al cargarse).
-import { generosDeArtista } from './generos-regla.js?v=398';
+import { generosDeArtista } from './generos-regla.js?v=399';
 
 export const BASE_LASTFM = 'https://ws.audioscrobbler.com/2.0/';
 // Una petición por vez y 1.000 ms como mínimo entre COMIENZOS. Las condiciones de uso de la API
@@ -52,7 +52,10 @@ export const PREFIJO_RITMO = 'generos_ritmo_v1_';
 export const claveRitmo = (uid) => `${PREFIJO_RITMO}${uid}`;
 
 const CODIGO_NO_ENCONTRADO = 6;
-const CODIGOS_KEY = [10, 26];
+// v=399 (tanda 167): el 33 es de la clave, no del artista ni pasajero: Last.fm pide una cuenta Pro desde el
+// 1/12/2026. Para en el primero y no se guarda nada. Hasta v=398 caía en `del-artista` y se seguía preguntando.
+export const CODIGO_PRO = 33;
+const CODIGOS_KEY = [10, 26, CODIGO_PRO];
 const CODIGOS_REINTENTAR = [8, 11, 16, 29];
 
 /** La consulta de `getArtistTopTags` (`api/lastfm.js`), la misma: `artist.gettoptags` + `autocorrect=1`. */

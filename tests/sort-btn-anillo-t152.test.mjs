@@ -163,8 +163,12 @@ const sinT162 = (t) => t.replace("import { openLimpiarBiblioteca } from './limpi
   .replace(/^ *<button [^\n]*id="listened-limpiar-btn"[^\n]*\n/m, '')
   .replace(/^ *const limpiarBtn = [^\n]*\n *if \(limpiarBtn\)[^\n]*\n\n/m, '')
   .replace(/^\/\/ \(tanda 162\)[\s\S]*?\n}\n\n(?=function sortAlbums)/m, '');
+// T167 (v=399): by-genre.js suma SOLO parar en el 33 de Last.fm (dos imports, `pidePro` y su bloque). Se compara sin eso.
+const sinT167 = (t) => t.replace(', TEXTO_PRO }', ' }').replace("import { CODIGO_PRO } from '../util/generos-escaneo.js';\n", '')
+  .replace('  let pidePro = false;\n', '').replace('        pidePro = e.codigo === CODIGO_PRO;\n', '')
+  .replace(/^    \/\/ v=399 \(tanda 167\)[\s\S]*?\n    }\n(?=    done\+\+;)/m, '');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {
-  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT162(sinT158(leer(f))) : leer(f);
+  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT162(sinT158(leer(f))) : f === 'src/js/features/by-genre.js' ? sinT167(leer(f)) : leer(f);
   ok(sha(hoy) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
 }
 

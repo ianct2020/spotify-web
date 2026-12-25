@@ -1,10 +1,12 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId } from '../api.js';
-import { hasKey, setKey, hasUsername, getUsername, setUsername, getUserTopArtists, getSimilarArtists, getArtistTopTracks, getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js';
-import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos } from '../util/generos-escaneo.js';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId, getMyTop } from '../api.js';
+import { getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags, TEXTO_PRO } from '../api/lastfm.js';
+import { getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js';
+import { juntarRecomendados, nadieContesto, textoSinContestar, TOP_ARTISTAS, PARECIDOS_POR_ARTISTA } from '../util/recs-similares.js';
+import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos, CODIGO_PRO } from '../util/generos-escaneo.js';
 import { idbEntriesEnRango } from '../idb.js';
 import { resolverTemaEnSpotify } from '../util/resolver-tema.js';
 import {
-  pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, planDeLista, textoCoste, TITULO_COSTE,
+  pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, TEXTO_SIN_ESTILOS_GUARDADOS, planDeLista, textoCoste, TITULO_COSTE,
   armarLista, textoCabecera, textoCorte, textoSinBuscar, textoSinResolver, nombreSugerido, descripcionPlaylist,
   TEMAS_MIN, TEMAS_MAX, TEMAS_DEFECTO,
 } from '../util/recs-estilo.js';
@@ -45,7 +47,7 @@ async function representativeArtistUri(artist) {
   if (artistUriMemo.has(k)) return artistUriMemo.get(k);
   // Camino rápido: si ya resolvimos sus tracks en esta sesión (el usuario
   // entró a este artista antes de ocultarlo), reusar el primer match en vez
-  // de gastar otra vuelta a Last.fm + Spotify.
+  // de gastar otra vuelta a Deezer + Spotify.
   if (currentPick === artist) {
     const rep = resolvedTracks.find(t => t.matched && (t.artistList || []).some(n => n.toLowerCase() === k));
     if (rep) { artistUriMemo.set(k, rep.uri); return rep.uri; }
@@ -74,7 +76,7 @@ async function representativeArtistUri(artist) {
 // La búsqueda sola, y TIRA si la red falla: es lo que le deja a
 // `pedirYCachear` distinguir «fallé al preguntar» de «pregunté y no hay».
 async function buscarUriRepresentativa(artist, k) {
-  const top = await getArtistTopTracks(artist.name, 5);
+  const top = await getArtistTopTracks(artist.name, 5, artist.id);
   for (const t of top) {
     const q = `track:"${limpiaParaQuery(t.name)}" artist:"${limpiaParaQuery(artist.name)}"`;
     const data = await spotifyFetch(`/search?q=${encodeURIComponent(q)}&type=track&limit=5`);
@@ -105,13 +107,15 @@ async function toggleHiddenArtist(artist) {
   return alternarArtistaOculto(artist, { uriSugerida });
 }
 
-// Cuántos top tracks se le piden a Last.fm por artista. Eran 20 hasta v=167.
+// Cuántos top tracks se le piden a Deezer por artista. Eran 20 hasta v=167.
 // Cada uno cuesta una búsqueda en Spotify, así que subirlo sube el riesgo de
 // 429 — por eso la resolución va con una pausa entre búsquedas.
 const TOP_TRACKS_POR_ARTISTA = 30;
 const PAUSA_ENTRE_BUSQUEDAS = 120;
 
 let recommendations = [];
+// Por cuántos de tus artistas no contestó Deezer, dicho; '' si contestó por todos (v=399, tanda 167).
+let avisoDeezer = '';
 let currentPick = null;
 let resolvedTracks = [];
 let alreadyLikedInResolution = 0;
@@ -125,91 +129,46 @@ let viewMode = 'normal';
 
 export function render(container) {
   container.innerHTML = `
-    ${pageHeader({ title: 'Recomendaciones (scrobbles)' })}
+    ${pageHeader({ title: 'Recomendaciones' })}
     <div id="recs-content"></div>
   `;
 
-  if (!hasKey()) {
-    renderKeySetup();
-    return;
-  }
-  if (!hasUsername()) {
-    renderUserSetup();
-    return;
-  }
   renderControls();
-}
-
-function renderKeySetup() {
-  document.getElementById('recs-content').innerHTML = `
-    <div class="card" style="max-width:480px">
-      <h3 style="margin-bottom:8px">Configura tu Last.fm API key</h3>
-      <input type="text" id="lastfm-key-input" placeholder="API key"
-             style="width:100%;padding:10px;background:var(--color-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-family:monospace;font-size:14px;margin-bottom:12px">
-      <button class="btn btn-primary" id="lastfm-key-save" style="width:100%">Guardar</button>
-    </div>
-  `;
-  document.getElementById('lastfm-key-save').onclick = () => {
-    const val = document.getElementById('lastfm-key-input').value.trim();
-    if (val.length < 20) { showToast('Key inválida', 'error'); return; }
-    setKey(val);
-    renderUserSetup();
-  };
-}
-
-function renderUserSetup() {
-  document.getElementById('recs-content').innerHTML = `
-    <div class="card" style="max-width:480px">
-      <h3 style="margin-bottom:8px">Tu usuario de Last.fm</h3>
-      <p style="color:var(--color-text-secondary);font-size:14px;margin-bottom:16px">
-        El username que usas para scrobblear. Se guarda en tu navegador.
-      </p>
-      <input type="text" id="lastfm-user-input" placeholder="username" autocomplete="off"
-             style="width:100%;padding:10px;background:var(--color-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-size:14px;margin-bottom:12px">
-      <button class="btn btn-primary" id="lastfm-user-save" style="width:100%">Guardar</button>
-    </div>
-  `;
-  document.getElementById('lastfm-user-save').onclick = () => {
-    const val = document.getElementById('lastfm-user-input').value.trim();
-    if (val.length < 1) { showToast('Username vacío', 'error'); return; }
-    setUsername(val);
-    renderControls();
-  };
 }
 
 function renderControls() {
   document.getElementById('recs-content').innerHTML = `
     <div class="card" style="margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-      <div>
-        <div style="font-size:14px">Usuario: <strong>${escapeHtml(getUsername())}</strong></div>
-        <div style="font-size:12px;color:var(--color-text-secondary)">Periodo: últimos 6 meses</div>
-      </div>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-secondary btn-sm" id="recs-change-user">Cambiar usuario</button>
-        <button class="btn btn-primary" id="recs-run-btn">Generar recomendaciones</button>
-      </div>
+      <div id="recs-origen" style="font-size:14px;color:var(--color-text-secondary)">Según lo que más has escuchado en Spotify en los últimos 6 meses.</div>
+      <button class="btn btn-primary" id="recs-run-btn">Generar recomendaciones</button>
     </div>
     <div id="recs-panel"></div>
   `;
-  document.getElementById('recs-change-user').onclick = renderUserSetup;
   document.getElementById('recs-run-btn').onclick = run;
 }
 
 async function run() {
-  // Las esperas de acá son largas de verdad: 30 top artistas de Last.fm, los
-  // ~9.500 me gusta, y después una llamada de similares por artista con 150 ms
-  // de pausa. Sobra tiempo para irse de la ruta. Ver util/vigencia-ruta.js.
+  // Las esperas de acá son largas de verdad: tus 30 más escuchados, los ~9.500
+  // me gusta, y después dos pedidos a Deezer por artista, con 150 ms como mínimo
+  // entre comienzos (el ritmo es de `pedirDeezer`). Sobra tiempo para irse de la ruta. Ver util/vigencia-ruta.js.
   const ruta = vigilarRuta();
   const panel = document.getElementById('recs-panel');
-  const username = getUsername();
   viewMode = 'normal';
-  panel.innerHTML = `<div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Bajando tus top artistas de Last.fm...</div></div>`;
+  panel.innerHTML = `<div class="empty-state"><div class="spinner spinner-lg"></div><div style="margin-top:16px">Leyendo tus artistas más escuchados...</div></div>`;
 
   try {
-    const top = await getUserTopArtists(username, '6month', 30);
+    let top;
+    try {
+      top = (await getMyTop('artists', 'medium_term', TOP_ARTISTAS)).filter((a) => a?.name);
+    } catch (e) {
+      console.warn('[recs] no pude leer tus artistas más escuchados:', e);
+      if (!ruta.vigente()) return;
+      panel.innerHTML = `<div class="card" data-recs-fallo="top"><p class="recs-estilo-nota">No se han podido leer tus artistas más escuchados.</p><p class="recs-estilo-crudo">${escapeHtml(String(e?.message || e))}</p></div>`;
+      return;
+    }
     if (!ruta.vigente()) return;
     if (top.length === 0) {
-      panel.innerHTML = `<div class="card"><p>No hay scrobbles para ${escapeHtml(username)} en los últimos 6 meses. ¿Es correcto el usuario?</p></div>`;
+      panel.innerHTML = '<div class="card"><p>Spotify todavía no tiene tus artistas más escuchados.</p></div>';
       return;
     }
 
@@ -233,7 +192,7 @@ async function run() {
 
     panel.innerHTML = `
       <div class="card" style="margin-bottom:16px">
-        <div style="font-size:14px;margin-bottom:6px">Fetching similares para ${top.length} top artistas...</div>
+        <div style="font-size:14px;margin-bottom:6px">Buscando en Deezer los parecidos a tus ${top.length} artistas más escuchados...</div>
         <div style="height:8px;background:var(--color-elevated);border-radius:4px;overflow:hidden">
           <div id="recs-bar" style="height:100%;background:var(--color-accent);width:0%;transition:width 0.2s"></div>
         </div>
@@ -241,42 +200,31 @@ async function run() {
       </div>
     `;
 
-    const scoreMap = new Map();
-    let processed = 0;
-    for (const src of top) {
-      try {
-        const similars = await getSimilarArtists(src.name, 15);
-        for (const s of similars) {
-          const key = s.name.toLowerCase();
-          if (knownArtists.has(key)) continue;
-          if (top.some(t => t.name.toLowerCase() === key)) continue;
-          const score = (src.playcount || 1) * (s.match || 0);
-          const prev = scoreMap.get(s.name) || { name: s.name, image: s.image, score: 0, sources: [] };
-          prev.score += score;
-          prev.sources.push(src.name);
-          scoreMap.set(s.name, prev);
-        }
-      } catch {}
-      processed++;
-      // Corta entre artistas, igual que `scanArtists()` de `#discover-artists`:
-      // seguir son 30 llamadas más a Last.fm para pintar una barra que ya no
-      // está en el documento.
-      if (!ruta.vigente()) return;
-      const pct = (processed / top.length) * 100;
-      document.getElementById('recs-bar').style.width = `${pct}%`;
-      document.getElementById('recs-progress-text').textContent = `${processed}/${top.length}`;
-      await sleep(150);
+    const r = await juntarRecomendados({
+      top,
+      conocido: (k) => knownArtists.has(k),
+      similares: (nombre) => getSimilarArtists(nombre, PARECIDOS_POR_ARTISTA),
+      seguir: () => ruta.vigente(),
+      onPaso: ({ hechos, total }) => {
+        document.getElementById('recs-bar').style.width = `${(hechos / total) * 100}%`;
+        document.getElementById('recs-progress-text').textContent = `${hechos}/${total}`;
+      },
+    });
+    for (const f of r.fallos) console.warn(`[recs] Deezer no contestó los parecidos de «${f.nombre}»:`, f.error);
+    if (r.parado) return;
+    if (nadieContesto(r)) {
+      recommendations = [];
+      panel.innerHTML = `<div class="card" data-recs-fallo="deezer"><p class="recs-estilo-nota">${TEXTO_DEEZER_NO_CONTESTA}</p><p class="recs-estilo-crudo">${escapeHtml(String(r.fallos[0].error?.message || r.fallos[0].error))}</p></div>`;
+      return;
     }
 
     // Sin recortar a 50 acá: el recorte se aplica al RENDERIZAR (ver
     // renderRecommendations), después de sacar los ocultos — si se cortara
     // antes, ocultar uno de los 50 no lo reemplazaría por el 51.
-    // Orden: por cantidad de matches (sources.length), que es lo que la
-    // tarjeta muestra y lo que Ian mira. A igualdad de matches, desempata el
-    // `score` (afinidad de Last.fm ponderada por plays del artista fuente) —
-    // ya estaba calculado, así que el desempate no es arbitrario: es la
-    // fuerza real de esos mismos matches.
-    recommendations = [...scoreMap.values()].sort((a, b) => b.sources.length - a.sources.length || b.score - a.score);
+    // El orden (por cantidad de matches, que es lo que muestra la tarjeta) y el
+    // desempate están en `util/recs-similares.js`.
+    recommendations = r.recomendados;
+    avisoDeezer = textoSinContestar(r);
 
     // Ocultos desde la playlist de Spotify. En segundo plano: la vista arranca
     // con el caché local y se repinta cuando llega la reconciliación (unión),
@@ -298,8 +246,10 @@ function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
 function renderRecommendations(ruta = vigilarRuta()) {
   if (!ruta.vigente()) return;
   const panel = document.getElementById('recs-panel');
+  const aviso = avisoDeezer ? `<p class="recs-estilo-nota" data-recs-sin-contestar>${escapeHtml(avisoDeezer)}</p>` : '';
   if (recommendations.length === 0) {
-    panel.innerHTML = `<div class="card"><p>No hay recomendaciones nuevas — parece que ya tienes a todos los similares de tus top artists.</p></div>`;
+    // Si faltó alguno, no se sabe si ya los tienes a todos.
+    panel.innerHTML = aviso ? `<div class="card">${aviso}<p>Entre los demás no hay ningún artista nuevo.</p></div>` : `<div class="card"><p>No hay recomendaciones nuevas — parece que ya tienes a todos los similares de tus top artists.</p></div>`;
     return;
   }
 
@@ -328,7 +278,7 @@ function renderRecommendations(ruta = vigilarRuta()) {
     return;
   }
 
-  panel.innerHTML = `
+  panel.innerHTML = `${aviso}
     <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:8px">
       <div style="color:var(--color-text-secondary);font-size:14px">
         ${viewMode === 'hidden'
@@ -426,10 +376,19 @@ async function pickArtist(artist) {
   };
 
   try {
-    const topTracks = await getArtistTopTracks(artist.name, TOP_TRACKS_POR_ARTISTA);
-    if (!ruta.vigente()) return;
+    let topTracks;
+    try {
+      topTracks = await getArtistTopTracks(artist.name, TOP_TRACKS_POR_ARTISTA, artist.id);
+    } catch (e) {
+      console.warn('[recs] Deezer no contestó los temas de un artista:', e);
+      const el = ruta.vigente() && document.getElementById('recs-tracks');
+      if (el) el.innerHTML = `<div class="card" data-recs-fallo="temas"><p>${TEXTO_DEEZER_NO_CONTESTA}</p></div>`;
+      return;
+    }
+    // Con «← Volver» a mitad ya no hay dónde pintar.
+    if (!ruta.vigente() || !document.getElementById('recs-tracks')) return;
     if (topTracks.length === 0) {
-      document.getElementById('recs-tracks').innerHTML = `<div class="card"><p>Sin top tracks en Last.fm.</p></div>`;
+      document.getElementById('recs-tracks').innerHTML = `<div class="card"><p>Deezer no tiene temas de «${escapeHtml(artist.name)}».</p></div>`;
       return;
     }
     await resolveTracksOnSpotify(topTracks, ruta);
@@ -439,7 +398,7 @@ async function pickArtist(artist) {
   }
 }
 
-// Resuelve cada top track de Last.fm contra Spotify.
+// Resuelve cada top track de Deezer contra Spotify.
 //
 // ⚠️ **El apóstrofo dentro de las comillas rompe la búsqueda de Spotify** (ver
 // el bloque de `limpiaParaQuery` en `util/track-match.js`): `track:"Can't Feel
@@ -649,7 +608,7 @@ function cablearSeleccion(tracksEl, crear) {
 }
 
 function createPlaylistFromPicks() {
-  return crearPlaylistDeSeleccion(`Discover: ${currentPick.name}`, `Recomendado desde tus scrobbles`);
+  return crearPlaylistDeSeleccion(`Discover: ${currentPick.name}`, `Recomendado desde lo que más escuchas`);
 }
 
 // v=369: el cuerpo de siempre de `createPlaylistFromPicks`, compartido con la lista de un estilo
@@ -795,7 +754,10 @@ async function agruparPorEstiloDe(nombres) {
       r.noContesto.map(x => `${x.nombre} (${x.codigo ?? x.status})`).join(' · '));
   }
   if (!ruta.vigente()) return;
-  if (r.motivo === 'key') {
+  // v=399 (tanda 167): con el 33 (Last.fm pide Pro) se agrupa igual, con lo que ya estaba guardado. Con un
+  // 10 o un 26 (la clave está mal) sigue sin agrupar.
+  const pidePro = r.motivo === 'key' && r.codigo === CODIGO_PRO;
+  if (r.motivo === 'key' && !pidePro) {
     pintarFalloEstilo(`Last.fm no acepta la clave de la API (error ${r.codigo}), así que se ha parado. Lo que ya había contestado se ha guardado.`);
     return;
   }
@@ -808,6 +770,7 @@ async function agruparPorEstiloDe(nombres) {
     registro,
     noContesto: new Set(r.noContesto.map(x => x.nombre)),
     parado: r.motivo === 'parado',
+    pidePro,
     estilos: [],
     estilo: null,
     temas: TEMAS_DEFECTO,
@@ -821,14 +784,14 @@ function renderEstilos() {
   const { estilos, cuentas } = agruparPorEstilo(estiloCtx.nombres, estiloCtx.registro, estiloCtx.noContesto);
   estiloCtx.estilos = estilos;
   if (estiloCtx.estilo && !estilos.some(e => e.estilo === estiloCtx.estilo)) estiloCtx.estilo = null;
-  const sin = textoSinEstilo(cuentas);
+  const sin = textoSinEstilo(cuentas, { paraste: !estiloCtx.pidePro });
   panel.innerHTML = `
     <div class="recs-estilo" data-recs-estilo="estilos" data-estilos="${estilos.length}">
       <div class="recs-estilo-fila"><button class="btn btn-secondary btn-sm" id="recs-estilo-volver">← Volver</button></div>
-      ${estiloCtx.parado ? '<p class="recs-estilo-nota">Paraste antes de terminar: se agrupa con lo que ya había.</p>' : ''}
+      ${estiloCtx.parado ? '<p class="recs-estilo-nota">Paraste antes de terminar: se agrupa con lo que ya había.</p>' : ''}${estiloCtx.pidePro ? `<p class="recs-estilo-nota" data-recs-estilo-pro>${TEXTO_PRO} Se agrupa con lo que ya tienes guardado.</p>` : ''}
       ${estilos.length
         ? `<div class="recs-estilo-pastillas" role="group" aria-label="Estilos de tus recomendados">${estilos.map(e => `<button type="button" class="recs-estilo-pastilla${e.estilo === estiloCtx.estilo ? ' is-on' : ''}" data-estilo="${escapeHtml(e.estilo)}" aria-pressed="${e.estilo === estiloCtx.estilo}">${escapeHtml(e.estilo)} <span class="recs-estilo-cuenta">${e.artistas.length}</span></button>`).join('')}</div>`
-        : `<p class="recs-estilo-vacio">${TEXTO_SIN_ESTILOS}</p>`}
+        : `<p class="recs-estilo-vacio">${estiloCtx.pidePro ? TEXTO_SIN_ESTILOS_GUARDADOS : TEXTO_SIN_ESTILOS}</p>`}
       ${sin ? `<p class="recs-estilo-nota" data-recs-estilo-sin>${escapeHtml(sin)}</p>` : ''}
       <div id="recs-estilo-plan"></div>
     </div>`;
@@ -896,7 +859,7 @@ async function armarListaDe(estilo, plan) {
 
   const r = await armarLista({
     plan,
-    topTracks: (n) => getArtistTopTracks(n, TOP_TRACKS_POR_ARTISTA),
+    topTracks: (n) => getArtistTopTracks(n, TOP_TRACKS_POR_ARTISTA, recommendations.find((a) => a.name === n)?.id),
     // Sin reintentos: si `/search` falla, la lista se para (seguir sería gastar una cuota que ya
     // se acabó). El camino de un artista sigue con los de siempre.
     resolver: (t) => resolverTemaEnSpotify(t, { _maxRetries: 0 }),
@@ -912,7 +875,7 @@ async function armarListaDe(estilo, plan) {
   });
   if (r.corte?.tipo === 'error') console.warn('[recs] Spotify dejó de contestar al armar la lista de un estilo:', r.corte.error);
   for (const a of r.artistas) {
-    if (a.lastfmFallo) console.warn(`[recs] Last.fm no contestó los temas de «${a.nombre}»:`, a.lastfmFallo);
+    if (a.topFallo) console.warn(`[recs] Deezer no contestó los temas de «${a.nombre}»:`, a.topFallo);
   }
   if (!viva()) return;
   renderListaEstilo(estilo, plan, r);

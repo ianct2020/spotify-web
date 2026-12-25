@@ -18,8 +18,8 @@
 // y el filtro de las etiquetas es `etiquetasDe` (el mismo `filtrarEtiquetasLastfm` de siempre).
 // `escanearGeneros` NO se usa: reintenta solo, y aquí no hay ningún reintento automático.
 
-import { generosDeArtista } from './generos-regla.js?v=398';
-import { yaBuscado, clasificar, etiquetasDe, INTERVALO_MS } from './generos-escaneo.js?v=398';
+import { generosDeArtista } from './generos-regla.js?v=399';
+import { yaBuscado, clasificar, etiquetasDe, INTERVALO_MS } from './generos-escaneo.js?v=399';
 
 // ── Los topes ────────────────────────────────────────────────────────────────
 //
@@ -53,7 +53,7 @@ export function pendientesDeEtiquetas(nombres, registro) {
  *     Last.fm (`toptags['@attr'].artist`) para que la regla del autocorrect valga igual que en
  *     `#generos`;
  *   · un 29, un 5xx, un 429, un corte o cualquier temporal NO se guardan nunca (`noContesto`);
- *   · un 10 o un 26 (la key) paran todo (`motivo: 'key'`).
+ *   · un 10, un 26 (la key) o un 33 (pide cuenta Pro) paran todo (`motivo: 'key'`).
  * Lo que ya llegó se guarda ANTES de mirar si hay que seguir: salir de la ruta o «Parar» no pierden
  * una respuesta que ya está en la mano.
  *
@@ -150,13 +150,16 @@ export function agruparPorEstilo(nombres, registro, noContesto = new Set()) {
   return { estilos, cuentas, porArtista };
 }
 
-/** La línea de lo que no entró, solo con las partes que no son cero ('' si todo entró). */
-export function textoSinEstilo(c) {
+/**
+ * La línea de lo que no entró, solo con las partes que no son cero ('' si todo entró). `paraste: false`
+ * (v=399, tanda 167): los que faltan no se pidieron porque Last.fm pide Pro, no porque pararas.
+ */
+export function textoSinEstilo(c, { paraste = true } = {}) {
   const partes = [];
   if (c.sinGenero) partes.push(`${c.sinGenero} sin etiquetas de género`);
   if (c.noTiene) partes.push(`${c.noTiene} que Last.fm no tiene`);
   if (c.sinBuscarFallo) partes.push(`${c.sinBuscarFallo} sin buscar (Last.fm no contestó)`);
-  if (c.sinBuscarResto) partes.push(`${c.sinBuscarResto} sin buscar (paraste antes de llegar)`);
+  if (c.sinBuscarResto) partes.push(`${c.sinBuscarResto} sin buscar${paraste ? ' (paraste antes de llegar)' : ''}`);
   const n = c.sinGenero + c.noTiene + c.sinBuscarFallo + c.sinBuscarResto;
   const frases = [];
   if (n) frases.push(`${n} sin estilo: ${partes.join(', ')}.`);
@@ -165,6 +168,7 @@ export function textoSinEstilo(c) {
 }
 
 export const TEXTO_SIN_ESTILOS = 'Tus recomendados no comparten ningún estilo.';
+export const TEXTO_SIN_ESTILOS_GUARDADOS = 'Con las etiquetas que ya tienes guardadas no sale ningún estilo.';
 
 // ── La lista de un estilo ────────────────────────────────────────────────────
 
@@ -189,13 +193,13 @@ export const TITULO_COSTE = 'La búsqueda de Spotify tiene su propia cuota y la 
   + `Por eso cada lista se queda en ${ARTISTAS_POR_ESTILO} artistas y en «temas por artista + ${BUSQUEDAS_DE_MAS}» búsquedas por artista.`;
 
 /**
- * Arma la lista. Por artista: sus top tracks de Last.fm (1 llamada) y se resuelven EN ORDEN hasta
+ * Arma la lista. Por artista: sus top tracks de Deezer (1 llamada) y se resuelven EN ORDEN hasta
  * juntar `temas` temas nuevos (encontrados y que no estén en tus me gusta), o agotar los candidatos,
  * o gastar `temas + 3` búsquedas en ese artista.
  *   · Si `resolver` dice `error` (Spotify no contestó, no «sin match»): se para TODA la lista ahí,
  *     ni una búsqueda más, y se queda lo encontrado (`corte.tipo = 'error'`).
  *   · Si `seguir()` da false (salir de la ruta o «Parar»): igual, `corte.tipo = 'parado'`.
- *   · Si `topTracks` de un artista tira: ese artista queda con `lastfmFallo` y se sigue (no gasta
+ *   · Si `topTracks` de un artista tira: ese artista queda con `topFallo` y se sigue (no gasta
  *     cuota de Spotify).
  *
  * @param {object}   o
@@ -217,13 +221,13 @@ export async function armarLista({ plan, topTracks, resolver, enMeGusta, seguir 
   fuera: for (; i < plan.artistas.length; i++) {
     const nombre = plan.artistas[i];
     if (!seguir()) { corte = { tipo: 'parado' }; break; }
-    const a = { nombre, temas: [], sinMatch: 0, yaGusta: 0, repetidos: 0, candidatos: 0, busquedas: 0, lastfmFallo: null, cortado: false, agotados: false, tope: false };
+    const a = { nombre, temas: [], sinMatch: 0, yaGusta: 0, repetidos: 0, candidatos: 0, busquedas: 0, topFallo: null, cortado: false, agotados: false, tope: false };
     artistas.push(a);
     let candidatos;
     try {
       candidatos = await topTracks(nombre);
     } catch (e) {
-      a.lastfmFallo = e;
+      a.topFallo = e;
       continue;
     }
     if (!seguir()) { a.cortado = true; corte = { tipo: 'parado' }; break; }
@@ -261,14 +265,14 @@ const plural = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
 
 /** La línea de la cabecera de un artista: «8 de 12: 3 sin match en Spotify, 2 ya en tus me gusta.» */
 export function textoCabecera(a, plan) {
-  if (a.lastfmFallo) return 'Last.fm no contestó: este artista no tiene temas en la lista.';
+  if (a.topFallo) return 'Deezer no contestó: este artista no tiene temas en la lista.';
   const partes = [];
   if (a.sinMatch) partes.push(`${a.sinMatch} sin match en Spotify`);
   if (a.yaGusta) partes.push(`${a.yaGusta} ya en tus me gusta`);
   if (a.repetidos) partes.push(plural(a.repetidos, 'repetido', 'repetidos'));
   if (a.temas.length < plan.temas) {
     if (a.cortado) partes.push('la búsqueda se cortó aquí');
-    else if (a.agotados) partes.push(a.candidatos ? `Last.fm solo tiene ${plural(a.candidatos, 'tema', 'temas')}` : 'Last.fm no tiene temas suyos');
+    else if (a.agotados) partes.push(a.candidatos ? `Deezer solo tiene ${plural(a.candidatos, 'tema', 'temas')}` : 'Deezer no tiene temas suyos');
     else if (a.tope) partes.push(`se llegó al tope de ${plan.topePorArtista} búsquedas`);
   }
   return `${a.temas.length} de ${plan.temas}${partes.length ? `: ${partes.join(', ')}` : ''}.`;
@@ -284,9 +288,9 @@ export function textoCorte(corte) {
 
 export const textoSinBuscar = (nombres) => `Sin buscar: ${nombres.join(', ')}.`;
 // v=378 (tanda 141): el camino de UN artista, cuando Spotify deja de contestar. Los nombres son los temas que
-// quedaron sin resolver (el que falló y los que no se llegaron a buscar), en el orden de Last.fm. La misma forma
+// quedaron sin resolver (el que falló y los que no se llegaron a buscar), en el orden de Deezer. La misma forma
 // que `textoSinBuscar`, a propósito: no se inventa otra regla de listas.
 export const textoSinResolver = (nombres) => `Sin resolver: ${nombres.join(', ')}.`;
 
 export const nombreSugerido = (estilo) => `Recomendados: ${estilo}`;
-export const descripcionPlaylist = (estilo) => `Recomendado desde tus scrobbles · ${estilo}`;
+export const descripcionPlaylist = (estilo) => `Recomendado desde lo que más escuchas · ${estilo}`;

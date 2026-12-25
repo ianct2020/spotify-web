@@ -1,8 +1,8 @@
-import { idbGetCached, idbSetCached } from '../idb.js?v=398';
-import { prefKey, migratePrefKey } from '../storage.js?v=398';
+import { idbGetCached, idbSetCached } from '../idb.js?v=399';
+import { prefKey, migratePrefKey } from '../storage.js?v=399';
 // `normName` era idéntica a los `norm` de itunes.js y preview-providers.js.
 // Desde el paso 1 del plan de normalizadores las tres son una sola.
-import { normProveedor as normName } from '../util/texto.js?v=398';
+import { normProveedor as normName } from '../util/texto.js?v=399';
 
 const STATSFM_USER_STORAGE = 'statsfm_username';
 const BASE = 'https://api.stats.fm/api/v1';

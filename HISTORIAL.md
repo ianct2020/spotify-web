@@ -1,5 +1,32 @@
 # spotify-web — Notas técnicas
 
+## Similares y recomendaciones sin Last.fm (tanda 167, v=399)
+
+Desde el 1/12/2026 Last.fm contesta `{"error": 33}` (403): pide que el dueño de la clave tenga una cuenta Pro. Ian no la paga. Se cayeron `#similar`,
+`#recs`, `#rabbit` y buscar etiquetas nuevas. Los parecidos y los temas salen ahora de **Deezer** (sin clave) y los artistas más escuchados, de
+**Spotify** (`/me/top/artists`, 6 meses). `#similar` y `#recs` ya no piden clave ni usuario.
+
+- **`api/deezer.js`**: `/search/artist`, `/artist/{id}/related` y `/artist/{id}/top`, por JSONP (Deezer no manda CORS). El JSONP es el que ya usaban los
+  previews, mudado ahí; los previews no pasan por el ritmo. 150 ms como mínimo entre comienzos; el error 4 (cuota) espera 5 s y reintenta una vez.
+- 🔴 **Lo de Deezer no se guarda en disco**: ni parecidos, ni temas, ni ids. El id de cada artista se recuerda solo hasta recargar. (La caché de
+  direcciones de previews es de antes y no se tocó.)
+- 🔴 **Los homónimos**: `buscarArtista()` compara el nombre y, si hay varios iguales, elige al de más seguidores. Nunca «el primero». Ninguno igual es
+  «Deezer no encuentra a…». Los parecidos ya traen su id, así que sus temas no lo vuelven a buscar.
+- 🔴 **Un fallo no es «no tiene»**: tira, no se recuerda y se dice («Deezer no ha contestado»), con el crudo en `console.warn`. En `#recs`, si no contestó
+  por algunos, la lista sale con «Deezer no ha contestado por 3 de tus 30 artistas»; con 3 seguidos para; si no contestó por nadie, no hay lista.
+- **El orden de `#recs`** (`util/recs-similares.js`): cuántos de los tuyos lo tienen entre sus parecidos y, a igualdad, la suma de (31 − puesto del
+  tuyo) × (21 − puesto del parecido). Deezer da un orden y ningún porcentaje: por eso `#similar` dice «Parecido n.º 3».
+- **El 33 en lo que sigue en Last.fm** (`CODIGO_PRO`, `TEXTO_PRO` en `api/lastfm.js`): se corta en el primer pedido y no se guarda. «Agrupar por estilo»
+  agrupa con lo guardado; `#generos` dice que lo buscado sigue ahí; «Analizar» de `#genre` no dice «Listo» y nombra Stats.fm y MusicBrainz; `#rabbit`
+  manda a `#similar` y a `#genre`. Las etiquetas guardadas, la clave y el usuario no se borraron.
+- Al salir a mitad de «Generar», el artista en curso termina sus dos pedidos y ahí para; no se escribe nada en la vista nueva.
+
+**Queda para la 168**: etiquetas nuevas desde MusicBrainz y `#rabbit` con otra fuente. **No medido**: cuánto tarda «Generar» de verdad (9 s como mínimo, por
+el ritmo) y si las recomendaciones le gustan a Ian.
+
+Guardas (contra 971085da): `tests/deezer.test.mjs` (26 rojos de 27), `tests/lastfm-pro.test.mjs` (15 de 23), `tests/recs-deezer.test.mjs` (18 de 19) y los bancos
+`sin-lastfm` (nuevo, rojo en A), `recs-estilo` y `ocultar-artista`, 5 de 5 cada uno: con 0 rojas en 5, la tasa de fallo puede ser hasta 3/5.
+
 ## 🧹 Limpiar biblioteca (tanda 162, v=398)
 
 Un botón en `#listened`, al lado de «📚 Por escuchar», que saca de tus **álbumes guardados** los que ya escuchaste y en los que ya diste me gusta. Enseña
@@ -6843,16 +6870,18 @@ fila sobrevivió así desde que se armó la tabla.
 | `#genre` | **1 `/me`** (+1 del arranque = **2**) | ídem | `renderStartScreen()` → `cargarEtiquetas(await getCurrentUserId())` (v=312: las etiquetas viven en IndexedDB por usuario) | **fijo** | **medida en el banco el 2026-10-16** (`tests/banco/generos-cache.html`, Spotify, Last.fm, MusicBrainz y stats.fm simulados): abrir = 2 `GET /me` (el del arranque y el de la vista) y nada más; contra el `src/` de v=311, 1. **0** a los tres terceros. En vivo, no |
 | ↳ lo que decía antes: **0/0**, «confirmada el 2026-10-08: su `getCurrentUserId()` está en `handleExport()` (`:252`), que cuelga de un botón» | | | era cierto hasta v=311 | | |
 | **Descubrir** | | | | | |
-| `#similar` | **0** | **0** | — (la búsqueda es un acto explícito) | — | ✅ **confirmada el 2026-10-08**: `artistasOcultos.ready()` está en `pickSourceArtist` (`:177`, declarada en `:161`), que cuelga de un clic — no de `render()` |
+| `#similar` | **0** | **0** | — (la búsqueda es un acto explícito) | — | ✅ **confirmada el 2026-10-08**: `artistasOcultos.ready()` está en `pickSourceArtist` (`:177`, declarada en `:161`), que cuelga de un clic — no de `render()` · **medida en el banco el 2026-12-24** (`sin-lastfm`, puerta A): 0 a Spotify, 0 a Deezer y 0 a Last.fm |
+| ↳ **al elegir un artista** (v=399) | 1 `/search?type=artist` por búsqueda escrita, más el `ready()` de los ocultos | — | Deezer: **2** (`/search/artist` y `/artist/{id}/related`) | fijo | **medida en el banco el 2026-12-24** (`sin-lastfm`, puerta B) |
+| ↳ **al tocar un parecido** (v=399) | hasta 20 `/search` | — | Deezer: **1** (`/artist/{id}/top`, con el id que ya vino) y un `/search?type=track` por tema | temas que da Deezer (tope 20) | **medida en el banco el 2026-12-24** (puerta B): 1 a Deezer |
 | ↳ y SIGUE en 0 con ocultar artistas (v=276) | **0** | **0** | el `ready()` del almacén de artistas va dentro de `pickSourceArtist`, no de `render()` | — | leída del código |
 | `#rabbit` | **0** | **0** | — | — | leída del código · **`/me` repasado el 2026-10-08**: su `render()` no llega a `getCurrentUserId()` |
 | `#recs` | **0** | **0** | — | — | ✅ **confirmada el 2026-10-08**: `hiddenArtists.ready()` está en `run()` (`:265`, declarada en `:187`), que cuelga de `#recs-run-btn` · **re-medida en el banco el 2026-11-15** (`tests/banco/recs-estilo.html`, puerta A): 0 a Spotify y 0 a Last.fm en 5 s de reloj, igual con ce8098a (v=368) que con v=369 |
-| ↳ **«Generar recomendaciones»** | 1 `/me/tracks` + 1 `/me` + 1 `/me/playlists` con 3 me gusta inventados · **Last.fm: 1 `user.gettopartists` + 1 `artist.getsimilar` por top artista** | — | `getAllLikedTracks()` (págs. de `/me/tracks`, `ceil(L/50)` con la caché fría), el `ready()` de los ocultos y los similares de Last.fm | nº de me gusta y de top artistas (30) | **medida en el banco el 2026-11-15** con 3 top artistas: la misma en ce8098a y en v=369 (no cambió) |
-| ↳ **«Agrupar por estilo»** (v=369) | **0 a Spotify** (más el `/me` de `getCurrentUserId()` si nadie lo pagó en esa carga: en el banco ya estaba pagado) · **Last.fm: k `artist.gettoptags`**, de a una y a 1 s como mínimo | **0** la segunda vez (salvo los que Last.fm no contestó, si se vuelve a apretar) | `cargarEtiquetas()` + `artist.gettoptags` de los no buscados | **k** = los de los 50 a la vista que `yaBuscado` no da por buscados | **medida en el banco el 2026-11-15**: 10, después 2 (los dos que dieron 29 y 503) y después 0 · con otra pestaña buscando géneros: **0 a Last.fm** (v=380), **medida en el banco el 2026-11-28** (`recs-estilo`, puerta K: 0 `artist.gettoptags` en 10 s de reloj); y con el candado, lo que otra pestaña ya buscó no se pide (k = los que ninguna de las dos buscó) |
+| ↳ **«Generar recomendaciones»** | **1 `/me/top/artists`** (v=399) + 1 `/me/tracks` + 1 `/me` + 1 `/me/playlists` con 3 me gusta inventados · **Deezer: 2 por artista, hasta 60** · Last.fm: 0 (hasta v=398, 1 `user.gettopartists` + 1 `artist.getsimilar` por artista) | — | `getMyTop()`, `getAllLikedTracks()` (págs. de `/me/tracks`, `ceil(L/50)` con la caché fría), el `ready()` de los ocultos y los parecidos de Deezer | nº de me gusta y de top artistas (30) | **medida en el banco el 2026-11-15** con 3 top artistas: la misma en ce8098a y en v=369 · con v=399, **medida en el banco el 2026-12-24**: 6 a Deezer con 3 artistas |
+| ↳ **«Agrupar por estilo»** (v=369) | **0 a Spotify** (más el `/me` de `getCurrentUserId()` si nadie lo pagó en esa carga: en el banco ya estaba pagado) · **Last.fm: k `artist.gettoptags`**, de a una y a 1 s como mínimo | **0** la segunda vez (salvo los que Last.fm no contestó, si se vuelve a apretar) | `cargarEtiquetas()` + `artist.gettoptags` de los no buscados | **k** = los de los 50 a la vista que `yaBuscado` no da por buscados | **medida en el banco el 2026-11-15**: 10, después 2 (los dos que dieron 29 y 503) y después 0 · con otra pestaña buscando géneros: **0 a Last.fm** (v=380), **medida en el banco el 2026-11-28** (`recs-estilo`, puerta K: 0 `artist.gettoptags` en 10 s de reloj); y con el candado, lo que otra pestaña ya buscó no se pide (k = los que ninguna de las dos buscó) · con el error 33 (v=399), **1** y para, **medida en el banco el 2026-12-24** (`sin-lastfm`, puerta F) |
 | ↳ elegir un estilo, el selector «Temas por artista», «Volver» y «Volver a los estilos» (v=369) | **0** | **0** | ninguno | — | **medida en el banco el 2026-11-15** |
-| ↳ **«Armar la lista»** (v=369) | **hasta artistas × (temas + 3)** `/search` (**108** con 6 × 15), sin reintentos · **Last.fm: hasta 6 `artist.gettoptracks`** | — | `/search?type=track&limit=5` por tema; para en el primer error | artistas del estilo (tope 6) y temas por artista (10 a 15) | **medida en el banco el 2026-11-15**: 31 `/search` + 4 `gettoptracks` con 4 artistas × 10 (tope 52); con un 429 en la 20.ª, 20 y 0 después |
+| ↳ **«Armar la lista»** (v=369) | **hasta artistas × (temas + 3)** `/search` (**108** con 6 × 15), sin reintentos · **Deezer: hasta 6 `/artist/{id}/top`** (v=399; antes, `artist.gettoptracks` de Last.fm) | — | `/search?type=track&limit=5` por tema; para en el primer error | artistas del estilo (tope 6) y temas por artista (10 a 15) | **medida en el banco el 2026-11-15**: 31 `/search` + 4 `gettoptracks` con 4 artistas × 10 (tope 52); con un 429 en la 20.ª, 20 y 0 después |
 | ↳ **«Crear playlist»** de un estilo (v=369) | **1 + ceil(n/100)** POST | — | `POST /me/playlists` + `POST /playlists/{id}/items` de a 100 | **n** = temas tildados | **medida en el banco el 2026-11-15**: 2 con 23 tildados, con exactamente esas 23 uris |
-| ↳ **al tocar un artista** (v=378): 1 `artist.gettoptracks` + hasta 30 `/search`, y con un error, **ninguna más después de él** | — | — | `artist.gettoptracks` (limit 30) y `/search?type=track&limit=5` por tema, con los reintentos de siempre de `spotifyFetch` | temas que da Last.fm (tope 30) | **medida en el banco el 2026-11-28** (`recs-estilo`, puerta J, datos inventados): sin errores, 20 `/search` con 20 temas; con un 429 en la 2.ª, 2 `/search` y 0 en los 10 s siguientes. El `gettoptracks`, leído del código (la puerta J no lo cuenta). Hasta v=377, después del 429 las búsquedas siguientes las cortaba la pausa sin salir a la red: también 0 a la red, pero se pintaban como «sin match» |
+| ↳ **al tocar un artista** (v=378; v=399): 1 `/artist/{id}/top` de Deezer (hasta v=398, `artist.gettoptracks`) + hasta 30 `/search`, y con un error, **ninguna más después de él** | — | — | `artist.gettoptracks` (limit 30) y `/search?type=track&limit=5` por tema, con los reintentos de siempre de `spotifyFetch` | temas que da Last.fm (tope 30) | **medida en el banco el 2026-11-28** (`recs-estilo`, puerta J, datos inventados): sin errores, 20 `/search` con 20 temas; con un 429 en la 2.ª, 2 `/search` y 0 en los 10 s siguientes. El `gettoptracks`, leído del código (la puerta J no lo cuenta). Hasta v=377, después del 429 las búsquedas siguientes las cortaba la pausa sin salir a la red: también 0 a la red, pero se pintaban como «sin match» |
 | `#discover-artists` | **32 + 2 + ceil(Hd/100)** = **43** | ídem que el frío menos «w three» | «w three» **+ la playlist de ocultos («descubrir»)** | pistas de «w three» **y nº de ocultos** | leída del código · **`/me` repasado el 2026-10-08**: `hiddenAlbums.ready()` (`:314`) SÍ está en el camino de `render()` (`:202`) y paga **1 `/me` propio**, ya contado en el «+2»; `artistasOcultos.ready()` (`:386`) reusa el memo y suma 0 |
 | ↳ **+2 desde v=276** (ocultar artistas) → **45** | **45** | ídem | **+ la playlist de ocultos («recomendados»)**: `1 /playlists/{id}` + `ceil(Ha/100)` | nº de artistas ocultos (**12** el 06/10) | leída del código |
 | ↳ 🟩 **los ocultos, medidos (v=299)**: frío **15**, caliente **3** (v=298: 15 y **13**) | **3** | **15** | frío: 1 `/me` + 1 `/playlists/{desc}` + **9** págs. + 1 `/playlists/{art}` + **1** pág. + `/me/albums` + `/me/playlists`. Caliente: 1 `/me` + los dos `GET /playlists/{id}`, **0** págs. | si la playlist cambió (snapshot nuevo) o el caché venció (24 h), esa playlist se baja entera | **medida en el banco el 2026-10-13** (`tests/banco/ocultos-cache.html`, Spotify simulada con **900 + 12** ocultos, ids guardados; el «antes» es el mismo banco contra el `src/` de v=298). **Sin «w three»** (no configurada en el banco): sus `1 + ceil(W/100)` van aparte y no cambiaron. Sin el `/me` del arranque |
@@ -7215,9 +7244,9 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#search` | — | caché de likes | cartel: «No hay likes cacheados» + link al Dashboard | leída del código |
 | `#byartist` | — | caché de likes | cartel con botón de carga | leída del código |
 | `#genre` | — | caché de likes · stats.fm opcional | cartel | leída del código |
-| `#similar` | — | **API key de Last.fm** | pide la key en un input | leída del código |
-| `#rabbit` | — | **API key de Last.fm** | pide la key | leída del código |
-| `#recs` | — | **API key de Last.fm** + caché de likes | pide la key | leída del código |
+| `#similar` | — | **nada** (v=399: Spotify para buscar y Deezer, sin clave) | funciona | medida en el banco `sin-lastfm` |
+| `#rabbit` | — | **Last.fm con cuenta Pro** (error 33 desde el 1/12/2026) | con la key del código, dice que Last.fm ya no da estos datos gratis y manda a `#similar` y `#genre` (v=399) | medida en el banco `sin-lastfm` |
+| `#recs` | — | **sus me gusta** (v=399: ya no pide clave ni usuario de Last.fm) | funciona, con sus artistas más escuchados en Spotify; «Agrupar por estilo», solo con etiquetas ya guardadas | medida en el banco `sin-lastfm` |
 | `#discover-artists` | — | base de discografías (escaneo propio) | pinta vacío + «Elegir más artistas…» | leída del código |
 | `#new-releases` | — | base de discografías | ídem | leída del código |
 | `#follow-artists` | — | base + caché de likes + scope `user-follow-modify` | «No hay discografías guardadas en este navegador» | leída del código |
@@ -7265,7 +7294,7 @@ esta tanda es un censo.
 - **4 se abren con BYOH**: `#wrapped`, `#records`, `#zeroplays`, `#skips`
   — y `#wrapped` da algo (`renderLite`, 2 × `/me/top`) incluso sin nada.
 - **2 NO se abren con nada**: `#covers` y `#wthree`, por el candado de arriba.
-- **3 esperan una key de Last.fm** (`#similar`, `#rabbit`, `#recs`), gratis y ajena a Spotify.
+- **1 espera una cuenta Pro de Last.fm**: `#rabbit`. `#similar` y `#recs` ya no piden nada (v=399).
 - **1 espera que elija una playlist**: `#listened`.
 - **3 esperan que escanee artistas** (`#discover-artists`, `#new-releases`,
   `#follow-artists`), que es lo único que le cuesta cuota de verdad.

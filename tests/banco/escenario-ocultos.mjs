@@ -16,6 +16,7 @@
 // para los dos bancos de una vez.
 
 import { instalarRedSimulada, crearLikes, ARTISTAS, anclar } from './simulado.mjs';
+import { instalarDeezer, crearCatalogo } from './deezer-simulado.mjs';
 
 /**
  * Monta la Spotify simulada y siembra lo que las vistas leen de disco.
@@ -80,18 +81,11 @@ sim.ruta('GET', /^\/search/, ({ url }) => {
   }
   return { tracks: { items: t ? [t] : [], total: t ? 1 : 0, next: null } };
 });
-// Last.fm, declarado como doble externo (ver simulado.mjs): #similar no toca la red.
-sim.rutaExterna(/ws\.audioscrobbler\.com/, ({ url }) => {
-  const metodo = new URL(url).searchParams.get('method');
-  if (metodo === 'artist.getsimilar') {
-    return { similarartists: { artist: ARTISTAS.slice(1).map((a, i) => ({ name: a.name, match: String(0.9 - i * 0.1), image: [] })) } };
-  }
-  if (metodo === 'artist.gettoptracks') {
-    const art = new URL(url).searchParams.get('artist');
-    return { toptracks: { track: [{ name: `Tema 1 de ${art.slice(-1)}`, artist: { name: art }, playcount: '100' }] } };
-  }
-  return {};
-});
+// T167 (v=399): los parecidos y los temas de #similar salen de Deezer, que va por `<script>` (ver `deezer-simulado.mjs`).
+instalarDeezer(crearCatalogo({
+  parecidos: { [ARTISTAS[0].name]: ARTISTAS.slice(1).map((a) => a.name) },
+  temas: Object.fromEntries(ARTISTAS.map((a) => [a.name, [`Tema 1 de ${a.name.slice(-1)}`]])),
+}).responder);
 
 // ── Sembrar lo que las vistas leen de disco ─────────────────────────────────
 const { prefKey } = await import('/js/storage.js');

@@ -52,7 +52,10 @@ export const PREFIJO_RITMO = 'generos_ritmo_v1_';
 export const claveRitmo = (uid) => `${PREFIJO_RITMO}${uid}`;
 
 const CODIGO_NO_ENCONTRADO = 6;
-const CODIGOS_KEY = [10, 26];
+// v=399 (tanda 167): el 33 es de la clave, no del artista ni pasajero: Last.fm pide una cuenta Pro desde el
+// 1/12/2026. Para en el primero y no se guarda nada. Hasta v=398 caía en `del-artista` y se seguía preguntando.
+export const CODIGO_PRO = 33;
+const CODIGOS_KEY = [10, 26, CODIGO_PRO];
 const CODIGOS_REINTENTAR = [8, 11, 16, 29];
 
 /** La consulta de `getArtistTopTags` (`api/lastfm.js`), la misma: `artist.gettoptags` + `autocorrect=1`. */

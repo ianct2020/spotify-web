@@ -1,0 +1,265 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco sin-lastfm — similares y recomendaciones con Deezer, y el error 33 de Last.fm</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (v=399, tanda 167) ─────────────────────────────────
+//
+// La app ENTERA (`recs-estilo-caso.html`, uno por iframe) contra la Spotify, el Deezer y el Last.fm simulados de
+// `recs-estilo-datos.mjs`. TODO INVENTADO y nada sale a la red.
+//
+//   A. abrir `#similar` y `#recs`: 0 a Deezer, 0 a Last.fm y 0 a Spotify;
+//   B. `#similar` entero: buscar, los parecidos en su orden, los temas de uno (sin volver a buscarlo) y «Crear playlist»;
+//   C. los tres casos: Deezer no lo encuentra, no tiene parecidos, y no contestó (con «Reintentar», que anda);
+//   D. salir a mitad de «Generar»: ningún artista más, 0 escrituras en la vista nueva y 0 errores;
+//   E. `#recs` con uno que no contesta (se dice y la lista sale), y con todos (se dice y no hay lista);
+//   F. el 33 de Last.fm: «Agrupar por estilo» agrupa con lo guardado, `#rabbit` y `#genre` lo dicen; 1 pedido cada uno;
+//   G. los textos nuevos: contraste ≥ 4,5 en los cuatro presets y sin desborde a 1366×591 y a 390×844.
+// (De «Generar» a «Crear playlist» en `#recs`, con sus costos: banco `recs-estilo`.)
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { UID, RECOMENDADOS, SIMILARES, crearLastfm, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
+
+const FRASE = 'Last.fm ya no da estos datos gratis: desde diciembre de 2026 pide una cuenta Pro.';
+const NO_CONTESTA = 'Deezer no ha contestado. Vuelve a intentarlo.';
+const VUELTAS = 60000;
+const lf = window.__lf = crearLastfm();
+const datos = {};
+const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
+const progreso = (t) => { document.getElementById('progreso').textContent = `${t} · ${Math.round(performance.now())} ms`; };
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const texto = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+const espera = (cond, que) => esperarReal(cond, { que, vueltas: VUELTAS });
+const reloj = (ms, que) => { const t0 = performance.now(); return espera(() => performance.now() - t0 > ms, que); };
+const reg = (f) => win(f).__sim.reg;
+const irA = async (f, hash, cond) => { win(f).location.hash = hash; await espera(cond, hash); };
+const metodos = (desde = 0) => lf.log.slice(desde).map((e) => e.metodo);
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+async function abrir(nombre, ancho = 1366, alto = 591) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/recs-estilo-caso.html?marco=${nombre}`;
+  document.getElementById('marcos').appendChild(f);
+  await espera(() => win(f)?.__listo, `que arranque ${nombre}`);
+  return f;
+}
+// 0 errores, 0 rutas sin simular, 0 hosts externos; y se cierra.
+function cerrar(f, que) {
+  const r = reg(f), e = win(f).__errores;
+  afirmar(!e.length && !r.desconocidas.length && !r.externas.length, `${que}: 0 errores y nada sin simular (${[...e, ...r.desconocidas, ...r.externas].join(' | ')})`);
+  f.remove();
+}
+async function buscarSimilar(f, nombre, cond) {
+  const inp = $(f, '#similar-search-input');
+  inp.value = nombre;
+  inp.dispatchEvent(new (win(f).Event)('input'));
+  await espera(() => $(f, `.similar-search-item[data-name="${nombre}"]`), `${nombre} en el buscador`);
+  $(f, '.similar-search-item').click();
+  await espera(cond, `#similar con ${nombre}`);
+}
+const tarjetas = (f) => $$(f, '.art-card-pick .smart-card-title').map(texto);
+async function generar(f, cond) {
+  await irA(f, '#recs', () => $(f, '#recs-run-btn'));
+  $(f, '#recs-run-btn').click();
+  await espera(cond, 'que termine «Generar»');
+}
+
+// El contraste (la cuenta de WCAG), con el fondo compuesto capa por capa (la del banco `recs-estilo`).
+const colorDe = (css) => {
+  let m = String(css).match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+  if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+  m = String(css).match(/rgba?\(([^)]+)\)/);
+  const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+  return [p[0], p[1], p[2], p[3] ?? 1];
+};
+const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+const sobre = (x, y) => [0, 1, 2].map((i) => x[i] * x[3] + y[i] * (1 - x[3])).concat(1);
+function contraste(f, el) {
+  const capas = []; let opacidad = 1, opaco = false;
+  for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+    const cs = win(f).getComputedStyle(n);
+    opacidad *= +cs.opacity;
+    const c = colorDe(cs.backgroundColor);
+    if (c[3] > 0 && !opaco) { capas.push(c); opaco = c[3] >= 1; }
+  }
+  afirmar(opaco, 'G: hay un fondo opaco detrás del texto');
+  let fondo = capas.pop();
+  while (capas.length) fondo = sobre(capas.pop(), fondo);
+  const t = colorDe(win(f).getComputedStyle(el).color);
+  const a = lum(sobre([t[0], t[1], t[2], t[3] * opacidad], fondo)), b = lum(fondo);
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+// Mide lo que está en pantalla: el peor contraste de esos textos en los cuatro presets, y el desborde en los dos anchos.
+datos.contraste = {}; datos.desborde = {};
+async function medir(f, que, selectores) {
+  const els = selectores.map((s) => { const el = $(f, s); afirmar(el && texto(el), `G: ${que}: está «${s}»`); return el; });
+  let peor = Infinity;
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    await win(f).__preset(id);
+    f.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* infinitas */ } });
+    for (const el of els) {
+      const r = contraste(f, el);
+      afirmar(r >= 4.5, `G: ${que}, «${texto(el).slice(0, 40)}» en ${id}: ${r.toFixed(2)}:1 (≥ 4,5)`);
+      peor = Math.min(peor, r);
+    }
+  }
+  await win(f).__preset('violeta');
+  datos.contraste[que] = +peor.toFixed(2);
+  datos.desborde[que] = [];
+  for (const [w, h] of [[390, 844], [1366, 591]]) {
+    f.width = w; f.height = h;
+    await reloj(300, 'que se acomode');
+    const d = f.contentDocument.scrollingElement, sobra = d.scrollWidth - d.clientWidth;
+    datos.desborde[que].push(sobra);
+    afirmar(sobra <= 0, `G: ${que} no desborda a ${w}×${h} (${sobra})`);
+  }
+}
+
+try {
+  await sembrarEtiquetas(anclar, UID);
+  localStorage.setItem('fonoteca_last_user_id', UID);
+  const { idbGet, idbSet } = await import('/js/idb.js');
+  const G = await import('/js/util/generos-artista.js');
+  const guardado = async (n) => JSON.stringify(await anclar(idbGet(G.claveGeneros(UID, n.toLowerCase()))));
+  const sembrado = await guardado('Niebla Guardada');
+  // Otro artista ya buscado, con el mismo estilo: con el 33 tiene que salir «niebla pop» de los dos.
+  await anclar(idbSet(G.claveGeneros(UID, 'vals aparte'), JSON.parse(sembrado.replaceAll('Niebla Guardada', 'Vals Aparte').replaceAll('niebla guardada', 'vals aparte'))));
+
+  progreso('A: abrir no cuesta');
+  let f = await abrir('A');
+  const sp0 = reg(f).llamadas.length;
+  await irA(f, '#recs', () => $(f, '#recs-run-btn'));
+  await reloj(2000, 'quieto en #recs');
+  await irA(f, '#similar', () => $(f, '#similar-search-input'));
+  await reloj(2000, 'quieto en #similar');
+  datos.abrir = [lf.log.length, reg(f).llamadas.length - sp0];
+  afirmar(igual(datos.abrir, [0, 0]), `A: abrir #recs y #similar cuesta 0 (Deezer y Last.fm ${datos.abrir[0]}, Spotify ${datos.abrir[1]})`);
+
+  progreso('B: #similar entero');
+  await buscarSimilar(f, 'Fuente Uno', () => tarjetas(f).length);
+  afirmar(igual(tarjetas(f), SIMILARES['Fuente Uno'].map(([n]) => n)), `B: los parecidos, en el orden de Deezer (${tarjetas(f).join(', ')})`);
+  afirmar(igual($$(f, '.art-card-footer .smart-card-meta').slice(0, 2).map(texto), ['Parecido n.º 1', 'Parecido n.º 2']), 'B: cada uno con su puesto');
+  afirmar(igual(metodos(), ['deezer.buscar', 'deezer.related']), `B: 2 pedidos a Deezer (${metodos()})`);
+  await medir(f, 'los parecidos', ['.art-card-footer .smart-card-meta', '.art-card-pick .smart-card-title', '.similar-grid-head > div']);
+  $$(f, '.art-card-pick')[2].click();   // Doble Bruma: 6 temas, todos en Spotify
+  await espera(() => $(f, '.similar-track-check'), 'los temas');
+  afirmar(igual(metodos(2), ['deezer.top']), `B: sus temas, sin volver a buscarlo (${metodos(2)})`);
+  const uris = $$(f, '.similar-track-check').map((c) => c.dataset.uri);
+  afirmar(uris.length === 6, `B: los 6 temas, tildados (${uris.length})`);
+  $(f, '#similar-create-btn').click();
+  await espera(() => $(f, '#playlist-name-input'), 'el nombre de la playlist');
+  $(f, '#modal-confirm').click();
+  await espera(() => reg(f).escrituras.length >= 2 && !$(f, '#playlist-name-input'), 'que se cree');
+  const esc = reg(f).escrituras;
+  datos.playlist = `${esc.map((e) => e.ruta.split('?')[0]).join(' + ')}: «${esc[0].cuerpo.name}» · «${esc[0].cuerpo.description}»`;
+  afirmar(esc.length === 2 && igual([...esc[1].cuerpo.uris].sort(), [...uris].sort()) && !/last\.?fm/i.test(datos.playlist), `B: 2 POST con esas uris, y sin nombrar a Last.fm (${datos.playlist})`);
+  cerrar(f, 'A y B');
+
+  progreso('C: los tres casos de #similar');
+  f = await abrir('C');
+  await irA(f, '#similar', () => $(f, '#similar-search-input'));
+  await buscarSimilar(f, 'Nadie Lo Tiene', () => $(f, '#similar-panel .card'));
+  datos.casos = [texto($(f, '#similar-panel'))];
+  await medir(f, 'no lo encuentra', ['#similar-panel .card p']);
+  await buscarSimilar(f, 'Sin Parecidos', () => /artistas parecidos a/.test(texto($(f, '#similar-panel .card'))));
+  datos.casos.push(texto($(f, '#similar-panel')));
+  lf.caidos.add('Fuente Dos');
+  await buscarSimilar(f, 'Fuente Dos', () => $(f, '[data-similar-fallo]'));
+  datos.casos.push(texto($(f, '#similar-panel')));
+  afirmar(igual(datos.casos, ['Deezer no encuentra a «Nadie Lo Tiene».', 'Deezer no tiene artistas parecidos a «Sin Parecidos».', `${NO_CONTESTA} Reintentar`]), `C: cada caso con su frase (${datos.casos.join(' | ')})`);
+  afirmar(win(f).__avisos.some((a) => /\[similar\].*deezer script error/i.test(a)), `C: el crudo, en la consola (${win(f).__avisos.join(' | ')})`);
+  await medir(f, 'no contestó', ['[data-similar-fallo] p', '#similar-retry-btn']);
+  lf.caidos.clear();
+  $(f, '#similar-retry-btn').click();
+  await espera(() => tarjetas(f).length === 3, 'que «Reintentar» traiga los parecidos');
+  cerrar(f, 'C');
+
+  progreso('D: salir a mitad de «Generar»');
+  f = await abrir('D');
+  let desde = lf.log.length;
+  lf.congelado = true;
+  await generar(f, () => lf.colgadas.length === 1);
+  await irA(f, '#home', () => $(f, '.home-grid') && !$(f, '#recs-panel'));
+  await reloj(1000, 'que el inicio se asiente');
+  let mutaciones = 0;
+  const obs = new (win(f).MutationObserver)((l) => { mutaciones += l.length; });
+  obs.observe($(f, '#main-content'), { childList: true, subtree: true, characterData: true, attributes: true });
+  lf.soltar();
+  await reloj(4000, '4 s después de soltar');
+  obs.disconnect();
+  // El artista en curso termina (buscar y sus parecidos son dos pedidos de lo mismo); al siguiente no se le pregunta.
+  datos.salir = [new Set(lf.log.slice(desde).map((e) => e.artista)).size, mutaciones];
+  afirmar(igual(datos.salir, [1, 0]) && metodos(desde).length <= 2, `D: ningún artista más ni una escritura en la vista nueva (${datos.salir} · ${metodos(desde)})`);
+  cerrar(f, 'D');
+
+  progreso('E: Deezer que no contesta en #recs');
+  f = await abrir('E');
+  lf.caidos.add('Fuente Dos');
+  await generar(f, () => tarjetas(f).length);
+  datos.uno = texto($(f, '[data-recs-sin-contestar]'));
+  afirmar(datos.uno === 'Deezer no ha contestado por 1 de tus 3 artistas.' && tarjetas(f).length === RECOMENDADOS.length, `E: lo dice y la lista sale (${datos.uno} · ${tarjetas(f).length})`);
+  await medir(f, 'uno sin contestar', ['[data-recs-sin-contestar]', '#recs-origen']);
+  for (const n of Object.keys(SIMILARES)) lf.caidos.add(n);
+  $(f, '#recs-run-btn').click();
+  await espera(() => $(f, '[data-recs-fallo="deezer"]'), 'el fallo de todos');
+  datos.todos = texto($(f, '#recs-panel'));
+  afirmar(datos.todos.startsWith(NO_CONTESTA) && !tarjetas(f).length && !/ya tienes a todos/.test(datos.todos), `E: con todos caídos lo dice y no hay lista (${datos.todos})`);
+  await medir(f, 'todos sin contestar', ['[data-recs-fallo] .recs-estilo-nota', '[data-recs-fallo] .recs-estilo-crudo']);
+  lf.caidos.clear();
+  cerrar(f, 'E');
+
+  progreso('F: el 33 de Last.fm');
+  lf.pro = true;
+  f = await abrir('F');
+  await generar(f, () => $(f, '#recs-estilo-btn'));
+  desde = lf.log.length;
+  $(f, '#recs-estilo-btn').click();
+  await espera(() => $(f, '[data-recs-estilo-pro]'), 'los estilos con el 33');
+  await reloj(3000, 'quieto con el 33');
+  datos.estilo = texto($(f, '[data-recs-estilo="estilos"]'));
+  afirmar(igual(metodos(desde), ['artist.gettoptags']), `F: «Agrupar por estilo», 1 pedido (${metodos(desde)})`);
+  afirmar(datos.estilo.includes(FRASE) && igual($$(f, '.recs-estilo-pastilla').map((b) => [b.dataset.estilo, texto(b.querySelector('.recs-estilo-cuenta'))]), [['niebla pop', '2']]), `F: la frase, y agrupa con lo guardado («${datos.estilo}»)`);
+  afirmar(await guardado('Niebla Guardada') === sembrado && await guardado('Niebla Alta') === undefined, 'F: lo guardado, igual; y el 33 no se guarda');
+  await medir(f, 'estilos con el 33', ['[data-recs-estilo-pro]']);
+
+  desde = lf.log.length;
+  await irA(f, '#rabbit', () => $(f, '#rabbit-go-btn'));
+  $(f, '#rabbit-tag-input').value = 'niebla pop';
+  $(f, '#rabbit-go-btn').click();
+  await espera(() => $(f, '[data-rabbit-pro]'), 'la frase en #rabbit');
+  await reloj(2000, 'quieto en #rabbit');
+  datos.rabbit = texto($(f, '[data-rabbit-pro]'));
+  afirmar(metodos(desde).length === 1 && datos.rabbit.startsWith(FRASE), `F: #rabbit lo dice, con 1 pedido (${metodos(desde)} · «${datos.rabbit}»)`);
+  await medir(f, '#rabbit con el 33', ['[data-rabbit-pro] p', '[data-rabbit-pro] a']);
+  $(f, '[data-rabbit-pro] a[href="#similar"]').click();
+  await espera(() => $(f, '#similar-search-input'), 'que el botón lleve a #similar');
+
+  desde = lf.log.length;
+  await irA(f, '#genre', () => $(f, '#genre-begin-btn'));
+  $(f, '#genre-begin-btn').click();
+  await espera(() => $(f, '#genre-fetch-btn'), 'el botón «Analizar»');
+  datos.analizar = texto($(f, '#genre-fetch-btn'));
+  $(f, '#genre-fetch-btn').click();
+  await espera(() => /cuenta Pro/.test(texto($(f, '#genre-progress'))), 'la frase en #genre');
+  await reloj(2000, 'quieto en #genre');
+  datos.genre = texto($(f, '#genre-progress-text'));
+  afirmar(datos.analizar === 'Analizar 2' && metodos(desde).length === 1 && datos.genre.startsWith(FRASE) && !/Listo/.test(datos.genre), `F: #genre lo dice, con 1 pedido (${datos.analizar}: ${metodos(desde)} · «${datos.genre}»)`);
+  await medir(f, '#genre con el 33', ['#genre-progress-text']);
+  cerrar(f, 'F');
+
+  const resumen = `abrir ${datos.abrir.join('/')} · ${datos.playlist} · ${datos.casos.join(' | ')} · salir ${datos.salir.join('/')} · «${datos.uno}» · «${datos.genre}» · ` +
+    `contraste ${JSON.stringify(datos.contraste)} · desborde 390/1366 ${JSON.stringify(datos.desborde)} · errores=0 · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen);
+  progreso(resumen);
+  listo();
+} catch (e) {
+  document.documentElement.setAttribute('data-resumen', 'reloj virtual=' + Math.round(performance.now()) + ' ms');
+  fallar(new Error(String(e?.message || e) + ' · ' + JSON.stringify(datos).slice(0, 1500)));
+}
+</script>
+</body></html>

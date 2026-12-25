@@ -37,13 +37,13 @@
 
 import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js';
 import { getCurrentUserId } from '../api.js';
-import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags } from '../api/lastfm.js';
+import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags, TEXTO_PRO } from '../api/lastfm.js';
 import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js';
 import { escapeHtml, pageHeader } from '../ui/components.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { universo, MIN_MINUTOS } from '../util/mapa-paises.js';
 import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js';
-import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos } from '../util/generos-escaneo.js';
+import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos, CODIGO_PRO } from '../util/generos-escaneo.js';
 import { armarGeneros } from '../util/generos-regla.js';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR en las máquinas
@@ -473,7 +473,8 @@ function htmlEscaneo(c, st) {
       botones = seguir;
       break;
     case 'key':
-      cuerpo = `<p class="mapa-estado-t">La clave de Last.fm no funciona (código ${fmt(st.codigoKey)}): Last.fm no acepta las peticiones de esta app.</p>
+      cuerpo = st.codigoKey === CODIGO_PRO ? `<p class="mapa-estado-t">${TEXTO_PRO}</p>
+        <p class="mapa-ayuda">Tus géneros ya buscados siguen aquí.</p>${progreso}` : `<p class="mapa-estado-t">La clave de Last.fm no funciona (código ${fmt(st.codigoKey)}): Last.fm no acepta las peticiones de esta app.</p>
         <p class="mapa-ayuda">La búsqueda se ha parado sin guardar nada de esa respuesta; lo que ya estaba buscado se queda. Vuelve a intentarlo más tarde.</p>${progreso}`;
       botones = seguir;
       break;

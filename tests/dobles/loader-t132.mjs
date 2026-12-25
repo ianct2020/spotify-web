@@ -11,6 +11,7 @@ const AQUI = new URL('../..', import.meta.url).href.replace(/\/$/, '');
 const REALES = [
   '/src/js/features/recommendations.js',
   '/src/js/util/recs-estilo.js',
+  '/src/js/util/recs-similares.js',   // T167 (v=399)
   '/src/js/util/resolver-tema.js',
   '/src/js/util/track-match.js',
   '/src/js/util/generos-regla.js',

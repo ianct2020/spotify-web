@@ -7,6 +7,7 @@
 function t() { return globalThis.__T86; }
 let cargado = false;
 
+export const TEXTO_PRO = '';   // T167 (v=399): lo importa `by-genre.js`
 export function hasKey() { return true; }
 export function setKey() {}
 export async function cargarEtiquetas(uid) {

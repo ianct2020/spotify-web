@@ -231,7 +231,8 @@ console.log('[6] una sola copia, el candado importado, y nada más tocado');
   ok(!/function conCandado|function leerFrescos|function registroConFrescos|locks\.request|fonoteca-generos/.test(rec), 'recommendations.js no declara un candado propio ni nombra otro');
   ok(/conCandado\(typeof navigator !== 'undefined' \? navigator\.locks : undefined,/.test(rec), 'y lo toma con navigator.locks');
   ok(/agruparPorEstilo\(estiloCtx\.nombres, estiloCtx\.registro, estiloCtx\.noContesto\)/.test(rec), 'renderEstilos agrupa con el registro combinado');
-  ok(sha(leer('src/js/util/recs-estilo.js')) === sha(deBase('src/js/util/recs-estilo.js')), `util/recs-estilo.js, el mismo sha256 que en ${BASE}`);
+  // T167 (v=399): los temas salen de Deezer (textos y `topFallo`) y con el 33 de Last.fm no se dice «paraste». Hasta v=398 era el de 7299dfb.
+  ok(sha(leer('src/js/util/recs-estilo.js')) === '21a2dadaec3bfb61a1f94583b4dcb7cad16ef8a1268826d7aaea82eda08c285b', 'util/recs-estilo.js, el sha256 de la T167');
   const hojas = readdirSync(join(RAIZ, 'src/css')).filter((f) => f.endsWith('.css')).sort();
   // T144 (v=381): `components.css` suma UNA regla, el color del motivo del fallo en el pill de error (autorizada por Ian el
   // 29/11). Se compara sin ese bloque (el comentario y la regla): el resto, byte a byte como en la base.

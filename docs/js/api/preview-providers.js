@@ -16,11 +16,12 @@
 // pasado el TTL. Los URLs de audio los cachea cada proveedor por su cuenta
 // (itunes.js ya lo hace; Deezer usa el suyo interno más abajo).
 
-import { findTrackPreview } from './itunes.js?v=398';
-import { pickBestMatch, artistMatches, artistList, preferredQueryArtists } from '../util/track-match.js?v=398';
+import { findTrackPreview } from './itunes.js?v=399';
+import { deezerJsonp } from './deezer.js?v=399';
+import { pickBestMatch, artistMatches, artistList, preferredQueryArtists } from '../util/track-match.js?v=399';
 // El `norm` de acá era una copia, cuerpo por cuerpo, del de iTunes. Desde el
 // paso 1 del plan de normalizadores los dos son el mismo.
-import { normProveedor as norm } from '../util/texto.js?v=398';
+import { normProveedor as norm } from '../util/texto.js?v=399';
 
 // v5 (v=185): la clave sube otra vez por lo mismo que subió a v4 —cambió
 // la COMPARACIÓN de títulos, no el proveedor— así que un 'none' o
@@ -108,26 +109,9 @@ function setDeezerCached(key, entry) {
   saveDeezerCache();
 }
 
-function deezerSearchJsonp(query, limit = 1) {
-  return new Promise((resolve, reject) => {
-    const cb = '_dz_cb_' + Math.random().toString(36).slice(2);
-    const script = document.createElement('script');
-    let done = false;
-    const timeout = setTimeout(() => finish(new Error('deezer timeout'), null), 6000);
-    function finish(err, data) {
-      if (done) return;
-      done = true;
-      clearTimeout(timeout);
-      try { delete window[cb]; } catch { window[cb] = undefined; }
-      script.remove();
-      if (err) reject(err); else resolve(data);
-    }
-    window[cb] = (data) => finish(null, data);
-    script.onerror = () => finish(new Error('deezer script error'), null);
-    script.src = `https://api.deezer.com/search?q=${encodeURIComponent(query)}&limit=${limit}&output=jsonp&callback=${cb}`;
-    document.body.appendChild(script);
-  });
-}
+// v=399 (tanda 167): el JSONP vive en `api/deezer.js`. Va directo, sin el ritmo ni el reintento de
+// `pedirDeezer`: un preview no espera turno detrás de «Generar recomendaciones».
+const deezerSearchJsonp = (query, limit = 1) => deezerJsonp('/search', { q: query, limit });
 
 // Igual que iTunes: el candidato tiene que coincidir en TÍTULO Y ARTISTA
 // (util/track-match.js), y con varios artistas alcanza con que pase uno. Si no,
@@ -280,7 +264,7 @@ async function getArtistTopPreview(artist) {
   if (cached === 'none') return null;
 
   if (cached === 'itunes' || !cached) {
-    const { findArtistTopPreview } = await import('./itunes.js?v=398');
+    const { findArtistTopPreview } = await import('./itunes.js?v=399');
     const it = await findArtistTopPreview(artist);
     if (it) {
       setProvider(key, 'itunes');
