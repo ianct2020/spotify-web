@@ -69,7 +69,7 @@ console.log('[1] agruparPorEstilo');
     reg('Niebla Once', [T('niebla pop')]),
   ]);
   const agrupar = fn(E, 'agruparPorEstilo');
-  const g = agrupar ? agrupar(nombres, registro, new Set(['Fallo Lastfm'])) : { estilos: [], cuentas: {} };
+  const g = agrupar ? agrupar(nombres, registro, new Set(['Fallo Lastfm'])   /* T168 (v=400): homónimo sin tema en esta pasada */) : { estilos: [], cuentas: {} };
   ok(igual(g.estilos.map((e) => [e.estilo, e.artistas]), [
     ['niebla pop', ['Niebla Uno', 'Doble Estilo', 'Niebla Once']],
     ['cumbia lunar', ['Doble Estilo', 'Cumbia Tres']],
@@ -78,15 +78,20 @@ console.log('[1] agruparPorEstilo');
   ok(g.estilos.filter((e) => e.artistas.includes('Doble Estilo')).length === 2, 'un artista con dos estilos aparece en los dos');
   ok(!g.estilos.some((e) => e.estilo === 'vals raro'), 'un estilo de un solo artista no se enseña');
   ok(!g.estilos.some((e) => e.artistas.includes('Autocorregido')), 'el autocorrect a OTRO artista no cuenta (sus etiquetas son de otro)');
-  ok(igual(g.cuentas, { sinGenero: 1, noTiene: 1, sinBuscarFallo: 1, sinBuscarResto: 1, solos: 1 }), `los «sin estilo», contados por motivo (${JSON.stringify(g.cuentas)})`);
+  // T168 (v=400): con MusicBrainz los motivos son tres. A mano: sinGenero 0 (nadie tiene la marca sin género), varios 1
+  // («Fallo Lastfm», sin tema para desempatar), sinBuscar 3 («Sin Genero», «Autocorregido» y el que no tiene registro), solos 1.
+  ok(igual(g.cuentas, { sinGenero: 0, varios: 1, sinBuscar: 3, solos: 1 }), `los «sin estilo», contados por motivo (${JSON.stringify(g.cuentas)})`);
   const txt = fn(E, 'textoSinEstilo');
-  ok(txt?.(g.cuentas) === '4 sin estilo: 1 sin etiquetas de género, 1 que Last.fm no tiene, 1 sin buscar (Last.fm no contestó), 1 sin buscar (paraste antes de llegar). 1 con un estilo que no comparte ningún otro recomendado.',
-    `la línea de lo que no entró: «${txt?.(g.cuentas)}»`);
-  ok(txt?.({ sinGenero: 0, noTiene: 0, sinBuscarFallo: 2, sinBuscarResto: 0, solos: 0 }) === '2 sin estilo: 2 sin buscar (Last.fm no contestó).', 'solo las partes que no son cero');
-  ok(txt?.({ sinGenero: 0, noTiene: 0, sinBuscarFallo: 0, sinBuscarResto: 0, solos: 0 }) === '', 'si todo entró, ninguna línea');
+  ok(txt?.({ sinGenero: 1, varios: 1, sinBuscar: 2, solos: 1 }) === '4 sin estilo: 1 sin géneros en MusicBrainz, 1 con varios artistas del mismo nombre, 2 sin buscar. 1 con un estilo que no comparte ningún otro recomendado.',
+    `la línea de lo que no entró: «${txt?.({ sinGenero: 1, varios: 1, sinBuscar: 2, solos: 1 })}»`);
+  ok(txt?.({ sinGenero: 0, varios: 0, sinBuscar: 2, solos: 0 }) === '2 sin estilo: 2 sin buscar.', 'solo las partes que no son cero');
+  ok(txt?.({ sinGenero: 0, varios: 0, sinBuscar: 0, solos: 0 }) === '', 'si todo entró, ninguna línea');
+  const conMarca = (n, clase) => ({ ...reg(n, []), fuentes: { ...reg(n, []).fuentes, musicbrainz: { tags: [], fecha: 1, regla: 1, clase, mbid: null } } });
+  const m = agrupar?.(['Marca Vacia', 'Marca Ambigua'], almacen([conMarca('Marca Vacia', 'unico'), conMarca('Marca Ambigua', 'ambiguo')]));
+  ok(igual(m?.cuentas, { sinGenero: 1, varios: 1, sinBuscar: 0, solos: 0 }), `y los ya preguntados: el vacío es «sin géneros» y el ambiguo, «varios» (${JSON.stringify(m?.cuentas)})`);
   ok(E?.TEXTO_SIN_ESTILOS === 'Tus recomendados no comparten ningún estilo.', 'el texto de ningún estilo compartido');
   const fuente = E ? readFileSync(join(raiz, 'src/js/util/recs-estilo.js'), 'utf8') : '';
-  ok(/import \{ generosDeArtista \} from '\.\/generos-regla\.js'/.test(fuente) && /from '\.\/generos-escaneo\.js'/.test(fuente)
+  ok(/import \{ generosDeArtista \} from '\.\/generos-regla\.js'/.test(fuente) && /from '\.\/generos-mb\.js'/.test(fuente)
     && !/NO_ES_GENERO|SINONIMOS|localeCompare|fetch\(|document\.|indexedDB/.test(fuente),
     'el módulo importa la regla (no la copia) y es puro: sin red, DOM ni IndexedDB');
 }
@@ -147,51 +152,14 @@ console.log('[3] armarLista');
   ok(r2.corte?.tipo === 'parado' && fn(E, 'textoCorte')?.(r2.corte)?.startsWith('Paraste después de'), `«Parar» corta la lista y lo dice: «${r2.corte && fn(E, 'textoCorte')?.(r2.corte)}»`);
 }
 
-// ═══ 4. pedirEtiquetas ══════════════════════════════════════════════════════
-console.log('[4] pedirEtiquetas: qué se guarda y qué no');
+// ═══ 4. pendientesDeEtiquetas ═══════════════════════════════════════════════
+// T168 (v=400): `pedirEtiquetas` (contra Last.fm, sin reintentos) se fue. Las trae `buscarGeneros`, el bucle de `#generos`: qué se
+// guarda y qué no, el ritmo, parar y la pausa se prueban en `tests/generos-mb.test.mjs`, y la vista en `recs-estilo-candado`.
+console.log('[4] pendientesDeEtiquetas');
 {
-  const pedir = fn(E, 'pedirEtiquetas');
-  const registro = almacen([reg('Ya Buscado', [T('niebla pop')])]);
-  const RESP = {
-    'Bien': { status: 200, datos: { toptags: { tag: [{ name: 'Rock Lunar', count: '100' }, { name: 'casi nada', count: '2' }], '@attr': { artist: 'Bien' } } } },
-    'No Existe': { status: 200, datos: { error: 6, message: 'The artist you supplied could not be found' } },
-    'Cuota': { status: 200, datos: { error: 29, message: 'inventado' } },
-    'Cae': { status: 503, datos: null },
-    'Corte': 'red',
-    'Muchas': { status: 429, datos: null },
-    'Vacio': { status: 200, datos: { toptags: { tag: [], '@attr': { artist: 'Vacío Oficial' } } } },
-  };
-  const nombres = ['Ya Buscado', ...Object.keys(RESP)];
-  let t = 0;
-  const comienzos = [];
-  const guardados = [];
-  const r = pedir ? await pedir({
-    nombres, registro,
-    pedir: async (n) => { comienzos.push([n, t]); t += 50; if (RESP[n] === 'red') throw new TypeError('Failed to fetch'); return RESP[n]; },
-    guardar: async (n, tags, artista) => { guardados.push([n, tags, artista]); return true; },
-    reloj: { ahora: () => t, esperar: async (ms) => { t += ms; } },
-  }) : { pedidas: 0, guardados: [], noContesto: [] };
-  ok(igual(comienzos.map((c) => c[0]), Object.keys(RESP)), `solo se pide lo que no está buscado, en orden (${comienzos.map((c) => c[0]).join(', ')})`);
-  ok(comienzos.every((c, i) => i === 0 || c[1] - comienzos[i - 1][1] >= 1000), `1.000 ms como mínimo entre comienzos (${comienzos.map((c) => c[1]).join(', ')})`);
-  ok(igual(guardados.map((g) => g[0]), ['Bien', 'No Existe', 'Vacio']), `se guarda la respuesta con toptags (aunque traiga 0) y el «no encontrado» (${guardados.map((g) => g[0]).join(', ')})`);
-  ok(igual(guardados[0]?.[1], [{ name: 'rock lunar', count: 100 }]) && guardados[0]?.[2] === 'Bien', 'con el filtro de siempre y el nombre que devolvió Last.fm');
-  ok(igual(guardados[1]?.[1], []) && guardados[1]?.[2] === undefined, 'el 6, como `[]` (sin nombre devuelto)');
-  ok(guardados[2]?.[2] === 'Vacío Oficial', 'el nombre devuelto se guarda también con 0 etiquetas');
-  ok(igual(r.noContesto?.map((x) => x.nombre), ['Cuota', 'Cae', 'Corte', 'Muchas']), `un 29, un 503, un corte y un 429: NADA guardado, quedan «sin buscar» (${r.noContesto?.map((x) => x.nombre)})`);
-  ok(r.motivo === 'completo' && r.pedidas === 7 && r.total === 7, `sin reintentos: una petición por artista (${r.pedidas})`);
-
-  // Un 10 (la key) para todo.
-  const pedidos2 = [];
-  const r2 = pedir ? await pedir({ nombres: ['K1', 'K2', 'K3'], registro: () => null, pedir: async (n) => { pedidos2.push(n); return n === 'K1' ? { status: 200, datos: { error: 10, message: 'Invalid API key' } } : RESP.Bien; }, guardar: async () => true, reloj: { ahora: () => 0, esperar: async () => {} } }) : {};
-  ok(r2.motivo === 'key' && r2.codigo === 10 && pedidos2.length === 1, `un 10 para todo (${r2.motivo}, ${pedidos2.length} pedidas)`);
-  // Salir (o «Parar») con una respuesta en vuelo: lo que llega SE GUARDA y no se pide la siguiente.
-  let salir = false;
-  const g3 = [];
-  const r3 = pedir ? await pedir({ nombres: ['S1', 'S2'], registro: () => null, pedir: async () => { salir = true; return RESP.Bien; }, guardar: async (n) => { g3.push(n); return true; }, reloj: { ahora: () => 0, esperar: async () => {} }, seguir: () => !salir }) : {};
-  ok(r3.motivo === 'parado' && r3.pedidas === 1 && igual(g3, ['S1']), `salir a mitad: lo que ya llegó queda guardado y no se pide el siguiente (${r3.motivo}, ${r3.pedidas}, ${g3})`);
-  // Si la IndexedDB no escribe, se para.
-  const r4 = pedir ? await pedir({ nombres: ['G1', 'G2'], registro: () => null, pedir: async () => RESP.Bien, guardar: async () => false, reloj: { ahora: () => 0, esperar: async () => {} } }) : {};
-  ok(r4.motivo === 'no-guarda' && r4.pedidas === 1, 'si no se puede guardar, se para');
+  const registro = almacen([reg('Con Genero', [T('niebla pop')]), reg('Sin Genero', [T('british')])]);
+  ok(igual(fn(E, 'pendientesDeEtiquetas')?.(['Nadie', 'Con Genero', 'Sin Genero'], registro), ['Nadie', 'Sin Genero']), 'los que no tienen género ni marca, en su orden');
+  ok(!fn(E, 'pedirEtiquetas'), 'y el bucle propio ya no está');
 }
 
 // ═══ 5. La resolución compartida ════════════════════════════════════════════
@@ -223,21 +191,13 @@ globalThis.__T132 = { llamadas: [], likes: [], topTracks: async () => [], spotif
   ok(igual(S.llamadas[1]?.[1], { _maxRetries: 0 }), 'con opciones (el camino de un estilo), sin reintentos');
 }
 
-// ═══ 6. getArtistTopTags no cambió ══════════════════════════════════════════
-console.log('[6] getArtistTopTags (conservación)');
+// ═══ 6. El cliente de Last.fm ya no está ════════════════════════════════════
+// T168 (v=400): afirmaba que `getArtistTopTags` y `pedirLastfmCrudo` no cambiaban. No los llama nadie y se fueron.
+console.log('[6] api/lastfm.js es solo el almacén');
 {
   const L = await import(url('src/js/api/lastfm.js') + '?real=1');
-  const pedidas = [];
-  globalThis.fetch = async (u) => { pedidas.push(String(u)); return new Response(JSON.stringify({ toptags: { tag: [{ name: 'Niebla Pop', count: '100' }, { name: 'Casi', count: '4' }, { name: 'Vals', count: 5 }, { name: '', count: 100 }], '@attr': { artist: 'Otro Nombre' } } }), { status: 200 }); };
-  const tags = await L.getArtistTopTags('Banda Inventada');
-  ok(igual(tags, [{ name: 'niebla pop', count: 100 }, { name: 'vals', count: 5 }]), `devuelve lo mismo que en ce8098a: las etiquetas filtradas, sin el nombre devuelto (${JSON.stringify(tags)})`);
-  ok(/method=artist\.gettoptags/.test(pedidas[0]) && /autocorrect=1/.test(pedidas[0]), 'con la misma consulta');
-  const crudo = typeof L.pedirLastfmCrudo === 'function' ? await L.pedirLastfmCrudo('https://ws.audioscrobbler.com/2.0/?inventado=1') : null;
-  ok(crudo?.status === 200 && crudo?.datos?.toptags?.['@attr']?.artist === 'Otro Nombre', 'pedirLastfmCrudo devuelve {status, datos} sin decidir nada');
-  globalThis.fetch = async () => new Response('<html>503 inventado</html>', { status: 503 });
-  const c503 = typeof L.pedirLastfmCrudo === 'function' ? await L.pedirLastfmCrudo('https://ws.audioscrobbler.com/2.0/?inventado=2') : null;
-  ok(c503?.status === 503 && c503?.datos === null, 'un 503 que no es JSON: {status: 503, datos: null}, no tira');
-  globalThis.fetch = async () => { throw new Error('red inventada'); };
+  ok(['getArtistTopTags', 'pedirLastfmCrudo', 'lastfmFetch', 'getKey'].every((n) => L[n] === undefined) && typeof L.setCachedTags === 'function', 'sin funciones de red; el almacén, sí');
+  ok(!/fetch\(|audioscrobbler/.test(readFileSync(join(raiz, 'src/js/api/lastfm.js'), 'utf8')), 'y sin ningún fetch');
 }
 
 // ═══ 7. El camino de UN artista no cambió ═══════════════════════════════════

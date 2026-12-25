@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco generos — la vista de tus géneros, con un Last.fm de mentira</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco generos — la vista de tus géneros, con un MusicBrainz de mentira</title>
 <style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
 </head><body>
 <pre id="progreso"></pre>
@@ -8,12 +8,12 @@
 //
 // `#generos` REAL, en la app ENTERA (`generos-caso.html`, uno por iframe), con `/me` = owner contestado por la
 // Spotify simulada, un historial INVENTADO sembrado en la clave del caché del owner, registros sembrados en el
-// almacén de etiquetas y un Last.fm SIMULADO que vive acá, en la madre. Nada sale a `ws.audioscrobbler.com` ni
+// almacén de etiquetas y un MusicBrainz SIMULADO que vive acá, en la madre. Nada sale a `musicbrainz.org` ni
 // a `api.spotify.com`.
 //
 //   F. sin ningún género (nadie buscado): la sección dice en una línea que salen a medida que avanza la
 //      búsqueda, y ninguna lista ni tabla;
-//   A. abrir = 0 a Last.fm y 1 `/me` de la vista (+1 del arranque), también al volver y tras recargar;
+//   A. abrir = 0 a MusicBrainz y 1 `/me` de la vista (+1 del arranque), también al volver y tras recargar;
 //      desplegar géneros, «Ver todos» y un género dentro = 0 peticiones a CUALQUIER host;
 //   B. el top 10 y la lista entera = la cuenta a mano (minutos, %, artistas y orden); el de las dos formas de
 //      «hip hop» cuenta una vez; el del autocorrect a otro artista no está en ningún género;
@@ -21,7 +21,7 @@
 //   G. a 1366 y a 390 px nada desborda (cada fila del top, de la lista, de los artistas y de «Cuánto se sabe»),
 //      con las alturas de la página medidas (top 10, «Ver todos» abierto, un género desplegado);
 //   D. con la búsqueda corriendo, la lista crece sin recrear el género abierto: es el MISMO elemento y sigue
-//      abierto después de tres respuestas;
+//      abierto después de cada respuesta;
 //   E. «Mostrar 100 más» con un género de 130 artistas inventados: 100 → 130, 0 peticiones;
 //   K. (v=317, tanda 66) la línea de conteo de «Cuánto se sabe» (`p.mapa-artistas`) ocupa un renglón y la lista de
 //      artistas de un género conserva sus rellenos: v=315 les pisó las dos clases desde #mapa-artistas;
@@ -32,7 +32,7 @@
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
-import { crearLastfm, sembrarHistorial, sembrarEtiquetas, ESPERADO, HISTORIAL_GRANDE, GRANDE } from '/banco/generos-datos.mjs';
+import { crearMB, sembrarHistorial, sembrarEtiquetas, ESPERADO, HISTORIAL_GRANDE, GRANDE } from '/banco/generos-datos.mjs';
 
 const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
 const progreso = (t) => { document.getElementById('progreso').textContent = t; };
@@ -51,8 +51,8 @@ function renglones(f, el) {
   return { renglones: n, alto: +el.getBoundingClientRect().height.toFixed(1), lineHeight: cs.lineHeight, display: cs.display };
 }
 
-const lf = crearLastfm();
-window.__lf = lf;
+const lf = crearMB();
+window.__mb = lf;
 
 function abrirMarco(nombre, { alto = 900, ancho = 1366 } = {}) {
   const f = document.createElement('iframe');
@@ -101,7 +101,7 @@ try {
   datos.f = { texto: [...$(F, '.generos-lista').children].map(txt).join(' | '), listas: $$(F, '.generos-lista ol, .generos-lista table, .generos-lista li').length };
   afirmar(datos.f.texto === 'Géneros | Tus géneros saldrán aquí a medida que avance la búsqueda.', `F: una línea y nada más: «${datos.f.texto}»`);
   afirmar(datos.f.listas === 0, `F: ninguna lista ni tabla de géneros (${datos.f.listas})`);
-  afirmar(lf.log.length === 0, 'F: 0 a Last.fm');
+  afirmar(lf.log.length === 0, 'F: 0 a MusicBrainz');
   limpio(F, 'F');
   F.remove();
 
@@ -116,14 +116,14 @@ try {
   const tAbrir = performance.now();
   await esperarReal(() => performance.now() - tAbrir > 5000, { que: '5 s de reloj después de abrir', vueltas: VUELTAS });
   datos.abrir = { lf: lf.log.length, me: meDe(A) - meArranque, meArranque, estado: vista(A).dataset.estado };
-  afirmar(datos.abrir.lf === 0 && datos.abrir.estado === 'quieto', `A: abrir no pide nada a Last.fm en 5 s y la búsqueda queda quieta (${datos.abrir.lf}, ${datos.abrir.estado})`);
+  afirmar(datos.abrir.lf === 0 && datos.abrir.estado === 'quieto', `A: abrir no pide nada a MusicBrainz en 5 s y la búsqueda queda quieta (${datos.abrir.lf}, ${datos.abrir.estado})`);
   afirmar(datos.abrir.me === 1, `A: abrir pide exactamente 1 /me además del del arranque (${datos.abrir.me}; arranque ${meArranque})`);
   await irA(A, '#home', 'que el inicio pinte', () => $(A, '.home-grid') && !vista(A));
   const tarjeta = txt($$(A, '.home-card').find((c) => c.dataset.route === 'generos')?.querySelector('.home-card-desc'));
-  afirmar(tarjeta === 'Los géneros que más escuchas, según las etiquetas de Last.fm.', `A: la tarjeta de inicio dice lo que enseña ahora («${tarjeta}»)`);
+  afirmar(tarjeta === 'Los géneros que más escuchas, según sus etiquetas.', `A: la tarjeta de inicio dice lo que enseña ahora («${tarjeta}»)`);
   const meVolver = meDe(A);
   await irA(A, '#generos', 'que #generos vuelva a pintar', () => vista(A) && $(A, '.generos-top > li'));
-  afirmar(lf.log.length === 0 && meDe(A) === meVolver, `A: volver no pide nada (Last.fm ${lf.log.length}, /me ${meDe(A) - meVolver})`);
+  afirmar(lf.log.length === 0 && meDe(A) === meVolver, `A: volver no pide nada (MusicBrainz ${lf.log.length}, /me ${meDe(A) - meVolver})`);
 
   // Desde acá, B y C despliegan géneros y «Ver todos»: lo que piden se cuenta al final de C (A: tiene que ser 0).
   const antes = { fetchs: fetchs(A), lf: lf.log.length, sim: win(A).__sim.reg.llamadas.length };
@@ -155,7 +155,7 @@ try {
   afirmar(!artistas.some((x) => x[1].includes('Hilo Doble')), 'B: el del autocorrect a otro artista no está en ningún género');
   afirmar(!artistas.some((x) => x[0] === 'nube fina'), 'B (v=320): «Nube Fina», con su propio nombre como etiqueta, no aparece como género «nube fina» en «Ver todos»');
   afirmar(!artistas.some((x) => ['canadian', 'female vocalists', '80s', 'british', 'usa', 'lote_inventado_3', 'my lista inventada'].includes(x[0])), 'B: ninguna etiqueta que no es género está en la lista');
-  afirmar(/^Last\.fm dice que no tiene.*2 artistas 650 min$/.test(txt(fila('no-tiene'))), `B: el del autocorrect cuenta en «no tiene» (${txt(fila('no-tiene'))})`);
+  afirmar(/^Buscados, y sin ningún género.*2 artistas 650 min$/.test(txt(fila('no-tiene'))), `B: el del autocorrect cuenta en «no tiene» (${txt(fila('no-tiene'))})`);
   });
   datos.tarjeta = tarjeta;
 
@@ -166,7 +166,7 @@ try {
   datos.filas = filas;
   afirmar(filas.join() === ESPERADO.filas.join() && artF.join() === ESPERADO.artistasFilas.join(), `C: las cinco filas = la cuenta a mano (${filas} / ${artF})`);
   afirmar(filas.reduce((a, b) => a + b, 0) === ESPERADO.total && +vista(A).dataset.total === ESPERADO.total, 'C: y suman el total');
-  afirmar(+vista(A).dataset.universo === ESPERADO.universo && +vista(A).dataset.pendientes === ESPERADO.pendientes, `C: universo 15 y 3 por buscar (${vista(A).dataset.universo}, ${vista(A).dataset.pendientes})`);
+  afirmar(+vista(A).dataset.universo === ESPERADO.universo && +vista(A).dataset.pendientes === ESPERADO.pendientes, `C: universo 15 y 6 por buscar (${vista(A).dataset.universo}, ${vista(A).dataset.pendientes})`);
   afirmar(JSON.stringify($$(A, '.generos-filas tbody tr').map((tr) => tr.dataset.fila)) === '["con-generos","sin-genero","no-tiene","sin-buscar","menos10"]', 'C: las cinco, en su orden');
   afirmar(/^Con etiquetas, pero ninguna de género.*1 artista 400 min$/.test(txt(fila('sin-genero'))), `C: la fila nueva (${txt(fila('sin-genero'))})`);
   });
@@ -193,7 +193,7 @@ try {
     await arrancado(M, `el marco de ${ancho}`);
     const meA = meDe(M);
     await irA(M, '#generos', `que #generos pinte a ${ancho}`, () => vista(M) && $(M, '.generos-top > li'));
-    afirmar(meDe(M) - meA === 1 && lf.log.length === 0, `G${ancho}: tras recargar, abrir = 1 /me y 0 a Last.fm (${meDe(M) - meA}, ${lf.log.length})`);
+    afirmar(meDe(M) - meA === 1 && lf.log.length === 0, `G${ancho}: tras recargar, abrir = 1 /me y 0 a MusicBrainz (${meDe(M) - meA}, ${lf.log.length})`);
     const g = { top: alto(M) };
     const todosM = $(M, '.generos-todos');
     await desplegar(todosM, `que se abra «Ver todos» a ${ancho}`);
@@ -223,17 +223,17 @@ try {
   afirmar($(A, '[data-generos-accion="buscar"]')?.textContent.trim() === 'Seguir', 'D: con algo buscado, el botón dice «Seguir»');
   $(A, '[data-generos-accion="buscar"]').click();
   const vistos = [];
-  for (let k = 1; k <= 3; k++) {
+  for (let k = 1; k <= ESPERADO.pendientes; k++) {
     await esperarReal(() => lf.log.length >= k && liDe(A, 'top', 'cumbia lunar'), { que: `la respuesta ${k}`, vueltas: VUELTAS });
-    await esperarReal(() => +vista(A).dataset.pendientes <= 3 - k, { que: `que se guarde la respuesta ${k}`, vueltas: VUELTAS });
+    await esperarReal(() => +vista(A).dataset.pendientes <= ESPERADO.pendientes - k, { que: `que se guarde la respuesta ${k}`, vueltas: VUELTAS });
     vistos.push(liDe(A, 'top', 'cumbia lunar') === liCumbia && dCumbia.open);
   }
   await esperarReal(() => vista(A).dataset.estado === 'terminado', { que: 'que la búsqueda termine', vueltas: VUELTAS });
   const tras = resumenDe(liDe(A, 'top', 'cumbia lunar'));
   datos.d = { vistos, tras, pedidos: lf.log.map((e) => e.artista) };
-  afirmar(vistos.every(Boolean), `D: después de cada una de las tres respuestas, «cumbia lunar» es el MISMO elemento y sigue abierto (${vistos})`);
+  afirmar(vistos.every(Boolean), `D: después de cada respuesta, «cumbia lunar» es el MISMO elemento y sigue abierto (${vistos})`);
   afirmar(tras[1] === ESPERADO.despues.cumbia[0] && tras[3] === `${ESPERADO.despues.cumbia[1]} artistas` && artistasDe(liCumbia).includes('Valle Hondo'), `D: y creció con lo nuevo (${tras.join(' · ')})`);
-  afirmar(JSON.stringify(datos.d.pedidos) === '["Valle Hondo","Cala Azul","Sierra Baja"]', `D: se pidieron solo los tres sin buscar (${datos.d.pedidos.join(', ')})`);
+  afirmar(JSON.stringify(datos.d.pedidos) === JSON.stringify(ESPERADO.pedidos), `D: se pidieron solo los que no tenían género, por minutos (${datos.d.pedidos.join(', ')})`);
   const ola = $$(A, '.generos-lista li').find((li) => li.dataset.genero === 'ola nueva');
   afirmar(ola && resumenDe(ola)[1] === ESPERADO.despues.olaNueva[0], `D: apareció «ola nueva» con lo suyo (${ola ? resumenDe(ola).join(' · ') : 'no está'})`);
   afirmar($(A, '[data-parte="medias"]').hidden, 'D: terminada la búsqueda, la línea de «a medias» se va');

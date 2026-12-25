@@ -712,7 +712,7 @@ function buildUI(totalTracks, ts) {
           <div style="display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px;flex-wrap:wrap">
             <h3 style="margin:0;font-size:15px">Por género</h3>
             <span style="font-size:12px;color:var(--color-text-muted)">
-              Género principal del artista (Last.fm) · ${gd.cached.toLocaleString('es-ES')} clasificados${gd.uncached ? ` · ${gd.uncached.toLocaleString('es-ES')} sin clasificar` : ''}
+              Género principal del artista · ${gd.cached.toLocaleString('es-ES')} clasificados${gd.uncached ? ` · ${gd.uncached.toLocaleString('es-ES')} sin clasificar` : ''}
             </span>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1101,7 +1101,7 @@ function openGenreAlbums(genre) {
     <div class="modal modal-picker" style="max-width:560px">
       <h2 style="margin-bottom:4px">Género: ${escapeHtml(genre)}</h2>
       <p style="color:var(--color-text-secondary);font-size:13px;margin-bottom:10px">
-        ${bucket.count.toLocaleString('es-ES')} álbum${bucket.count === 1 ? '' : 'es'} cuyo artista principal tiene este género en Last.fm.
+        ${bucket.count.toLocaleString('es-ES')} álbum${bucket.count === 1 ? '' : 'es'} cuyo artista principal tiene este género.
       </p>
       <div class="picker-scroll">
         <div style="border:1px solid var(--color-border);border-radius:var(--radius-sm)">

@@ -18,10 +18,11 @@ export const FALLOS_SEGUIDOS_PARA_CORTAR = 3;
  * @param {Function} o.similares     `async (nombre) => [{ name, id, puesto }]`; TIRA si no contesta
  * @param {Function} [o.seguir]      `() => boolean`, después de cada respuesta (la vigencia de la ruta)
  * @param {Function} [o.onPaso]      `({ hechos, total })`
+ * @param {Function} [o.peso]        cuánto pesa cada uno de los tuyos (v=400: en `#rabbit`, todos igual)
  * @returns {Promise<{ parado: boolean, recomendados: {name, id, score, sources: string[]}[], total: number,
  *   fallos: {nombre: string, error: Error}[], sinPreguntar: number }>}
  */
-export async function juntarRecomendados({ top, conocido, similares, seguir = () => true, onPaso = null }) {
+export async function juntarRecomendados({ top, conocido, similares, seguir = () => true, onPaso = null, peso = (hechos) => TOP_ARTISTAS - hechos }) {
   const mios = new Set(top.map((t) => t.name.toLowerCase()));
   const porNombre = new Map();
   const fallos = [];
@@ -45,7 +46,7 @@ export async function juntarRecomendados({ top, conocido, similares, seguir = ()
       const k = s.name.toLowerCase();
       if (conocido(k) || mios.has(k)) continue;
       const r = porNombre.get(k) || { name: s.name, id: s.id, score: 0, sources: [] };
-      r.score += (TOP_ARTISTAS - hechos) * (PARECIDOS_POR_ARTISTA + 1 - s.puesto);   // `hechos` es el puesto − 1
+      r.score += peso(hechos) * (PARECIDOS_POR_ARTISTA + 1 - s.puesto);   // `hechos` es el puesto − 1
       r.sources.push(mio.name);
       porNombre.set(k, r);
     }

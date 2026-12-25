@@ -28,11 +28,11 @@
 // El resultado sigue contándolo el caller con su toast de siempre, que es el
 // único que sabe qué se añadió, qué ya estaba y qué falló.
 
-import { openModal, closeModal } from './modal-stack.js?v=399';
-import { escapeHtml, showProgress, hideProgress } from './components.js?v=399';
-import { showToast } from './toast.js?v=399';
-import { normText } from '../util/track-match.js?v=399';
-import { isHiddenPlaylistName } from '../util/hidden-sync.js?v=399';
+import { openModal, closeModal } from './modal-stack.js?v=400';
+import { escapeHtml, showProgress, hideProgress } from './components.js?v=400';
+import { showToast } from './toast.js?v=400';
+import { normText } from '../util/track-match.js?v=400';
+import { isHiddenPlaylistName } from '../util/hidden-sync.js?v=400';
 
 function filasHtml(playlists, marcadas = new Set()) {
   return playlists.map(p => `

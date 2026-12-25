@@ -19,6 +19,7 @@
 //   · SIN caducidad, y en `CONSERVAR_PREFIJOS` (`util/limpiar-cache.js`).
 //   · lo que contestó CADA fuente, por separado, y la decisión al leer:
 //       { uid, nombre, fuentes: { lastfm, musicbrainz, statsfm, migrado } }
+//     (v=400: `musicbrainz` lleva además `{ regla, clase, mbid }`, ver `util/generos-mb.js`)
 //     cada una `null` (no se pidió) o `{ tags: [{name, count}], fecha }` (`tags: []` es
 //     «pregunté y no hay»). `migrado` es lo que vino del blob viejo o de un archivo
 //     importado: el blob no dice de qué fuente salió cada etiqueta y no se inventa.
@@ -63,17 +64,6 @@ export function mezclarEtiquetas(existentes, entrantes) {
     }
   });
   return [...byName.values()];
-}
-
-// La regla de qué etiqueta de Last.fm se queda (v=313, tanda 61): el map + filter que vivía
-// dentro de `getArtistTopTags` (`api/lastfm.js`), sacado acá SIN cambiar una coma para que lo
-// importen los dos que la usan, esa función y el escaneo de `#generos`
-// (`util/generos-escaneo.js`). Una regla escrita dos veces diverge (v=219). Recibe el
-// `toptags.tag` de la respuesta tal cual (una lista).
-export function filtrarEtiquetasLastfm(lista) {
-  return lista
-    .map(t => ({ name: (t.name || '').toLowerCase(), count: parseInt(t.count) || 0 }))
-    .filter(t => t.name && t.count >= 5);
 }
 
 // Las fuentes que contestaron, en el orden en que se escribieron.
@@ -178,6 +168,20 @@ export function crearAlmacenGeneros({ leerRango, escribir, escribirVarios, leerM
     });
   }
 
+  // v=400 (tanda 168): suma lo que otra pestaña guardó después de que ésta cargara (`leerFrescos`), fuente por
+  // fuente, la más nueva de cada una. Sin esto, `guardar` escribía el registro ENTERO a partir de lo que esta
+  // pestaña conocía, y lo que la otra hubiera traído de otra fuente se perdía.
+  function adoptar(frescos) {
+    for (const [k, b] of frescos) {
+      if (!registroValido(uid, b)) continue;
+      const a = mapa?.get(k);
+      if (!a) { mapa?.set(k, b); continue; }
+      const fuentes = { ...a.fuentes };
+      for (const n of FUENTES) if (b.fuentes[n] && (b.fuentes[n].fecha ?? 0) > (fuentes[n]?.fecha ?? -1)) fuentes[n] = b.fuentes[n];
+      mapa.set(k, { ...a, fuentes });
+    }
+  }
+
   const contar = () => (mapa ? mapa.size : 0);
 
   // v=313: el registro CRUDO de un artista (lo que contestó cada fuente), o `null`. Lo lee el
@@ -214,5 +218,5 @@ export function crearAlmacenGeneros({ leerRango, escribir, escribirVarios, leerM
     return { added, updated, total: pares.length };
   }
 
-  return { cargar, listo, leer, registro, guardar, contar, exportar, importar, get uid() { return uid; } };
+  return { cargar, listo, leer, registro, guardar, adoptar, contar, exportar, importar, get uid() { return uid; } };
 }

@@ -32,12 +32,12 @@
 // se sumó DESPUÉS de medir lo que se le escapaba a la versión 1 (ver `PENDIENTES.md`); «como X» =
 // no se vio en ninguna muestra y se agregó por ser de la misma clase que X (son las sospechosas).
 
-import { decidirEtiquetas } from './generos-artista.js?v=399';
-import { mismoArtistaAutocorregido, claveEscritura } from './autocorrect-lastfm.js?v=399';
+import { decidirEtiquetas } from './generos-artista.js?v=400';
+import { mismoArtistaAutocorregido, claveEscritura } from './autocorrect-lastfm.js?v=400';
 // ⚠️ Un import circular A PROPÓSITO: `generos-escaneo.js` importa `generosDeArtista` de acá para
 // «Cuánto se sabe», y acá hace falta su `yaBuscado` (UNA sola función decide «ya buscado», v=219).
 // Es seguro porque ninguno de los dos usa lo del otro al cargarse, solo adentro de funciones.
-import { yaBuscado } from './generos-escaneo.js?v=399';
+import { yaBuscado } from './generos-escaneo.js?v=400';
 
 /** Lo que NO es un género, en minúsculas. Cada entrada, con de dónde sale. */
 export const NO_ES_GENERO = new Set([
@@ -116,11 +116,22 @@ export const NO_ES_GENERO = new Set([
   'nigeria',            // [62B: 1]
   'armenia',            // [62B: 1]
   'armenian',           // [62B: 1]
+  'britannique',        // [168: 2]
+  'myanmar',            // [168: 1]
+  'burma',              // [168: 1]
+  'latin american',     // [168: 1]
   // instrumentos y cómo suena (no qué género es)
   'piano',              // [61: 2]
   'acoustic',           // [62A: 3]
   'instrumental',       // [61: 1]
   'guitar',             // [como piano]
+  'mellow',             // [168: 1]
+  'melancholic',        // [168: 1]
+  'sad',                // [168: 1]
+  'lonely',             // [168: 1]
+  'bittersweet',        // [168: 1]
+  'introspective',      // [168: 1]
+  'depressive',         // [168: 1]
   // quién canta
   'female vocalists',   // [61: 5 · 62A: 8]
   'male vocalists',     // [62A: 4]
@@ -128,6 +139,7 @@ export const NO_ES_GENERO = new Set([
   'girl groups',        // [62A: 1]
   'femboy',             // [62A: 1]
   'male vocalist',      // [como male vocalists]
+  'queer',              // [168: 1]
   // etiquetas personales, oficios y formatos
   'all',                // [61: 1]
   'spotify',            // [61: 1]
@@ -145,6 +157,23 @@ export const NO_ES_GENERO = new Set([
   'cocaine',            // [62B: 1]
   'composer',           // [62B: 1]
   'podcast',            // [62B: 1]
+  'pianist',            // [168: 1]
+  'top 100',            // [168: 1]
+  'top 10',             // [168: 1]
+  'top 5',              // [168: 1]
+  'poggers',            // [168: 1]
+  'songwriter',         // [168: 1]
+  'composers',          // [168: 1]
+  'singers',            // [168: 1]
+  'rap musicians',      // [168: 1]
+  'rapmusiker',         // [168: 1]
+  'singstimme',         // [168: 1]
+  'musikproduzent',     // [168: 1]
+  'businesspeople',     // [168: 1]
+  'fashion designers',  // [168: 1]
+  'modeschöpfer',       // [168: 1]
+  'regisseur',          // [168: 1]
+  'african american musicians', // [168: 1]
   'seen live',          // [como all]
   'favorites',          // [como all]
   'favourites',         // [como all]

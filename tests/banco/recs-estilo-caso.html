@@ -12,9 +12,9 @@
 //     INVENTADOS, `/search?type=track` con el catálogo inventado de `recs-estilo-datos.mjs`, y los dos
 //     POST de «Crear playlist»). Nada sale a `api.spotify.com`;
 //   · (T167) `/me/top/artists` y `/search?type=artist` también inventados, y un Deezer simulado (`deezer-simulado.mjs`), que se
-//     anota en el mismo registro que Last.fm. Nada sale a `api.deezer.com`;
-//   · un Last.fm simulado que vive en la MADRE (`parent.__lf`), para que su registro sobreviva a los
-//     iframes. Nada sale a `ws.audioscrobbler.com`.
+//     anota en el mismo registro que MusicBrainz. Nada sale a `api.deezer.com`;
+//   · un MusicBrainz simulado que vive en la MADRE (`parent.__lf`), para que su registro sobreviva a los
+//     iframes. Nada sale a `musicbrainz.org`.
 // La madre conduce desde afuera (mismo origen): cambia el hash, aprieta botones y lee el DOM.
 //
 //   window.__search429En = N   la búsqueda número N (de este marco) contesta 429 (la cuota)
@@ -23,12 +23,13 @@
 //
 // `?foto=estilos|lista|corte|artista|artista-corte` (para las capturas SEMBRADAS, con un conductor externo; los dos
 // últimos, de la tanda 141, tocan UN artista: sin errores o con un 429 en su 2.ª búsqueda): siembra el
-// almacén, usa un Last.fm local de mentira, conduce el flujo entero solo y marca `data-foto="listo"`.
+// almacén, usa un MusicBrainz local de mentira, conduce el flujo entero solo y marca `data-foto="listo"`.
 // `&preset=papel` aplica ese preset antes de la foto. Las animaciones de la app van en «siempre».
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
-import { UID, TOP, likes, buscar, crearLastfm, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
+import { UID, TOP, likes, buscar, crearTerceros, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
 import { instalarDeezer } from '/banco/deezer-simulado.mjs';
+import { instalarMB } from '/banco/musicbrainz-simulado.mjs';
 
 const q = new URLSearchParams(location.search);
 const MARCO = q.get('marco') || 'x';
@@ -80,20 +81,11 @@ window.Chart = class { destroy() {} resize() {} };
 
 if (FOTO) {
   await sembrarEtiquetas(anclar, UID);
-  window.__lfLocal = crearLastfm();
+  window.__lfLocal = crearTerceros();
 }
 
-// El Last.fm simulado, por ENCIMA de la Spotify simulada (que bloquea todo host no declarado).
-const debajo = window.fetch;
-window.fetch = (entrada, opciones = {}) => {
-  const url = typeof entrada === 'string' ? entrada : (entrada instanceof URL ? entrada.href : entrada.url);
-  const abs = new URL(url, location.href);
-  if (abs.hostname !== 'ws.audioscrobbler.com') return debajo(entrada, opciones);
-  const lf = FOTO ? window.__lfLocal : parent.__lf;
-  return lf.responder(abs.href, { marco: MARCO, metodo: String(opciones.method || 'GET').toUpperCase() })
-    .then((r) => new Response(r.cuerpo, { status: r.status, headers: { 'content-type': 'application/json' } }));
-};
-
+// El MusicBrainz simulado, por ENCIMA de la Spotify simulada (que bloquea todo host no declarado).
+instalarMB((url, meta) => (FOTO ? window.__lfLocal : parent.__lf).responder(url, meta), MARCO);
 instalarDeezer((url) => (FOTO ? window.__lfLocal : parent.__lf).deezer(url, { marco: MARCO }));
 
 window.__preset = async (id) => {
@@ -144,7 +136,7 @@ if (FOTO) {
     await esperarReal(() => $('#recs-estilo-btn'), { que: 'las recomendaciones', vueltas: 8000 });
     // `?foto=ocupado` (tanda 143): la página toma el candado de la búsqueda de géneros y no lo suelta, como si otra
     // pestaña estuviera buscando: «Agrupar por estilo» pinta la tarjeta de «ocupado».
-    if (FOTO === 'ocupado') await new Promise((tomado) => navigator.locks.request('fonoteca-generos-escaneo', () => { tomado(); return new Promise(() => {}); }));
+    if (FOTO === 'ocupado') await new Promise((tomado) => navigator.locks.request('fonoteca-mapa-escaneo', () => { tomado(); return new Promise(() => {}); }));
     $('#recs-estilo-btn').click();
     await esperarReal(() => $(FOTO === 'ocupado' ? '[data-recs-estilo="fallo"]' : '[data-recs-estilo="estilos"]'), { que: 'los estilos', vueltas: 20000 });
   }

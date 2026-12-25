@@ -47,4 +47,5 @@ export const leerFrescos = async () => new Map(), registroConFrescos = (propio) 
 export const idbEntriesEnRango = async () => [];
 // T167 (v=399): los más escuchados salen de `getMyTop` (Spotify); los parecidos, de `api/deezer.js` (`getSimilarArtists`, arriba).
 export const getMyTop = async () => [{ name: 'Artista Inventado' }];
+export const TEXTO_OCUPADO = '', buscarGeneros = async () => ({ candado: 'ocupado', valor: null });   // T168 (v=400)
 export const TEXTO_PRO = '', TEXTO_DEEZER_NO_CONTESTA = '', TEXTO_SIN_ESTILOS_GUARDADOS = '', CODIGO_PRO = 33;

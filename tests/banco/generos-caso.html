@@ -11,7 +11,7 @@
 // Arranca la app ENTERA (`/js/app.js`) contra:
 //   · la Spotify simulada de `simulado.mjs`, con `/me` = HISTORY_OWNER_ID (así `loadArtistTracks()` sirve el
 //     historial del owner, que la madre sembró en IndexedDB INVENTADO, nunca el de Ian);
-//   · un Last.fm simulado que vive en la MADRE (`parent.__lf`). Nada sale a `ws.audioscrobbler.com`.
+//   · un MusicBrainz simulado que vive en la MADRE (`parent.__mb`). Nada sale a `musicbrainz.org`.
 // Y cuenta CADA `fetch` que hace la página, a cualquier host (`window.__fetchs`): desplegar un género,
 // «Ver todos» y «Mostrar 100 más» tienen que dar 0.
 //
@@ -20,6 +20,7 @@
 // despliega «cumbia lunar» y marca `data-foto="listo"`.
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { instalarMB } from '/banco/musicbrainz-simulado.mjs';
 
 const q = new URLSearchParams(location.search);
 const MARCO = q.get('marco') || 'x';
@@ -37,31 +38,22 @@ sim.ruta('GET', /^\/me$/, () => ({ id: HISTORY_OWNER_ID, display_name: 'Banco' }
 localStorage.setItem('fonoteca_last_user_id', HISTORY_OWNER_ID);
 localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: HISTORY_OWNER_ID, display_name: 'Banco' }));
 
-// El Last.fm simulado, por ENCIMA de la Spotify simulada (que bloquea todo host externo no declarado), y el
+// El MusicBrainz simulado, por ENCIMA de la Spotify simulada (que bloquea todo host externo no declarado), y el
 // contador de TODOS los `fetch` de la página por encima de los dos.
+instalarMB((url, meta) => (q.get('foto') ? window.__mbLocal : parent.__mb).responder(url, meta), MARCO);
 const debajo = window.fetch;
 window.fetch = (entrada, opciones = {}) => {
   const url = typeof entrada === 'string' ? entrada : entrada.url;
   const abs = new URL(url, location.href);
   window.__fetchs.push(abs.href);
-  if (abs.hostname !== 'ws.audioscrobbler.com') return debajo(entrada, opciones);
-  const lf = q.get('foto') ? window.__lfLocal : parent.__lf;
-  return new Promise((resolver, rechazar) => {
-    const signal = opciones.signal;
-    let hecha = false;
-    const abortar = () => { if (hecha) return; hecha = true; rechazar(new DOMException('abortado', 'AbortError')); };
-    if (signal?.aborted) return abortar();
-    signal?.addEventListener('abort', abortar, { once: true });
-    lf.responder(abs.href, { marco: MARCO })
-      .then((r) => { if (hecha) return; hecha = true; resolver(new Response(r.cuerpo, { status: r.status, headers: { 'content-type': 'application/json', 'access-control-allow-origin': '*' } })); }, rechazar);
-  });
+  return debajo(entrada, opciones);
 };
 
 if (q.get('foto')) {
   const D = await import('/banco/generos-datos.mjs');
   await D.sembrarHistorial(anclar);
   await D.sembrarEtiquetas(anclar, HISTORY_OWNER_ID);
-  window.__lfLocal = D.crearLastfm();
+  window.__mbLocal = D.crearMB();
   location.hash = '#generos';
 }
 await import('/js/app.js');

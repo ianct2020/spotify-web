@@ -153,7 +153,7 @@ async function pintarInicio({ falla = null, etiquetas = 0, likes = 0 } = {}) {
   return elementos.get('genre-content')?.innerHTML || '';
 }
 const plano = (s) => s.replace(/\s+/g, ' ').trim();
-const TERCEROS = ['getAllLikedTracks', 'getArtistTopTags', 'setCachedTags', 'mergeCachedTags', 'musicbrainz'];
+const TERCEROS = ['getAllLikedTracks', 'getArtistTopTags', 'setCachedTags', 'mergeCachedTags', 'musicbrainz'];   // T168: `getArtistTopTags` y `musicbrainz` ya no existen; si vuelven, se nota
 
 console.log('\n[2a] #genre con cargarEtiquetas() que tira');
 {

@@ -1,32 +1,32 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId, getMyTop } from '../api.js?v=399';
-import { getKey, pedirLastfmCrudo, cargarEtiquetas, registroEtiquetas, setCachedTags, TEXTO_PRO } from '../api/lastfm.js?v=399';
-import { getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=399';
-import { juntarRecomendados, nadieContesto, textoSinContestar, TOP_ARTISTAS, PARECIDOS_POR_ARTISTA } from '../util/recs-similares.js?v=399';
-import { urlEtiquetas, conCandado, leerFrescos, registroConFrescos, CODIGO_PRO } from '../util/generos-escaneo.js?v=399';
-import { idbEntriesEnRango } from '../idb.js?v=399';
-import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=399';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getAllLikedTracks, getCurrentUserId, getMyTop } from '../api.js?v=400';
+import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js?v=400';
+import { getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=400';
+import { juntarRecomendados, nadieContesto, textoSinContestar, TOP_ARTISTAS, PARECIDOS_POR_ARTISTA } from '../util/recs-similares.js?v=400';
+import { TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=400';
+import { buscarGeneros } from '../util/generos-mb-red.js?v=400';
+import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=400';
 import {
-  pedirEtiquetas, pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, TEXTO_SIN_ESTILOS_GUARDADOS, planDeLista, textoCoste, TITULO_COSTE,
+  pendientesDeEtiquetas, agruparPorEstilo, textoSinEstilo, ARTISTAS_POR_ESTILO, TEXTO_SIN_ESTILOS, TEXTO_SIN_ESTILOS_GUARDADOS, planDeLista, textoCoste, TITULO_COSTE,
   armarLista, textoCabecera, textoCorte, textoSinBuscar, textoSinResolver, nombreSugerido, descripcionPlaylist,
   TEMAS_MIN, TEMAS_MAX, TEMAS_DEFECTO,
-} from '../util/recs-estilo.js?v=399';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { getPreview } from '../api/preview-providers.js?v=399';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=399';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=399';
-import { openTrackCard } from './track-card.js?v=399';
-import { openAlbumCard } from './album-card.js?v=399';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=399';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
-import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=399';
+} from '../util/recs-estilo.js?v=400';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { getPreview } from '../api/preview-providers.js?v=400';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=400';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=400';
+import { openTrackCard } from './track-card.js?v=400';
+import { openAlbumCard } from './album-card.js?v=400';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
+import { recuperarUriDeArtistaKey } from '../util/hidden-recover.js?v=400';
 import {
   artistasOcultos as hiddenArtists,
   alternarArtistaOculto,
   artistaEstaOculto,
-} from './artistas-ocultos.js?v=399';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=399';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=399';
+} from './artistas-ocultos.js?v=400';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=400';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=400';
 
 // Iconos de las dos fichas. Los mismos trazos que usa la tarjeta compartida.
 // Mismos trazos que el ojo de discover-common.js (v=165), acá con 14px para
@@ -286,7 +286,7 @@ function renderRecommendations(ruta = vigilarRuta()) {
           : `${shown.length} artistas recomendados (filtrados los que ya tienes en likes). Click para ver top tracks.`}
       </div>
       ${viewMode === 'normal' && shown.length >= 2
-        ? `<div class="recs-estilo-cabecera-botones"><button class="btn btn-secondary btn-sm" id="recs-estilo-btn" title="Agrupa estos ${shown.length} artistas por estilo según Last.fm, para armar una playlist de un estilo. Solo se piden las etiquetas que no están guardadas en este navegador.">Agrupar por estilo</button>${hiddenToggleBtn}</div>`
+        ? `<div class="recs-estilo-cabecera-botones"><button class="btn btn-secondary btn-sm" id="recs-estilo-btn" title="Agrupa estos ${shown.length} artistas por estilo, para armar una playlist de un estilo. Solo se piden las etiquetas que no están guardadas en este navegador.">Agrupar por estilo</button>${hiddenToggleBtn}</div>`
         : hiddenToggleBtn}
     </div>
     <div class="smart-grid smart-grid-compact">
@@ -641,16 +641,14 @@ async function crearPlaylistDeSeleccion(suggested, descripcion) {
 // ── Playlists por estilo (v=369, tanda 132) ──────────────────────────────────
 //
 // «Agrupar por estilo» → las etiquetas de los recomendados a la vista (solo las que no están
-// buscadas, de a una por segundo, en el almacén de `#generos`) → los estilos de 2 o más artistas →
+// buscadas, en MusicBrainz y en el almacén de `#generos`) → los estilos de 2 o más artistas →
 // un estilo → «Armar la lista» (hasta 6 artistas × 10-15 temas) → «Crear playlist». La lógica es
 // `util/recs-estilo.js` (puro); acá solo se pinta y se enchufa lo de verdad. Abrir `#recs` y
 // «Generar recomendaciones» no cambiaron de costo: nada de esto corre sin su botón.
 
-// La última agrupación: los nombres a la vista, los que Last.fm no contestó, si se paró, el estilo
+// La última agrupación: los nombres a la vista, los homónimos sin desempatar, cómo terminó, el estilo
 // elegido y los temas por artista. «Volver a los estilos» repinta con esto: 0 peticiones.
 let estiloCtx = null;
-
-const relojReal = { ahora: () => Date.now(), esperar: (ms) => sleep(ms) };
 
 function pintarFalloEstilo(texto, error = null) {
   const panel = document.getElementById('recs-panel');
@@ -670,7 +668,7 @@ function pintarProgresoEtiquetas(hechos, total) {
   if (relleno) relleno.style.width = total ? `${(hechos / total) * 100}%` : '100%';
   if (txt) {
     txt.textContent = total
-      ? `${hechos} de ${total} artistas preguntados a Last.fm (uno por segundo).`
+      ? `${hechos} de ${total} artistas preguntados a MusicBrainz.`
       : 'Todo estaba guardado: no hace falta preguntar nada.';
   }
 }
@@ -679,18 +677,18 @@ async function agruparPorEstiloDe(nombres) {
   const ruta = vigilarRuta();
   const panel = document.getElementById('recs-panel');
   if (!panel) return;
-  const parar = { pedido: false };
+  const ctrl = new AbortController();
   panel.innerHTML = `
     <div class="card recs-estilo" data-recs-estilo="etiquetas">
       <div class="recs-estilo-fila">
-        <div class="recs-estilo-titulo">Preguntando a Last.fm el estilo de tus recomendados…</div>
+        <div class="recs-estilo-titulo">Preguntando a MusicBrainz el estilo de tus recomendados…</div>
         <button class="btn btn-secondary btn-sm" id="recs-estilo-parar">Parar</button>
       </div>
       <div class="recs-estilo-barra"><div class="recs-estilo-barra-relleno" id="recs-estilo-relleno"></div></div>
       <div class="recs-estilo-nota" id="recs-estilo-progreso">Leyendo lo que ya está guardado…</div>
     </div>`;
   document.getElementById('recs-estilo-parar').onclick = (e) => {
-    parar.pedido = true;
+    ctrl.abort();
     e.currentTarget.disabled = true;
     e.currentTarget.textContent = 'Parando…';
   };
@@ -710,67 +708,43 @@ async function agruparPorEstiloDe(nombres) {
   }
   if (!ruta.vigente()) return;
 
-  // v=380 (tanda 143): lo que le pide a Last.fm va con EL candado de `#generos` (`conCandado`, importado: el mismo
-  // nombre), así dos pestañas no le piden el doble. Con el candado en la mano se relee lo que otra pestaña guardó
-  // (el `Map` de `cargarEtiquetas` es de la primera carga de ésta y no lo ve) y se usa el registro combinado,
-  // también para agrupar. El candado se suelta al terminar `pedirEtiquetas`, no mientras miras los estilos.
-  const key = getKey();
-  const corrida = await conCandado(typeof navigator !== 'undefined' ? navigator.locks : undefined, async () => {
-    let frescos;
-    try {
-      frescos = await leerFrescos(uid, idbEntriesEnRango);
-    } catch (e) {
-      return { fallo: e };
-    }
-    if (!ruta.vigente()) return null;
-    const registro = registroConFrescos(registroEtiquetas, () => frescos);
-    pintarProgresoEtiquetas(0, pendientesDeEtiquetas(nombres, registro).length);
-    const r = await pedirEtiquetas({
-      nombres,
-      registro,
-      pedir: (n) => pedirLastfmCrudo(urlEtiquetas(n, key)),
-      guardar: (n, tags, artista) => setCachedTags(n, tags, 'lastfm', artista === undefined ? null : { artista }),
-      reloj: relojReal,
-      seguir: () => ruta.vigente() && !parar.pedido,
-      onPaso: ({ hechos, total }) => { if (ruta.vigente()) pintarProgresoEtiquetas(hechos, total); },
+  // Los que faltan, con la regla, el ritmo y EL candado de `#generos` y `#mapa` (v=400, tanda 168; el candado es de
+  // v=380). Los recomendados no están en tu historial: van sin tema, así que un homónimo queda sin etiquetas. El
+  // candado se suelta al terminar de pedir, no mientras miras los estilos.
+  const sinTema = new Set();
+  let hechos = 0;
+  let total = 0;
+  let corrida;
+  try {
+    corrida = await buscarGeneros({
+      uid, lista: nombres.map((nombre) => ({ nombre, tema: null })), signal: ctrl.signal, seguir: () => ruta.vigente(), sinTema,
+      alEmpezar: (registro) => { total = pendientesDeEtiquetas(nombres, registro).length; pintarProgresoEtiquetas(0, total); },
+      onArtista: () => { hechos++; if (ruta.vigente()) pintarProgresoEtiquetas(hechos, total); },
     });
-    return { r, registro };
-  });
+  } catch (e) {
+    console.warn('[recs] la búsqueda de géneros se cortó:', e);
+    if (!ruta.vigente()) return;
+    pintarFalloEstilo('La búsqueda de géneros se ha cortado por un error, así que no se ha agrupado nada. Recarga la página para volver a intentarlo.', e);
+    return;
+  }
   if (!ruta.vigente()) return;
   if (corrida.candado === 'ocupado') {
-    pintarFalloEstilo('Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador. Para no pedirle el doble a Last.fm, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».');
+    pintarFalloEstilo(`${TEXTO_OCUPADO} Para no pedirle el doble a MusicBrainz, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».`);
     return;
   }
-  if (!corrida.valor) return;
-  if (corrida.valor.fallo) {
-    const e = corrida.valor.fallo;
-    console.warn('[recs] no se pudieron releer las etiquetas guardadas:', e);
-    pintarFalloEstilo('No se han podido leer las etiquetas de género que ya están guardadas en este navegador, así que no se ha agrupado nada (se volvería a pedir lo que ya está). Recarga la página para volver a intentarlo.', e);
-    return;
-  }
-  const { r, registro } = corrida.valor;
-  if (r.noContesto.length) {
-    console.warn('[recs] Last.fm no contestó por estos artistas (no se guarda nada de ellos):',
-      r.noContesto.map(x => `${x.nombre} (${x.codigo ?? x.status})`).join(' · '));
-  }
-  if (!ruta.vigente()) return;
-  // v=399 (tanda 167): con el 33 (Last.fm pide Pro) se agrupa igual, con lo que ya estaba guardado. Con un
-  // 10 o un 26 (la clave está mal) sigue sin agrupar.
-  const pidePro = r.motivo === 'key' && r.codigo === CODIGO_PRO;
-  if (r.motivo === 'key' && !pidePro) {
-    pintarFalloEstilo(`Last.fm no acepta la clave de la API (error ${r.codigo}), así que se ha parado. Lo que ya había contestado se ha guardado.`);
-    return;
-  }
-  if (r.motivo === 'no-guarda') {
-    pintarFalloEstilo('No se ha podido guardar lo que contestó Last.fm en este navegador, así que se ha parado para no pedir de más.');
+  const { motivo, noSePudo } = corrida.valor;
+  if (noSePudo.length) console.warn('[recs] MusicBrainz no aceptó el pedido de estos artistas (no se guarda nada de ellos):', noSePudo.join(' · '));
+  if (motivo === 'no-guarda') {
+    pintarFalloEstilo('No se ha podido guardar lo que contestó MusicBrainz en este navegador, así que se ha parado para no pedir de más.');
     return;
   }
   estiloCtx = {
     nombres,
-    registro,
-    noContesto: new Set(r.noContesto.map(x => x.nombre)),
-    parado: r.motivo === 'parado',
-    pidePro,
+    registro: registroEtiquetas,
+    sinTema,
+    aviso: motivo === 'parado' ? 'Paraste antes de terminar: se agrupa con lo que ya había.'
+      : motivo === 'pausa' || noSePudo.length ? 'MusicBrainz no ha contestado por todos: se agrupa con lo que ya estaba guardado.' : '',
+    incompleto: motivo !== 'completo' || noSePudo.length > 0,
     estilos: [],
     estilo: null,
     temas: TEMAS_DEFECTO,
@@ -781,17 +755,17 @@ async function agruparPorEstiloDe(nombres) {
 function renderEstilos() {
   const panel = document.getElementById('recs-panel');
   if (!panel || !estiloCtx) return;
-  const { estilos, cuentas } = agruparPorEstilo(estiloCtx.nombres, estiloCtx.registro, estiloCtx.noContesto);
+  const { estilos, cuentas } = agruparPorEstilo(estiloCtx.nombres, estiloCtx.registro, estiloCtx.sinTema);
   estiloCtx.estilos = estilos;
   if (estiloCtx.estilo && !estilos.some(e => e.estilo === estiloCtx.estilo)) estiloCtx.estilo = null;
-  const sin = textoSinEstilo(cuentas, { paraste: !estiloCtx.pidePro });
+  const sin = textoSinEstilo(cuentas);
   panel.innerHTML = `
     <div class="recs-estilo" data-recs-estilo="estilos" data-estilos="${estilos.length}">
       <div class="recs-estilo-fila"><button class="btn btn-secondary btn-sm" id="recs-estilo-volver">← Volver</button></div>
-      ${estiloCtx.parado ? '<p class="recs-estilo-nota">Paraste antes de terminar: se agrupa con lo que ya había.</p>' : ''}${estiloCtx.pidePro ? `<p class="recs-estilo-nota" data-recs-estilo-pro>${TEXTO_PRO} Se agrupa con lo que ya tienes guardado.</p>` : ''}
+      ${estiloCtx.aviso ? `<p class="recs-estilo-nota" data-recs-estilo-aviso>${estiloCtx.aviso}</p>` : ''}
       ${estilos.length
         ? `<div class="recs-estilo-pastillas" role="group" aria-label="Estilos de tus recomendados">${estilos.map(e => `<button type="button" class="recs-estilo-pastilla${e.estilo === estiloCtx.estilo ? ' is-on' : ''}" data-estilo="${escapeHtml(e.estilo)}" aria-pressed="${e.estilo === estiloCtx.estilo}">${escapeHtml(e.estilo)} <span class="recs-estilo-cuenta">${e.artistas.length}</span></button>`).join('')}</div>`
-        : `<p class="recs-estilo-vacio">${estiloCtx.pidePro ? TEXTO_SIN_ESTILOS_GUARDADOS : TEXTO_SIN_ESTILOS}</p>`}
+        : `<p class="recs-estilo-vacio">${estiloCtx.incompleto ? TEXTO_SIN_ESTILOS_GUARDADOS : TEXTO_SIN_ESTILOS}</p>`}
       ${sin ? `<p class="recs-estilo-nota" data-recs-estilo-sin>${escapeHtml(sin)}</p>` : ''}
       <div id="recs-estilo-plan"></div>
     </div>`;

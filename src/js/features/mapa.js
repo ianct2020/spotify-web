@@ -42,6 +42,7 @@ import { escapeHtml, pageHeader } from '../ui/components.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { armarMapa, universo, claveArtista, claveArea, claveRitmo, PREFIJO_ARTISTA, PREFIJO_AREA, MIN_MINUTOS } from '../util/mapa-paises.js';
 import { escanear, conCandado, peticionesPorMinuto, estimarLoQueFalta, textoLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js';
+import { TEXTO_OCUPADO } from '../util/generos-escaneo.js';
 import { armarMundo, textoDetalle, textoNoSeVen, etiquetaMapa, leyenda } from '../util/mapa-mundo.js';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR
@@ -516,7 +517,7 @@ function htmlEscaneo(m, st) {
       botones = seguir;
       break;
     case 'ocupado':
-      cuerpo = `<p class="mapa-estado-t">Ya hay una búsqueda en marcha en otra pestaña de este navegador.</p>
+      cuerpo = `<p class="mapa-estado-t">${TEXTO_OCUPADO}</p>
         <p class="mapa-ayuda">Para no pedirle el doble a MusicBrainz, aquí no se busca. Cuando termine allí, aprieta «Seguir».</p>${progreso}`;
       botones = seguir;
       break;

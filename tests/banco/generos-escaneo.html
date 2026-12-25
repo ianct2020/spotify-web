@@ -1,35 +1,36 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco generos-escaneo — buscar los géneros de tu historial, con un Last.fm de mentira</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco generos-escaneo — buscar los géneros de tu historial, con un MusicBrainz de mentira</title>
 <style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
 </head><body>
 <pre id="progreso"></pre>
 <div id="marcos"></div>
 <script type="module">
-// ── Qué prueba este banco (v=313, tanda 61) ──────────────────────────────────
+// ── Qué prueba este banco (v=313, tanda 61; v=400, tanda 168: contra MusicBrainz) ──────────────────────────────────
 //
 // `#generos` REAL, en la app ENTERA (`generos-escaneo-caso.html`, uno por iframe), con `/me` =
 // owner contestado por la Spotify simulada, un historial INVENTADO sembrado en la clave del caché
-// del owner, tres registros sembrados en el almacén de etiquetas y un Last.fm SIMULADO que vive
+// del owner, tres registros sembrados en el almacén de etiquetas y un MusicBrainz SIMULADO que vive
 // acá, en la madre, para que su registro sobreviva a la recarga de un iframe. Nada sale a
-// `ws.audioscrobbler.com` ni a `api.spotify.com`.
+// `musicbrainz.org` ni a `api.spotify.com`.
 //
-//   A. abrir `#generos` pide 0 a Last.fm y exactamente 1 `/me` (el de la vista; el del arranque
+//   A. abrir `#generos` pide 0 a MusicBrainz y exactamente 1 `/me` (el de la vista; el del arranque
 //      aparte), también al volver y tras recargar;
 //   B. con dos sembrados como ya buscados (uno `lastfm` con etiquetas, uno `migrado` con
 //      etiquetas) y uno `migrado` con `[]`, «Seguir» pide EXACTAMENTE los que faltan (y el del
-//      migrado vacío), con una sola respuesta definitiva por artista, y al final las filas (cinco
+//      migrado vacío), con una sola respuesta definitiva por pedido, y al final las filas (cinco
 //      desde v=314) dan la cuenta a mano;
-//   C. con errores de cuota (29) y 503 en un patrón fijo, el escaneo termina igual, cada fallo se
+//   C. con 429 y 503 en un patrón fijo, el escaneo termina igual, cada fallo se
 //      reintentó con el MISMO artista y nadie quedó guardado por un fallo;
 //   D. recargar a mitad y «Seguir» no repite nada contestado;
 //   E. salir de la ruta a mitad para: la petición que estaba en vuelo (colgada) se ABORTA al salir
-//      (sin eso se queda viva para siempre, con el candado tomado), 0 peticiones a Last.fm en los
+//      (sin eso se queda viva para siempre, con el candado tomado), 0 peticiones a MusicBrainz en los
 //      30 s de reloj siguientes, y sin errores;
-//   F. dos iframes: uno busca y el otro lo dice (el candado);
+//   F. tres iframes: uno busca géneros; otro en `#generos` y otro en `#mapa` lo dicen y no piden nada (el candado es uno);
 //   G. «Limpiar caché» conserva `generos_artista_v1_` y borra `generos_ritmo_v1_`;
 //   H. con `cargarEtiquetas` fallando (IndexedDB rota en el caso), la vista dice que no pudo leer
 //      y NO hay botón de buscar;
 //   I. a 390 px, ninguna fila de «Cuánto se sabe» desborda (`scrollWidth <= clientWidth`; seis `tr` desde
 //      v=314: las cinco filas y el pie);
+//   J. el contraste de los textos nuevos en los cuatro presets, ≥ 4,5:1, y nada desborda a 1366×591;
 //   y en todos: 0 rutas sin simular, 0 hosts externos fuera de los simulados, 0 errores.
 //
 // ⚠️ Todas las esperas van con `esperarReal` (una petición al propio servidor por vuelta): un
@@ -37,7 +38,8 @@
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
-import { crearLastfm, sembrarHistorial, sembrarEtiquetas, ESPERADO } from '/banco/generos-escaneo-datos.mjs';
+import { contraste } from '/banco/contraste.mjs';
+import { crearMB, sembrarHistorial, sembrarEtiquetas, ESPERADO } from '/banco/generos-escaneo-datos.mjs';
 
 const ANCHO = +(new URLSearchParams(location.search).get('ancho') || 1351);
 const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
@@ -45,9 +47,9 @@ const progreso = (t) => { document.getElementById('progreso').textContent = t; }
 const VUELTAS = 60000;
 
 // Sin fallos al abrir; el patrón de C se enciende al empezar a buscar.
-const lf = crearLastfm();
-window.__lf = lf;
-const PATRON = (n) => (n % 5 === 3 ? 29 : n % 7 === 4 ? 503 : null);
+const lf = crearMB();
+window.__mb = lf;
+const PATRON = (n) => (n % 5 === 3 ? 429 : n % 7 === 4 ? 503 : null);
 const delMarco = (m) => lf.log.filter((e) => e.marco === m);
 
 function abrirMarco(nombre, { alto = 900, ancho = ANCHO, extra = '' } = {}) {
@@ -76,7 +78,7 @@ try {
   await sembrarEtiquetas(anclar, HISTORY_OWNER_ID);
   localStorage.setItem('fonoteca_last_user_id', HISTORY_OWNER_ID);
 
-  // ── A. Abrir no le pide nada a Last.fm ────────────────────────────────────
+  // ── A. Abrir no le pide nada a MusicBrainz ────────────────────────────────────
   progreso('A: abrir #generos');
   let A = abrirMarco('A');
   await arrancado(A, 'el marco A');
@@ -85,10 +87,10 @@ try {
   // Cinco segundos de reloj quieto: si abrir arrancara la búsqueda, la primera petición sale en ese rato.
   const tAbrir = performance.now();
   await esperarReal(() => performance.now() - tAbrir > 5000, { que: '5 s de reloj después de abrir', vueltas: VUELTAS });
-  afirmar(lf.log.length === 0, `A: abrir #generos no pide nada a Last.fm en 5 s de reloj (pidió ${lf.log.length})`);
+  afirmar(lf.log.length === 0, `A: abrir #generos no pide nada a MusicBrainz en 5 s de reloj (pidió ${lf.log.length})`);
   afirmar(vista(A).dataset.estado === 'quieto', `A: abrir deja la búsqueda quieta (${vista(A).dataset.estado})`);
   datos.abrir = { lf: lf.log.length, me: meDe(A) - meArranque, meArranque, filas: filas(A), artistas: artistas(A), boton: boton(A, 'buscar')?.textContent.trim() };
-  afirmar(lf.log.length === 0, `A: abrir #generos no pide nada a Last.fm (pidió ${lf.log.length})`);
+  afirmar(lf.log.length === 0, `A: abrir #generos no pide nada a MusicBrainz (pidió ${lf.log.length})`);
   afirmar(datos.abrir.me === 1, `A: abrir #generos pide exactamente 1 /me además del del arranque (pidió ${datos.abrir.me}; arranque ${meArranque})`);
   afirmar(+vista(A).dataset.total === ESPERADO.total && +vista(A).dataset.universo === ESPERADO.universo, `el total y el universo son los de la cuenta a mano (${vista(A).dataset.total}, ${vista(A).dataset.universo})`);
   afirmar(datos.abrir.filas.join() === ESPERADO.abrir.filas.join() && datos.abrir.artistas.join() === ESPERADO.abrir.artistas.join(), `al abrir, las cinco filas = la cuenta a mano (${datos.abrir.filas} / ${datos.abrir.artistas})`);
@@ -99,7 +101,7 @@ try {
   afirmar(JSON.stringify(enPantalla) === JSON.stringify(['cumbia lunar', 'vals sintético']), `al abrir, los géneros son los de los dos ya buscados y nada más (${enPantalla.join(', ')})`);
 
   // ── C (arranque). Buscar, con el patrón de fallos encendido ───────────────
-  progreso('C: buscar con 29 y 503 en un patrón fijo');
+  progreso('C: buscar con 429 y 503 en un patrón fijo');
   lf.fallo = PATRON;
   boton(A, 'buscar').click();
   await esperarReal(() => lf.log.filter((e) => e.definitiva).length >= 3, { que: 'que lleguen tres respuestas definitivas', vueltas: VUELTAS });
@@ -119,11 +121,11 @@ try {
   const t0 = performance.now();
   await esperarReal(() => performance.now() - t0 > 30000, { que: '30 s de reloj después de salir', vueltas: VUELTAS });
   datos.salir = { alSalir, despues: lf.log.length - alSalir, relojMs: Math.round(performance.now() - t0) };
-  afirmar(datos.salir.despues === 0, `E: 0 peticiones a Last.fm en ${datos.salir.relojMs} ms de reloj después de salir (hubo ${datos.salir.despues})`);
+  afirmar(datos.salir.despues === 0, `E: 0 peticiones a MusicBrainz en ${datos.salir.relojMs} ms de reloj después de salir (hubo ${datos.salir.despues})`);
   sinErrores(A, 'A después de salir');
   const meAntesDeVolver = meDe(A);
   await irA(A, '#generos', 'que #generos vuelva a pintar', () => vista(A));
-  afirmar(lf.log.length === alSalir, 'A: volver a #generos no pide nada a Last.fm');
+  afirmar(lf.log.length === alSalir, 'A: volver a #generos no pide nada a MusicBrainz');
   afirmar(meDe(A) === meAntesDeVolver, `A: y volver no pide otro /me (${meDe(A) - meAntesDeVolver})`);
   afirmar(boton(A, 'buscar')?.textContent.trim() === 'Seguir', 'y ofrece «Seguir»');
 
@@ -138,10 +140,19 @@ try {
   boton(B, 'buscar').click();
   await esperarReal(() => vista(B).dataset.estado === 'ocupado', { que: 'que B diga que hay otra búsqueda', vueltas: VUELTAS });
   datos.dos = { pedidasPorB: delMarco('B').length, texto: texto(B, '[data-seccion="escaneo"]').slice(0, 160) };
-  afirmar(datos.dos.pedidasPorB === 0, `F: B no pidió nada a Last.fm (${datos.dos.pedidasPorB})`);
+  afirmar(datos.dos.pedidasPorB === 0, `F: B no pidió nada a MusicBrainz (${datos.dos.pedidasPorB})`);
   afirmar(/otra pestaña/.test(datos.dos.texto), `F: B lo dice: «${datos.dos.texto}»`);
   afirmar(vista(A).dataset.estado === 'escaneando', 'y A sigue buscando');
   sinErrores(B, 'B');
+  // T168: el candado es el de `#mapa`. La misma pestaña, en `#mapa`, tampoco arranca.
+  await irA(B, '#mapa', 'que #mapa pinte en B', () => $(B, '[data-mapa-accion="buscar"]'));
+  $(B, '[data-mapa-accion="buscar"]').click();
+  await esperarReal(() => /otra pestaña/.test(B.contentDocument.body.textContent), { que: 'que #mapa diga que hay otra búsqueda', vueltas: VUELTAS });
+  const tMapa = performance.now();
+  await esperarReal(() => performance.now() - tMapa > 4000, { que: '4 s de reloj con #mapa apretado', vueltas: VUELTAS });
+  datos.dos.pedidasPorMapa = delMarco('B').length;
+  afirmar(datos.dos.pedidasPorMapa === 0 && B.contentDocument.body.textContent.includes('Ya hay una búsqueda de países o de géneros en marcha en otra pestaña.'), `F: #mapa lo dice y no pide nada (${datos.dos.pedidasPorMapa})`);
+  sinErrores(B, 'B en #mapa');
   B.remove();
 
   // ── D. Cerrar a mitad y volver ────────────────────────────────────────────
@@ -158,7 +169,7 @@ try {
   const { idbEntriesEnRango } = await import('/js/idb.js');
   datos.cerrar.ritmo = (await anclar(idbEntriesEnRango('generos_ritmo_v1_'))).map(([k, w]) => ({ k, artistas: w?.value?.artistas, uid: w?.value?.uid }));
   afirmar(datos.cerrar.ritmo.length === 1 && datos.cerrar.ritmo[0].artistas >= 5 && datos.cerrar.ritmo[0].k === `generos_ritmo_v1_${HISTORY_OWNER_ID}` && datos.cerrar.ritmo[0].uid === HISTORY_OWNER_ID, `lo acumulado del ritmo está en IndexedDB, con el uid en la clave y en el valor (${JSON.stringify(datos.cerrar.ritmo)})`);
-  afirmar(/^Quedan ~\d+ peticiones: .+, según cuántos fallos dé Last\.fm\.$/.test(datos.cerrar.estimacion), `con 5 o más artistas medidos, la estimación (la del mapa, importada): «${datos.cerrar.estimacion}»`);
+  afirmar(/^Quedan ~\d+ peticiones: .+, según cuántos fallos dé MusicBrainz\.$/.test(datos.cerrar.estimacion), `con 5 o más artistas medidos, la estimación (la del mapa, importada): «${datos.cerrar.estimacion}»`);
   sinErrores(A, 'A antes de cerrar');
   A.remove();
   lf.congelado = false;
@@ -166,7 +177,7 @@ try {
   await arrancado(A, 'el marco A recargado');
   const meArranque2 = meDe(A);
   await irA(A, '#generos', 'que #generos pinte tras recargar', () => vista(A));
-  afirmar(lf.log.length === antesDeCerrar, 'A: abrir #generos tras recargar no pide nada a Last.fm');
+  afirmar(lf.log.length === antesDeCerrar, 'A: abrir #generos tras recargar no pide nada a MusicBrainz');
   afirmar(meDe(A) - meArranque2 === 1, `A: y pide 1 /me además del del arranque (${meDe(A) - meArranque2})`);
   afirmar(+vista(A).dataset.pendientes === datos.cerrar.pendientes, `lo buscado se conserva (${vista(A).dataset.pendientes} por pedir, antes ${datos.cerrar.pendientes})`);
   afirmar(boton(A, 'buscar')?.textContent.trim() === 'Seguir', 'y ofrece «Seguir»');
@@ -185,26 +196,42 @@ try {
   const fallos = lf.log.filter((e) => !e.definitiva && e.status !== 'colgada');
   datos.final = {
     peticiones: lf.log.length, pedidos, porArtista,
-    n29: fallos.filter((e) => e.codigo === 29).length, n503: fallos.filter((e) => e.status === 503).length,
+    n429: fallos.filter((e) => e.status === 429).length, n503: fallos.filter((e) => e.status === 503).length,
     filas: filas(A), artistas: artistas(A), errores: [...win(A).__errores],
   };
-  afirmar(JSON.stringify([...pedidos].sort()) === JSON.stringify([...ESPERADO.pedidos].sort()), `B: se pidieron exactamente los que faltaban, también el migrado vacío (${pedidos.join(', ')})`);
-  afirmar(pedidos.every((n) => porArtista[n] === 1), `B: una sola respuesta definitiva por artista (${JSON.stringify(porArtista)})`);
+  afirmar(JSON.stringify(pedidos) === JSON.stringify(ESPERADO.pedidos), `B: se pidieron exactamente los que faltaban, en su orden, y de más solo un alias y dos temas (${pedidos.join(', ')})`);
+  // El que se cortó entre su primer pedido y el segundo no dejó nada guardado: al volver se le pregunta de nuevo, entero.
+  const aMedias = lf.log.filter((e) => e.status === 'colgada' && / \[/.test(e.artista)).map((e) => e.artista.split(' [')[0]);
+  afirmar(pedidos.every((n) => porArtista[n] === 1 + aMedias.filter((m) => m === n).length), `B: una sola respuesta definitiva por pedido, salvo el que se cortó a medias (${aMedias}) (${JSON.stringify(porArtista)})`);
   afirmar(datos.final.filas.join() === ESPERADO.final.filas.join() && datos.final.artistas.join() === ESPERADO.final.artistas.join(), `B: al final, las cinco filas = la cuenta a mano (${datos.final.filas} / ${datos.final.artistas})`);
   afirmar(datos.final.filas.reduce((a, b) => a + b, 0) === ESPERADO.total, 'y suman el total');
-  afirmar(datos.final.n29 >= 2 && datos.final.n503 >= 1, `C: hubo errores de cuota y 503 de verdad (${datos.final.n29} y ${datos.final.n503})`);
+  afirmar(datos.final.n429 >= 2 && datos.final.n503 >= 1, `C: hubo 429 y 503 de verdad (${datos.final.n429} y ${datos.final.n503})`);
   afirmar(fallos.every((e) => lf.log.some((x) => x.n > e.n && x.artista === e.artista && x.definitiva)), 'C: cada fallo se reintentó con el MISMO artista hasta una respuesta definitiva');
   const { idbEntriesEnRango: rango } = await import('/js/idb.js');
   const G = await import('/js/util/generos-artista.js');
   const regs = Object.fromEntries((await anclar(rango(G.prefijoGeneros(HISTORY_OWNER_ID)))).map(([, v]) => [v.nombre, v]));
-  const mal = Object.entries(ESPERADO.guardado).filter(([n, tags]) => JSON.stringify(regs[n.toLowerCase()]?.fuentes?.lastfm?.tags) !== JSON.stringify(tags));
+  const mal = Object.entries(ESPERADO.guardado).filter(([n, esperado]) => { const m = regs[n.toLowerCase()]?.fuentes?.musicbrainz; return JSON.stringify([m?.clase, ...(m?.tags || []).map((t) => t.name)]) !== JSON.stringify(esperado) || m.regla !== 1; });
   afirmar(mal.length === 0, `C: lo guardado de cada uno es lo de su respuesta definitiva, ninguno por un fallo (${mal.map(([n]) => n).join(', ')})`);
-  afirmar(regs['hilo rojo']?.fuentes?.lastfm?.artista === 'Hilo Rojo Oficial', `se guarda el nombre que devolvió Last.fm (${regs['hilo rojo']?.fuentes?.lastfm?.artista})`);
-  afirmar(regs['lumbre norte']?.fuentes?.lastfm?.fecha === Date.UTC(2026, 8, 1) && regs['cassia vento']?.fuentes?.lastfm === null, 'los ya buscados no se tocaron');
-  afirmar(lf.log.every((e) => e.metodo === 'GET' && e.cabeceras.length === 0), 'todas las peticiones a Last.fm son GET y sin cabeceras propias');
-  afirmar(lf.log.every((e) => e.consulta.method === 'artist.gettoptags' && e.consulta.autocorrect === '1' && e.consulta.format === 'json'), 'y todas con la consulta de getArtistTopTags (artist.gettoptags + autocorrect=1)');
+  afirmar(regs['lumbre norte']?.fuentes?.lastfm?.fecha === Date.UTC(2026, 8, 1) && regs['lumbre norte'].fuentes.musicbrainz === null && regs['cassia vento']?.fuentes?.musicbrainz === null, 'los que ya tenían género no se tocaron');
+  afirmar(lf.log.every((e) => e.metodo === 'GET' && e.cabeceras.length === 0), 'todas las peticiones a MusicBrainz son GET y sin cabeceras propias');
+  afirmar(lf.log.every((e) => /^https:\/\/musicbrainz\.org\/ws\/2\/(artist|recording)\/\?/.test(e.url)), 'y todas a las dos búsquedas de MusicBrainz');
   afirmar(/Búsqueda terminada/.test(texto(A, '[data-seccion="escaneo"]')) && !boton(A, 'buscar'), 'al final dice «Búsqueda terminada» y no ofrece buscar');
   afirmar(datos.final.errores.length === 0, `0 errores en A: ${datos.final.errores.join(' | ')}`);
+
+  // ── J. Lo nuevo: contraste y ancho ────────────────────────────────────────
+  progreso('J: contraste');
+  A.width = 1366; A.height = 591;
+  datos.j = { ancho: A.contentDocument.documentElement.scrollWidth - A.contentDocument.documentElement.clientWidth };
+  afirmar(datos.j.ancho <= 0, `J: nada desborda a 1366×591 (${datos.j.ancho})`);
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    await win(A).__preset(id);
+    const els = [...A.contentDocument.querySelectorAll('.generos .mapa-nota, .generos .mapa-nota a, [data-seccion="escaneo"] p, .generos-filas td, .generos-filas th')].filter((el) => el.textContent.trim() && el.offsetParent);
+    const peor = Math.min(...els.map((el) => contraste(win(A), el)));
+    datos.j[id] = +peor.toFixed(2);
+    afirmar(els.length >= 8 && peor >= 4.5, `J: el contraste en ${id} es ${peor.toFixed(2)}:1 (${els.length} textos, ≥ 4,5)`);
+  }
+  await win(A).__preset('violeta');
+  afirmar(/Etiquetas de MusicBrainz y, hasta diciembre de 2026, de Last\.fm\./.test(texto(A, '.generos')) && $(A, '.generos a[href="https://musicbrainz.org/"]'), 'el pie dice de dónde salen, con enlace');
 
   // ── G. «Limpiar caché» ────────────────────────────────────────────────────
   progreso('G: Limpiar caché');
@@ -233,7 +260,7 @@ try {
   afirmar(datos.h.estado === 'sin-almacen' && /No se han podido leer las etiquetas/.test(datos.h.texto), `H: la vista dice que no pudo leer: «${datos.h.texto}»`);
   afirmar(datos.h.botones === 0, `H: y no hay botón de buscar (${datos.h.botones})`);
   afirmar(datos.h.avisos.length === 1 && /banco: IndexedDB rota/.test(datos.h.avisos[0]), `H: el error crudo va a console.warn (${datos.h.avisos.join(' | ')})`);
-  afirmar(lf.log.length === antesH, 'H: 0 a Last.fm');
+  afirmar(lf.log.length === antesH, 'H: 0 a MusicBrainz');
   afirmar(!/con etiquetas/i.test(datos.h.texto), 'H: no enseña ninguna fila de «cuánto se sabe»');
   sinErrores(H, 'H');
   const sh = win(H).__sim.reg;
@@ -261,9 +288,9 @@ try {
 
   const resumen =
     `A: abrir lf=${datos.abrir.lf} /me=${datos.abrir.me} (+${datos.abrir.meArranque} del arranque) filas=${datos.abrir.filas.join('/')} · ` +
-    `E: abortada=${datos.abortadas}, ${datos.salir.despues} peticiones en ${datos.salir.relojMs} ms · F: B pidió ${datos.dos.pedidasPorB} · ` +
+    `E: abortada=${datos.abortadas}, ${datos.salir.despues} peticiones en ${datos.salir.relojMs} ms · F: B pidió ${datos.dos.pedidasPorB} y en #mapa ${datos.dos.pedidasPorMapa} · J: ${JSON.stringify(datos.j)} · ` +
     `D: ${datos.retomar.repetidas.length} repetidas de ${datos.cerrar.contestados.length} contestadas · ` +
-    `B/C: ${datos.final.peticiones} peticiones (${datos.final.n29} con 29, ${datos.final.n503} con 503) por ${datos.final.pedidos.length} artistas, filas=${datos.final.filas.join('/')} · ` +
+    `B/C: ${datos.final.peticiones} peticiones (${datos.final.n429} con 429, ${datos.final.n503} con 503) por ${datos.final.pedidos.length} artistas, filas=${datos.final.filas.join('/')} · ` +
     `G: etiquetas ${datos.limpiar.antes.etiquetas}→${datos.limpiar.tras.etiquetas}, ritmo ${datos.limpiar.antes.ritmo}→${datos.limpiar.tras.ritmo} · ` +
     `H: ${datos.h.estado}, botones=${datos.h.botones} · I: ${datos.i.filas.join(' ')} · errores=0 · ` +
     `reloj virtual=${Math.round(performance.now())} ms`;

@@ -15,7 +15,7 @@
 // pidan 50, y `/artist/{id}/top?limit=30` dio 30. El límite de 50 pedidos cada 5 s por IP es el de su
 // documentación; no se midió. Al pasarse contesta 200 con `{"error": {"code": 4}}`.
 
-import { mismoArtistaAutocorregido } from '../util/autocorrect-lastfm.js?v=399';
+import { mismoArtistaAutocorregido } from '../util/autocorrect-lastfm.js?v=400';
 
 const BASE = 'https://api.deezer.com';
 const TIEMPO_MAX_MS = 6000;
@@ -105,9 +105,12 @@ export function crearDeezer({ jsonp = deezerJsonp, reloj = relojReal } = {}) {
     return r;
   }
 
-  /** `[{ name, id, puesto }]` en el orden de Deezer (no da ningún porcentaje), sin el propio ni repetidos. */
-  async function getSimilarArtists(nombre, limit = 50) {
-    const propio = await buscarArtista(nombre);
+  /**
+   * `[{ name, id, puesto }]` en el orden de Deezer (no da ningún porcentaje), sin el propio ni repetidos. Con `id`
+   * se ahorra la búsqueda y no puede salir un homónimo (v=400).
+   */
+  async function getSimilarArtists(nombre, limit = 50, id = null) {
+    const propio = id ? { id, name: nombre } : await buscarArtista(nombre);
     if (!propio) return [];
     const { data } = await pedirDeezer(`/artist/${propio.id}/related`, { limit });
     const vistos = new Set([propio.name.toLowerCase(), String(nombre).toLowerCase()]);

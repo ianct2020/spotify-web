@@ -4,14 +4,17 @@
 // dobles de la tanda 132 (`dobles/loader-t132.mjs`, `dobles/t132-doble.mjs`, que suma `__T132.lastfm` y
 // `__T132.similares`; `idb.js` es `dobles/idb-generos-doble.mjs`). Datos INVENTADOS, sin red.
 //
-//   1. el candado ocupado: 0 peticiones a Last.fm, 0 escrituras y la tarjeta de «ocupado» con su texto;
+// T168 (v=400): la búsqueda es contra MusicBrainz, con el candado de `#mapa` y el mismo bucle que `#generos`
+// (`util/generos-mb-red.js` REAL: el `fetch` es de mentira). Cada assert de Last.fm pasó a su equivalente.
+//
+//   1. el candado ocupado: 0 peticiones, 0 escrituras y la tarjeta de «ocupado» con su texto;
 //   2. los frescos: dos artistas que «otra pestaña» ya buscó (en IndexedDB, no en el `Map` del almacén) no se
 //      piden, los demás sí y en su orden, y los dos cuentan en sus estilos;
 //   3. sin `navigator.locks`: lo mismo que en 2;
-//   4. el candado propio, sin frescos: las mismas peticiones y los mismos estilos que el `recommendations.js` de
-//      7299dfb (sacado con `git show` y cargado en este proceso como `data:`), y el candado pedido con SU nombre;
-//   5. `leerFrescos` y `registroConFrescos` (`util/generos-escaneo.js`), y lo que ya había ahí, igual que en 7299dfb;
-//   6. la lectura estática: una sola copia de las dos, `conCandado` importado, `recs-estilo.js` y las hojas sin tocar.
+//   4. el candado propio, sin frescos: las peticiones y los estilos que tienen que ser, y el candado pedido con SU nombre;
+//      los homónimos, aparte; y si MusicBrainz no contesta, agrupa con lo guardado y lo dice;
+//   5. `leerFrescos` y `registroConFrescos` (`util/generos-escaneo.js`), y `armarCobertura`;
+//   6. la lectura estática: una sola copia de cada cosa, y las hojas sin tocar.
 //
 // `RAIZ_T143` (por defecto, la raíz de este repo) corre el código de otra copia con ESTOS dobles: así se ve rojo
 // contra 7299dfb. Lo de 7299dfb sale siempre del repo de este archivo.
@@ -62,22 +65,29 @@ const S = () => globalThis.__T132;
 const IDB = () => (globalThis.__IDB_GENEROS ??= {});
 
 // Un escenario: el `Map` del almacén de esta pestaña (`almacen`), lo que «otra pestaña» dejó en IndexedDB
-// (`frescos`), y un Last.fm de mentira que anota cada artista pedido.
-function escenario({ almacen = [], frescos = [] } = {}) {
+// (`frescos`), y un MusicBrainz de mentira que anota cada artista pedido.
+function escenario({ almacen = [], frescos = [], homonimos = [], caido = false } = {}) {
   const mapa = new Map(almacen.map((n) => [n.toLowerCase(), registroDe(n)]));
   const pedidos = [], guardados = [];
   globalThis.__T132 = {
     llamadas: [], likes: [], topTracks: async () => [], spotify: async () => ({ tracks: { items: [] } }),
     similares: NOMBRES.map((name, i) => ({ name, match: 1 - i * 0.1 })),
     lastfm: {
-      pedir: async (u) => {
-        const nombre = new URL(u).searchParams.get('artist');
-        pedidos.push(nombre);
-        return { status: 200, datos: { toptags: { tag: [{ name: ESTILO[nombre], count: 100 }], '@attr': { artist: nombre } } } };
-      },
       registro: (n) => mapa.get(String(n).toLowerCase()) ?? null,
-      guardar: async (n, tags) => { guardados.push(n); mapa.set(n.toLowerCase(), { ...registroDe(n), fuentes: { ...registroDe(n).fuentes, lastfm: { tags, fecha: 2, artista: n } } }); return true; },
+      adoptar: (f) => { for (const [k, v] of f) if (!mapa.has(k)) mapa.set(k, v); },
+      guardar: async (n, tags, fuente, extra) => {
+        guardados.push([n, fuente, extra?.clase]);
+        mapa.set(n.toLowerCase(), { uid: UID, nombre: n.toLowerCase(), fuentes: { migrado: null, lastfm: null, statsfm: null, musicbrainz: { tags, fecha: 2, ...extra } } });
+        return true;
+      },
     },
+  };
+  globalThis.fetch = async (u) => {
+    const nombre = new URL(u).searchParams.get('query').match(/artist:"([^"]*)"/)[1];
+    pedidos.push(nombre);
+    if (caido) return new Response('<html>saturado</html>', { status: 503 });
+    const uno = (id) => ({ id, name: nombre, tags: [{ name: ESTILO[nombre], count: 2 }] });
+    return new Response(JSON.stringify({ artists: homonimos.includes(nombre) ? [uno('a'), uno('b')] : [uno('a')] }));
   };
   globalThis.__IDB_GENEROS = { kv: new Map(frescos.map((n) => [G.claveGeneros(UID, n), registroDe(n)])), fallar: new Set(), escrituras: [] };
   avisos.length = 0;
@@ -109,7 +119,7 @@ async function agruparCon(modulo) {
   return { html, estilos, enEstilos: /data-recs-estilo="estilos"/.test(html), fallo: /data-recs-estilo="fallo"/.test(html) };
 }
 
-const OCUPADO = 'Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador. Para no pedirle el doble a Last.fm, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».';
+const OCUPADO = 'Ya hay una búsqueda de países o de géneros en marcha en otra pestaña. Para no pedirle el doble a MusicBrainz, aquí no se agrupa. Cuando termine allí, vuelve a pulsar «Agrupar por estilo».';
 const recs = await import(url('src/js/features/recommendations.js'));
 const pedidosDeCandado = [];
 const libre = { request: async (nombre, opciones, cb) => { pedidosDeCandado.push([nombre, opciones]); return cb({ name: nombre }); } };
@@ -121,7 +131,7 @@ console.log('[1] otra pestaña tiene el candado');
   const e = escenario({ almacen: ['Cinco Inventado'] });
   ponerLocks(ocupado);
   const v = await agruparCon(recs);
-  ok(e.pedidos.length === 0, `0 peticiones a Last.fm (${JSON.stringify(e.pedidos)})`);
+  ok(e.pedidos.length === 0, `0 peticiones a MusicBrainz (${JSON.stringify(e.pedidos)})`);
   ok(e.guardados.length === 0 && IDB().escrituras.length === 0, `0 escrituras en el almacén (${e.guardados.length}, ${IDB().escrituras.length})`);
   ok(v.fallo && !v.enEstilos, 'la tarjeta data-recs-estilo="fallo", no los estilos');
   ok(v.html.includes(`<p class="recs-estilo-nota">${OCUPADO}</p>`), 'con el texto exacto de «ocupado»');
@@ -153,26 +163,24 @@ console.log('[3] sin navigator.locks («sin-soporte»)');
 }
 
 // ═══ 4. El candado propio, todo bien: lo mismo que 7299dfb ═══════════════════
-console.log(`[4] el candado propio y sin frescos: lo mismo que ${BASE}`);
+console.log('[4] el candado propio y sin frescos');
 {
-  let viejo = null;
-  try {
-    const dir = join(RAIZ, 'src/js/features');
-    const fuente = deBase('src/js/features/recommendations.js');
-    const absoluto = fuente.replace(/from '(\.{1,2}\/[^']+)'/g, (m, p) => `from '${pathToFileURL(resolve(dir, p)).href}'`);
-    viejo = await import('data:text/javascript;base64,' + Buffer.from(absoluto).toString('base64'));
-  } catch (err) { console.log('  (no se pudo cargar el de ' + BASE + ': ' + err.message + ')'); }
-  ok(!!viejo?.render, `el recommendations.js de ${BASE} se cargó (git show)`);
-  const a = escenario({ almacen: ['Cinco Inventado'] });
-  ponerLocks(libre);
-  const vViejo = viejo ? await agruparCon(viejo) : { html: '', estilos: [] };
+  // T168: comparaba con el `recommendations.js` de 7299dfb, que le habla a Last.fm. Los mismos cuatro pedidos, contra lo que tiene que ser.
   const b = escenario({ almacen: ['Cinco Inventado'] });
+  ponerLocks(libre);
   pedidosDeCandado.length = 0;
-  const vNuevo = await agruparCon(recs);
-  ok(igual(b.pedidos, a.pedidos) && a.pedidos.length === 4, `las mismas peticiones, en el mismo orden (${JSON.stringify(b.pedidos)} contra ${JSON.stringify(a.pedidos)})`);
-  ok(igual(b.guardados, a.guardados), 'lo mismo guardado');
-  ok(vNuevo.html === vViejo.html && vNuevo.enEstilos, 'el mismo HTML de los estilos');
-  ok(igual(pedidosDeCandado, [['fonoteca-generos-escaneo', { ifAvailable: true }]]), `el candado se pide con SU nombre y sin esperar (${JSON.stringify(pedidosDeCandado)})`);
+  let v = await agruparCon(recs);
+  ok(igual(b.pedidos, NOMBRES.slice(0, 4)), `los cuatro que faltan, uno cada uno y en el orden de la vista (${JSON.stringify(b.pedidos)})`);
+  ok(igual(b.guardados, NOMBRES.slice(0, 4).map((n) => [n, 'musicbrainz', 'unico'])), 'guardados como de MusicBrainz, con su clase');
+  ok(v.enEstilos && igual(v.estilos, ESTILOS_TODOS) && !/data-recs-estilo-aviso/.test(v.html), `los estilos, sin ningún aviso (${JSON.stringify(v.estilos)})`);
+  ok(igual(pedidosDeCandado, [['fonoteca-mapa-escaneo', { ifAvailable: true }]]), `el candado es el de #mapa y no se espera (${JSON.stringify(pedidosDeCandado)})`);
+  const h = escenario({ almacen: ['Cinco Inventado'], homonimos: ['Dos Inventado'] });
+  v = await agruparCon(recs);
+  ok(!h.guardados.some(([n]) => n === 'Dos Inventado') && /1 sin estilo: 1 con varios artistas del mismo nombre\./.test(v.html), 'dos con ese nombre: sin tema no se elige, no se guarda y se dice');
+  const c = escenario({ almacen: ['Uno Inventado', 'Dos Inventado'], caido: true });
+  v = await agruparCon(recs);
+  ok(c.pedidos.length === 8 && c.guardados.length === 0 && igual(v.estilos, [['niebla pop', 2]]) && /MusicBrainz no ha contestado por todos: se agrupa con lo que ya estaba guardado\./.test(v.html) && /3 sin buscar/.test(v.html),
+    `MusicBrainz caído: 8 intentos, nada guardado, y agrupa con lo que había (${c.pedidos.length}, ${JSON.stringify(v.estilos)})`);
 }
 
 // ═══ 5. Las dos funciones nuevas de generos-escaneo.js ═══════════════════════
@@ -205,34 +213,23 @@ console.log('[5] leerFrescos y registroConFrescos');
     frescos = new Map([['cuatro inventado', buscado('Cuatro Inventado')]]);
     ok(r('Cuatro Inventado') === frescos.get('cuatro inventado'), 'lee los frescos en el momento (un Map reasignado después)');
   }
-  // Lo que ya estaba en generos-escaneo.js, byte a byte contra 7299dfb.
-  const cuerpo = (src, n) => (src.match(new RegExp(`^([ \\t]*)(?:export )?(?:async )?function ${n}\\b[\\s\\S]*?\\n\\1\\}(?=\\n|$)`, 'm')) || [null])[0];
-  const ahora = leer('src/js/util/generos-escaneo.js'), antes = deBase('src/js/util/generos-escaneo.js');
-  for (const n of ['urlEtiquetas', 'yaBuscado', 'clasificar', 'etiquetasDe', 'escanearGeneros', 'conCandado', 'armarCobertura', 'textoLoQueFalta']) {
-    const a = cuerpo(antes, n), b = cuerpo(ahora, n);
-    ok(a && b && sha(a) === sha(b), `${n} igual que en ${BASE} (${b ? sha(b).slice(0, 12) : 'no está'})`);
-  }
-  ok(/export const NOMBRE_CANDADO = 'fonoteca-generos-escaneo';/.test(ahora) && /export const INTERVALO_MS = 1000;/.test(ahora), 'el nombre del candado y el ritmo, iguales');
+  // T168: el escaneo y sus textos cambiaron (los prueba `tests/generos-mb.test.mjs`). El candado y el ritmo propios se fueron.
+  const ahora = leer('src/js/util/generos-escaneo.js');
+  ok(!/NOMBRE_CANDADO|export const INTERVALO_MS|function conCandado/.test(ahora) && /import \{[^}]*INTERVALO_MS[^}]*\} from '\.\/mapa-escaneo\.js';/.test(ahora), 'sin candado ni ritmo propios: los de mapa-escaneo.js');
 }
 
 // ═══ 6. Lectura estática ═════════════════════════════════════════════════════
 console.log('[6] una sola copia, el candado importado, y nada más tocado');
 {
   const sinComentarios = (s) => s.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n');
-  const gen = sinComentarios(leer('src/js/features/generos.js'));
-  const lf = (gen.match(/async function leerFrescos\(uid\) \{\n([\s\S]*?)\n\}/) || [])[1];
-  ok(lf !== undefined && lf.trim() === 'return leerFrescosDe(uid, idbEntriesEnRango);', `generos.js: su leerFrescos solo delega en la importada («${lf?.trim()}»)`);
-  ok(!/new Map\(\)\s*;\s*\n\s*for \(const \[, v\] of await idbEntriesEnRango/.test(gen) && !/v\.uid === uid && typeof v\.nombre === 'string'/.test(gen), 'generos.js: ni el Map ni el filtro de leerFrescos');
-  ok(/import \{[^}]*\bleerFrescos as leerFrescosDe\b[^}]*\bregistroConFrescos\b[^}]*\} from '\.\.\/util\/generos-escaneo\.js';/.test(gen), 'generos.js importa las dos de generos-escaneo.js');
-  ok(/st\.registro = registroConFrescos\(registroEtiquetas, \(\) => st\.frescos\);/.test(gen) && !/st\.frescos\.get\(/.test(gen), 'generos.js: st.registro es registroConFrescos con los frescos leídos en el momento');
-  const rec = sinComentarios(leer('src/js/features/recommendations.js'));
-  ok(/import \{[^}]*\bconCandado\b[^}]*\} from '\.\.\/util\/generos-escaneo\.js';/.test(rec), 'recommendations.js importa conCandado de generos-escaneo.js');
-  ok(/import \{[^}]*\bleerFrescos\b[^}]*\bregistroConFrescos\b[^}]*\} from '\.\.\/util\/generos-escaneo\.js';/.test(rec), 'y leerFrescos y registroConFrescos');
-  ok(!/function conCandado|function leerFrescos|function registroConFrescos|locks\.request|fonoteca-generos/.test(rec), 'recommendations.js no declara un candado propio ni nombra otro');
-  ok(/conCandado\(typeof navigator !== 'undefined' \? navigator\.locks : undefined,/.test(rec), 'y lo toma con navigator.locks');
-  ok(/agruparPorEstilo\(estiloCtx\.nombres, estiloCtx\.registro, estiloCtx\.noContesto\)/.test(rec), 'renderEstilos agrupa con el registro combinado');
-  // T167 (v=399): los temas salen de Deezer (textos y `topFallo`) y con el 33 de Last.fm no se dice «paraste». Hasta v=398 era el de 7299dfb.
-  ok(sha(leer('src/js/util/recs-estilo.js')) === '21a2dadaec3bfb61a1f94583b4dcb7cad16ef8a1268826d7aaea82eda08c285b', 'util/recs-estilo.js, el sha256 de la T167');
+  const red = sinComentarios(leer('src/js/util/generos-mb-red.js'));
+  ok(/import \{ conCandado \} from '\.\/mapa-escaneo\.js';/.test(red) && /conCandado\(globalThis\.navigator\?\.locks,/.test(red), 'generos-mb-red.js toma el candado de mapa-escaneo.js, con navigator.locks');
+  ok(/import \{[^}]*\bleerFrescos\b[^}]*\bregistroConFrescos\b[^}]*\} from '\.\/generos-escaneo\.js';/.test(red), 'y leerFrescos y registroConFrescos');
+  for (const f of ['generos', 'by-genre', 'recommendations']) {
+    const v = sinComentarios(leer(`src/js/features/${f}.js`));
+    ok(/import \{ buscarGeneros \} from '\.\.\/util\/generos-mb-red\.js';/.test(v) && !/conCandado|leerFrescos|locks\.request|musicbrainz\.org\/ws/.test(v), `${f}.js busca con buscarGeneros y no tiene candado, relectura ni red propios`);
+  }
+  ok(/agruparPorEstilo\(estiloCtx\.nombres, estiloCtx\.registro, estiloCtx\.sinTema\)/.test(sinComentarios(leer('src/js/features/recommendations.js'))), 'renderEstilos agrupa con el registro del almacén y los homónimos de la pasada');
   const hojas = readdirSync(join(RAIZ, 'src/css')).filter((f) => f.endsWith('.css')).sort();
   // T144 (v=381): `components.css` suma UNA regla, el color del motivo del fallo en el pill de error (autorizada por Ian el
   // 29/11). Se compara sin ese bloque (el comentario y la regla): el resto, byte a byte como en la base.

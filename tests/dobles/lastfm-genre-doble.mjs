@@ -17,6 +17,9 @@ export async function cargarEtiquetas(uid) {
 }
 export function contarEtiquetasGuardadas() { return cargado ? t().etiquetas : 0; }
 export function getCachedTags() { return null; }
+// T168 (v=400): lo que importan `by-genre.js` y `util/generos-mb-red.js`.
+export function registroEtiquetas() { return null; }
+export function adoptarEtiquetas() {}
 export async function getArtistTopTags() { t().llamadas.push('getArtistTopTags'); return []; }
 export async function setCachedTags() { t().llamadas.push('setCachedTags'); }
 export async function mergeCachedTags() { t().llamadas.push('mergeCachedTags'); }

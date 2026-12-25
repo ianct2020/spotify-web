@@ -884,7 +884,7 @@ const HOME_SECTIONS = [
       { hash: 'mapa', icon: ICONS.mapa, name: 'Mapa', desc: 'Tus países, ordenados por los minutos que escuchaste.' },
       { hash: 'puertas', icon: ICONS.puertas, name: 'Puertas de entrada', desc: 'Por qué tema entraste a cada artista y si sigue siendo tu top.' },
       { hash: 'menos-salteas', icon: ICONS.menossalteas, name: 'Las que menos te saltas', desc: 'Los temas que escuchas enteros y casi nunca te saltas.' },
-      { hash: 'generos', icon: ICONS.generos, name: 'Tus géneros', desc: 'Los géneros que más escuchas, según las etiquetas de Last.fm.' },
+      { hash: 'generos', icon: ICONS.generos, name: 'Tus géneros', desc: 'Los géneros que más escuchas, según sus etiquetas.' },
       { hash: 'mapa-artistas', icon: ICONS.mapaartistas, name: 'Mapa de artistas', desc: 'Tus artistas acomodados por parecido, según Last.fm.' },
       { hash: 'lluvia', icon: ICONS.lluvia, name: 'Cuando llueve', desc: 'Tus minutos en los días de lluvia de Mar del Plata.' },
       { hash: 'decadas', icon: ICONS.decadas, name: 'Tu década', desc: 'Lo que escuchas, según el año en que salió.' },
@@ -907,7 +907,7 @@ const HOME_SECTIONS = [
     title: 'Descubrir',
     items: [
       { hash: 'similar', icon: ICONS.similar, name: 'Artistas similares', desc: 'Artistas parecidos a los que te gustan, según Deezer.' },
-      { hash: 'rabbit', icon: ICONS.rabbit, name: 'Rabbit hole', desc: 'Navega artistas y tracks encadenados por género.' },
+      { hash: 'rabbit', icon: ICONS.rabbit, name: 'Rabbit hole', desc: 'Artistas nuevos a partir de los que ya escuchas de un género.' },
       { hash: 'recs', icon: ICONS.recs, name: 'Recomendaciones', desc: 'Artistas nuevos, según lo que más escuchas en Spotify.' },
       { hash: 'discover-artists', icon: ICONS.discoverartists, name: 'Sin escuchar de tus artistas', desc: 'Discografía de tus artistas favoritos que aún no escuchaste.' },
       { hash: 'follow-artists', icon: ICONS.followartists, name: 'Seguir artistas', desc: 'Elige a quién seguir para sus recomendaciones y avisos.' },

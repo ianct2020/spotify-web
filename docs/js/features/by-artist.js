@@ -1,11 +1,11 @@
-import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getBestAvailableLikes } from '../api.js?v=399';
-import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=399';
-import { attachHover } from '../ui/preview-player.js?v=399';
-import { openArtistCard } from './artist-card.js?v=399';
-import { prefKey, migratePrefKey } from '../storage.js?v=399';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
+import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getBestAvailableLikes } from '../api.js?v=400';
+import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=400';
+import { attachHover } from '../ui/preview-player.js?v=400';
+import { openArtistCard } from './artist-card.js?v=400';
+import { prefKey, migratePrefKey } from '../storage.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
 
 const SORT_KEY = 'artist_sort_mode';
 const VALID_SORTS = new Set(['count-desc', 'count-asc', 'name-asc']);

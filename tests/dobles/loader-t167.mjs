@@ -7,7 +7,8 @@ const AQUI = new URL('../..', import.meta.url).href.replace(/\/$/, '');
 const REALES = ['features/by-genre.js', 'features/rabbit-hole.js', 'features/recommendations.js', 'features/genre-groups.js', 'api/lastfm.js', 'storage.js',
   'util/recs-estilo.js', 'util/recs-similares.js', 'util/resolver-tema.js', 'util/generos-regla.js', 'util/generos-escaneo.js', 'util/generos-artista.js',
   'util/autocorrect-lastfm.js', 'util/mb-pais.js', 'util/mapa-escaneo.js', 'util/mapa-paises.js', 'util/track-match.js',
-  'util/genre-reason.js', 'util/cache-solo-exitos.js'];
+  'util/genre-reason.js', 'util/cache-solo-exitos.js',
+  'util/generos-mb.js', 'util/generos-mb-red.js', 'util/rabbit.js'];   // T168 (v=400)
 const doble = (r, n) => ({ ...r, url: `${AQUI}/tests/dobles/${n}`, shortCircuit: true });
 
 export async function resolve(specifier, context, next) {

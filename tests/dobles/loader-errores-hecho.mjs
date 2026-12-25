@@ -11,7 +11,6 @@ const MAPA = {
   '/src/js/ui/degraded-banner.js': '/tests/dobles/banner-doble.mjs',
   '/src/js/api/lastfm.js': '/tests/dobles/lastfm-genre-doble.mjs',
   '/src/js/api/statsfm.js': '/tests/dobles/vista-genre-doble.mjs',
-  '/src/js/api/musicbrainz.js': '/tests/dobles/vista-genre-doble.mjs',
   '/src/js/ui/components.js': '/tests/dobles/vista-genre-doble.mjs',
   '/src/js/ui/toast.js': '/tests/dobles/vista-genre-doble.mjs',
   '/src/js/ui/modal-stack.js': '/tests/dobles/vista-genre-doble.mjs',

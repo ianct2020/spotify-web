@@ -61,6 +61,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
 - **Fechas del historial**: el día que dice el dato, con `fmtDia()`; nunca se pasa a hora local (salvo `#lluvia`, que tiene su archivo).
   Las **horas** del mapa de calor y de la ficha de artista sí se muestran en hora argentina, con `util/hora-local.js`; las fechas, no.
 - **Last.fm no da datos gratis desde el 1/12/2026**: nada nuevo se apoya en él. Lo de Deezer va por `api/deezer.js` y no se guarda en disco.
+- **Los géneros nuevos salen de MusicBrainz** por `util/generos-mb.js`, con el candado de `#mapa`; un vacío no pisa etiquetas guardadas.
 - **Borrar me gusta** va siempre por `util/borrado-verificado.js`, con su `guarda` explícita.
 - **Sacar álbumes guardados** va siempre por `util/limpiar-biblioteca.js`, con su registro antes.
 - **Me gusta en caché**: quien los lee o escribe mira `hayLikesDeOtro()` y `epocaDeLikes()`. `source === 'empty'` es «no están
@@ -102,7 +103,7 @@ Cada nombre es un pedazo del título en `HISTORIAL.md`; no están todos (para el
 - **Me gusta**: Los me gusta del usuario anterior · Tus me gusta de otra edición · El aviso «no tengo tus me gusta cargados» · Repaso de me gusta · Las CINCO vistas que borran me gusta
 - **Ocultos y claves**: Los ocultos: la uri va GUARDADA · `findPlaylist()` · La clave de descubrir · Ocultar un ARTISTA · Claves de preferencia por usuario
 - **Copias**: La copia completa · Importar todo · La copia en la nube · La nube se guarda sola
-- **Descubrir**: Similares y recomendaciones sin Last.fm · Los filtros de descubrir comparaban · Ninguna apertura de vista gasta cuota · La vista pinta lo guardado · «Guardar» en la barra de selección · Seguir artistas · Playlists por estilo · Billboard por época
+- **Descubrir**: Géneros desde MusicBrainz y Rabbit hole · Similares y recomendaciones sin Last.fm · Los filtros de descubrir comparaban · Ninguna apertura de vista gasta cuota · La vista pinta lo guardado · «Guardar» en la barra de selección · Seguir artistas · Playlists por estilo · Billboard por época
 - **Álbumes y W-Three**: Un solo resolutor de id de álbum · «Por escuchar» en `#listened` · «Por escuchar» a pantalla completa · Limpiar biblioteca · Tamaño de la playlist «w three» · Añadir a me gusta desde el modal de W-Three
 - **Reproductor**: El reproductor de previews · Pasar al preview siguiente · Adelantar dentro del preview · El ⏸ de las tarjetas pausa · El embed de previews
 - **Vistas del historial**: El horario de cada artista · Tu década · `#calendario`: el detalle por día · `#lluvia`: cuando llueve · `#mapa`: tus países · `#generos`: buscar los géneros · `#mapa-artistas`: el mapa de artistas · `#puertas`: puertas de entrada · `#menos-salteas` · «Siempre» en `#wrapped` · La postal del año

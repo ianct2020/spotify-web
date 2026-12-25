@@ -17,6 +17,8 @@ const REALES = [
   '/src/js/util/generos-regla.js',
   '/src/js/util/generos-escaneo.js',
   '/src/js/util/generos-artista.js',
+  '/src/js/util/generos-mb.js',       // T168 (v=400)
+  '/src/js/util/generos-mb-red.js',   // T168 (v=400)
   '/src/js/util/autocorrect-lastfm.js',
   '/src/js/util/mb-pais.js',
   '/src/js/util/mapa-escaneo.js',

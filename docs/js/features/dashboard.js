@@ -1,41 +1,31 @@
-import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=399';
-import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=399';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=399';
-import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=399';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=399';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=399';
-import { armRevealAll } from '../ui/reveal.js?v=399';
-import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=399';
-import { getKey as getLastfmKey, setKey as setLastfmKey, clearKey as clearLastfmKey, isDefaultKey as lastfmIsDefaultKey, TEXTO_PRO } from '../api/lastfm.js?v=399';
-import { prefKey, migratePrefKey } from '../storage.js?v=399';
-import { alpha } from '../ui/theme-panel.js?v=399';
+import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=400';
+import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=400';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=400';
+import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=400';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=400';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=400';
+import { armRevealAll } from '../ui/reveal.js?v=400';
+import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=400';
+import { alpha } from '../ui/theme-panel.js?v=400';
 
-// Tres estados posibles, no dos: puede haber una key propia, la del código, o
-// —si algún día la constante queda vacía— ninguna. El hint del ⚙ tiene que
-// distinguirlos, si no dice «propia» cuando no hay ninguna cargada.
-function estadoLastfm() {
-  migratePrefKey('lastfm_api_key');
-  if (localStorage.getItem(prefKey('lastfm_api_key'))) return 'propia';
-  return lastfmIsDefaultKey() ? 'la del código' : 'sin configurar';
-}
-import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=399';
-import { openArtistCard } from './artist-card.js?v=399';
-import { openAlbumCard } from './album-card.js?v=399';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=399';
-import { isJunkTrack } from '../util/junk.js?v=399';
-import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=399';
-import { nombreArchivo } from '../util/copia-completa.js?v=399';
-import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=399';
-import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=399';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
-import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=399';
-import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=399';
-import { TEXTOS_AUTO } from '../util/nube-auto.js?v=399';
-import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=399';
-import { fmtDiaCorto } from '../util/fecha.js?v=399';
-import { semanaEnHoraLocal } from '../util/hora-local.js?v=399';
+import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=400';
+import { openArtistCard } from './artist-card.js?v=400';
+import { openAlbumCard } from './album-card.js?v=400';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=400';
+import { isJunkTrack } from '../util/junk.js?v=400';
+import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=400';
+import { nombreArchivo } from '../util/copia-completa.js?v=400';
+import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=400';
+import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
+import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=400';
+import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=400';
+import { TEXTOS_AUTO } from '../util/nube-auto.js?v=400';
+import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=400';
+import { fmtDiaCorto } from '../util/fecha.js?v=400';
+import { semanaEnHoraLocal } from '../util/hora-local.js?v=400';
 
 let charts = [];
 let _loadController = null;
@@ -104,7 +94,6 @@ export function render(container) {
         <button class="dash-cog-item" data-act="refresh" role="menuitem">Actualizar datos</button>
         <button class="dash-cog-item" data-act="rehacer" role="menuitem">Rehacer me gusta desde Spotify <span class="dash-cog-hint">vuelve a bajar todos</span></button>
         <button class="dash-cog-item" data-act="statsfm" role="menuitem">Usuario de Stats.fm <span class="dash-cog-hint" id="dash-cog-statsfm-hint">${hasUsername() ? escapeHtml(getUsername()) : 'sin configurar'}</span></button>
-        <button class="dash-cog-item" data-act="lastfm" role="menuitem">API key de Last.fm <span class="dash-cog-hint" id="dash-cog-lastfm-hint">${estadoLastfm()}</span></button>
       </div>
     </div>
     <input type="file" id="dash-import-all-input" accept=".json,application/json" style="display:none">
@@ -156,7 +145,6 @@ export function render(container) {
       else if (act === 'refresh') handleRefresh();
       else if (act === 'rehacer') handleRehacerLikes();
       else if (act === 'statsfm') promptStatsfm();
-      else if (act === 'lastfm') promptLastfm();
     };
   });
   importInput.onchange = handleImportAll;
@@ -322,61 +310,6 @@ function promptStatsfm() {
     showToast(`Stats.fm configurado como «${v}». Vuelve a entrar a las vistas que lo usan para que aparezca la línea.`, 'success');
   };
   input.onkeydown = e => { if (e.key === 'Enter') overlay.querySelector('#dash-statsfm-save').click(); };
-}
-
-// La key de Last.fm viene por defecto en el código (ver api/lastfm.js: es de
-// solo lectura y está expuesta a propósito), pero desde el 1/12/2026 Last.fm la
-// rechaza por no ser de una cuenta Pro (v=399, tanda 167): esto es para quien
-// tenga una clave Pro propia.
-function promptLastfm() {
-  const propia = localStorage.getItem(prefKey('lastfm_api_key')) || '';
-  const actual = getLastfmKey() || '';
-  const overlay = openModal({
-    id: 'dash-lastfm-modal',
-    html: `
-      <div class="modal" style="max-width:520px">
-        <h3 style="margin-bottom:8px">API key de Last.fm</h3>
-        <p style="color:var(--color-text-secondary);font-size:13px;margin-bottom:12px">
-          ${TEXTO_PRO} Con la key de una cuenta Pro vuelven a funcionar la búsqueda de etiquetas de género y «Rabbit hole».
-          «Artistas similares» y «Recomendaciones» no la necesitan.
-          Se saca de <code>last.fm/api/accounts</code>.
-        </p>
-        <p style="color:var(--color-text-muted);font-size:12px;margin-bottom:12px">
-          ${estadoLastfm() === 'sin configurar'
-            ? 'Ahora mismo <strong>no hay ninguna key</strong>.'
-            : `Ahora mismo se está usando <strong>${estadoLastfm() === 'propia' ? 'una key propia' : 'la del código'}</strong>${actual ? ` (…${escapeHtml(actual.slice(-6))})` : ''}.`}
-        </p>
-        <input type="text" id="dash-lastfm-input" placeholder="tu API key" value="${escapeHtml(propia)}"
-               style="width:100%;padding:10px;background:var(--color-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-family:monospace;font-size:14px;margin-bottom:12px">
-        <div style="display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap">
-          <button class="btn btn-secondary" id="dash-lastfm-reset"${propia ? '' : ' disabled'}>Volver a la del código</button>
-          <button class="btn btn-secondary" id="dash-lastfm-cancel">Cancelar</button>
-          <button class="btn btn-primary" id="dash-lastfm-save">Guardar</button>
-        </div>
-      </div>
-    `,
-  });
-  const input = overlay.querySelector('#dash-lastfm-input');
-  setTimeout(() => input.focus(), 20);
-  const hint = () => document.getElementById('dash-cog-lastfm-hint');
-  overlay.querySelector('#dash-lastfm-cancel').onclick = () => closeTop();
-  overlay.querySelector('#dash-lastfm-reset').onclick = () => {
-    clearLastfmKey();
-    const h = hint();
-    if (h) h.textContent = estadoLastfm();
-    closeTop();
-    showToast('Volviste a la key de Last.fm del código', 'success');
-  };
-  overlay.querySelector('#dash-lastfm-save').onclick = () => {
-    const v = input.value.trim();
-    if (v.length < 20) { showToast('Key inválida: son 32 caracteres', 'error'); return; }
-    setLastfmKey(v);
-    const h = hint();
-    if (h) h.textContent = 'propia';
-    closeTop();
-    showToast('Key de Last.fm guardada en este navegador', 'success');
-  };
-  input.onkeydown = e => { if (e.key === 'Enter') overlay.querySelector('#dash-lastfm-save').click(); };
 }
 
 async function handleRefresh() {

@@ -10,7 +10,7 @@
 // 🔴 Se guarda lo que CONTESTÓ Spotify, no qué candidato se eligió: `elegirCandidato` se recalcula al pintar, así que la regla se puede
 // arreglar sin gastar otra búsqueda.
 
-import { claveDeTema, consulta } from './billboard.js?v=399';
+import { claveDeTema, consulta } from './billboard.js?v=400';
 
 export const PREFIJO_TEMA = 'billboard_tema_v1_';
 export const CANDADO = 'fonoteca-billboard';

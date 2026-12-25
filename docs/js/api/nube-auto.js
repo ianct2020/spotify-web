@@ -10,16 +10,16 @@
 // el resto: sin esto, un navegador vacío borraría las buenas en cinco días. No hay forma de forzarlo, a propósito. Si la bajada o
 // el plan fallan, tampoco se guarda: nunca «contiene» por descarte.
 
-import { prefKey } from '../storage.js?v=399';
-import { exportarCopiaCompleta, importarCopiaCompleta, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { fmtDiaCorto } from '../util/fecha.js?v=399';
-import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=399';
-import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=399';
+import { prefKey } from '../storage.js?v=400';
+import { exportarCopiaCompleta, importarCopiaCompleta, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { fmtDiaCorto } from '../util/fecha.js?v=400';
+import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=400';
+import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=400';
 import {
   NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, toca,
   textoFaltaTraer, textoFaltanCosas, textoSinLeer, textoAtrasada, textoVuelvenMeGusta, lineasDeEstado,
-} from '../util/nube-auto.js?v=399';
+} from '../util/nube-auto.js?v=400';
 
 const cuentaAhora = () => localStorage.getItem('fonoteca_last_user_id');
 const fechaDe = (x) => { const iso = new Date(x).toISOString(); return `${fmtDiaCorto(iso)}, ${horaLocal(iso)}`; };

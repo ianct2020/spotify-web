@@ -1,0 +1,214 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco rabbit — artistas nuevos a partir de los tuyos, con un Deezer de mentira</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (v=400, tanda 168) ─────────────────────────────────
+//
+// `#rabbit` REAL, en la app ENTERA (`rabbit-caso.html`), contra la Spotify y el Deezer simulados de `rabbit-datos.mjs`.
+//   A. abrir = 0 pedidos salvo el `/me`; los 18 géneros que más escuchas;
+//   B. un género = 16 a Deezer; hasta 30 artistas nuevos, en el orden de la cuenta a mano, sin los del historial ni los ocultos;
+//   C. uno que no tienes: no pide nada y ofrece los tuyos que lo contienen; los relacionados;
+//   D. un artista = 1 a Deezer y una búsqueda por tema; la playlist, con su descripción; «Seguir desde aquí», 1 más; volver, 0;
+//   E. Deezer: uno que no contesta, tres seguidos, todos; y Spotify que se corta a mitad;
+//   F. salir a mitad: 0 pedidos después y 0 errores;  G. sin historial y sin etiquetas, cada cartel;
+//   H. contraste ≥ 4,5 en los cuatro presets y nada desborda a 1366×591 ni a 390×844.
+//   Y en todos: 0 errores, 0 rutas sin simular, 0 hosts externos (Last.fm y MusicBrainz incluidos).
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { contraste } from '/banco/contraste.mjs';
+import { MIOS, PRIMEROS, crearDeezer, sembrar } from '/banco/rabbit-datos.mjs';
+
+const dz = window.__dz = crearDeezer();
+const datos = { contraste: {}, desborde: {} };
+const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
+const progreso = (t) => { document.getElementById('progreso').textContent = `${t} · ${Math.round(performance.now())} ms`; };
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const texto = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+const espera = (cond, que) => esperarReal(cond, { que, vueltas: 60000 });
+const reloj = (ms, que) => { const t0 = performance.now(); return espera(() => performance.now() - t0 > ms, que); };
+const reg = (f) => win(f).__sim.reg;
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const rutas = (f, desde) => reg(f).llamadas.slice(desde).map((l) => `${l.metodo || 'GET'} ${l.ruta.split('?')[0]}`);
+async function abrir(nombre, extra = '') {
+  const f = document.createElement('iframe');
+  f.width = 1366; f.height = 591;
+  f.src = `/banco/rabbit-caso.html?marco=${nombre}${extra}`;
+  document.getElementById('marcos').appendChild(f);
+  await espera(() => win(f)?.__listo, `que arranque ${nombre}`);
+  return f;
+}
+async function entrar(f, cond) { win(f).location.hash = '#rabbit'; await espera(cond || (() => $(f, '#rabbit-go-btn')), '#rabbit'); }
+function cerrar(f, que) {
+  const r = reg(f), e = win(f).__errores;
+  afirmar(!e.length && !r.desconocidas.length && !r.externas.length, `${que}: 0 errores y nada sin simular (${[...e, ...r.desconocidas, ...r.externas].join(' | ')})`);
+  f.remove();
+}
+const tarjetas = (f) => $$(f, '.rabbit-artist-card .smart-card-title').map(texto);
+async function explorar(f, t, cond) {
+  $(f, '#rabbit-tag-input').value = t;
+  $(f, '#rabbit-go-btn').click();
+  await espera(cond || (() => $(f, '.rabbit-artist-card')), `explorar ${t}`);
+}
+async function medir(f, que, selectores) {
+  const els = selectores.flatMap((s) => { const l = $$(f, s).filter((el) => texto(el)); afirmar(l.length, `H: ${que}: está «${s}»`); return l; });
+  let peor = Infinity;
+  for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+    await win(f).__preset(id);
+    for (const el of els) {
+      const r = contraste(win(f), el);
+      afirmar(r >= 4.5, `H: ${que}, «${texto(el).slice(0, 40)}» en ${id}: ${r.toFixed(2)}:1 (≥ 4,5)`);
+      peor = Math.min(peor, r);
+    }
+  }
+  await win(f).__preset('violeta');
+  datos.contraste[que] = +peor.toFixed(2);
+  datos.desborde[que] = [];
+  for (const [w, h] of [[390, 844], [1366, 591]]) {
+    f.width = w; f.height = h;
+    await reloj(200, 'que se acomode');
+    const d = f.contentDocument.scrollingElement;
+    datos.desborde[que].push(d.scrollWidth - d.clientWidth);
+    afirmar(d.scrollWidth <= d.clientWidth, `H: ${que} no desborda a ${w}×${h} (${d.scrollWidth - d.clientWidth})`);
+  }
+}
+
+try {
+  const { HISTORY_OWNER_ID: UID } = await import('/js/features/history-data.js');
+  await sembrar(anclar, UID, { etiquetas: false });
+
+  // ── G. Los carteles ───────────────────────────────────────────────────────
+  progreso('G: los carteles');
+  let f = await abrir('G1');
+  await entrar(f, () => $(f, '[data-rabbit-sin-generos]'));
+  afirmar(/^Primero busca tus géneros/.test(texto($(f, '[data-rabbit-sin-generos]'))) && $(f, '[data-rabbit-sin-generos] a[href="#generos"]'), 'G: sin etiquetas, manda a #generos');
+  await medir(f, 'sin etiquetas', ['[data-rabbit-sin-generos] p']);
+  cerrar(f, 'G1');
+  f = await abrir('G2', '&ajeno=1');
+  await entrar(f, () => $(f, '.olm-card'));
+  cerrar(f, 'G2');
+  localStorage.setItem('fonoteca_last_user_id', UID);
+  await sembrar(anclar, UID);
+
+  // ── A. Abrir ──────────────────────────────────────────────────────────────
+  progreso('A: abrir');
+  f = await abrir('A');
+  let sp = reg(f).llamadas.length;
+  await entrar(f);
+  await reloj(3000, '3 s de reloj después de abrir');
+  datos.abrir = rutas(f, sp);
+  afirmar(dz.log.length === 0 && datos.abrir.every((r) => r === 'GET /me') && datos.abrir.length <= 1, `A: abrir no pide nada, salvo el /me (${datos.abrir} · Deezer ${dz.log.length})`);
+  const chips = $$(f, '.rabbit-tag-chip').map((c) => c.dataset.tag);
+  afirmar(chips.length === 18 && igual(chips.slice(0, 3), ['niebla pop', 'cumbia lunar', 'ola nueva']), `A: los 18 que más escuchas, por minutos (${chips.length}: ${chips.slice(0, 4)})`);
+  await medir(f, 'la entrada', ['label[for="rabbit-tag-input"]', '.rabbit-tag-chip']);
+
+  // ── C. Uno que no tienes ──────────────────────────────────────────────────
+  await explorar(f, 'Niebla', () => $(f, '[data-rabbit-sin-artistas]'));
+  datos.sin = texto($(f, '[data-rabbit-sin-artistas] p'));
+  afirmar(datos.sin === 'No tienes artistas de «niebla» en tu historial.' && igual($$(f, '[data-rabbit-sin-artistas] .rabbit-tag-chip').map((c) => c.dataset.tag), ['niebla pop', 'niebla rock']) && dz.log.length === 0, `C: «${datos.sin}», con los tuyos que lo contienen y 0 pedidos`);
+  await medir(f, 'sin artistas', ['[data-rabbit-sin-artistas] p']);
+
+  // ── B. Un género ──────────────────────────────────────────────────────────
+  progreso('B: un género');
+  sp = reg(f).llamadas.length;
+  $$(f, '[data-rabbit-sin-artistas] .rabbit-tag-chip')[0].click();
+  await espera(() => $(f, '.rabbit-artist-card'), 'los artistas de niebla pop');
+  await reloj(1500, 'que lleguen los ocultos');
+  datos.genero = { deezer: dz.log.length, spotify: rutas(f, sp) };
+  afirmar(igual(dz.log, MIOS.flatMap((n) => [`deezer.buscar ${n}`, `deezer.related ${n}`])), `B: 16 a Deezer, buscar y parecidos de tus 8 más escuchados (${dz.log.length})`);
+  let t = tarjetas(f);
+  datos.artistas = t.length;
+  afirmar(t.length === 30 && igual(t.slice(0, 3), PRIMEROS), `B: 30 artistas, y los tres primeros = la cuenta a mano (${t.length}: ${t.slice(0, 4)})`);
+  afirmar(!t.some((n) => n === 'Ya Escuchada' || n.startsWith('Faro')), 'B: ninguno de tu historial');
+  afirmar(!t.includes('Oculta Inventada') && datos.genero.spotify.some((r) => r.includes('/playlists/pl-ocultos-artistas/items')), `B: ni la que está oculta, que sin eso saldría 4.ª (${datos.genero.spotify})`);
+  afirmar(texto($(f, '#rabbit-titulo')) === 'Parecidos a tus artistas de niebla pop' && texto($(f, '.rabbit-artist-card .smart-card-meta')) === 'Parecido a 3 de los tuyos', 'B: el título dice lo que es');
+  afirmar(igual($$(f, '#rabbit-related-holder .rabbit-tag-chip').map((c) => c.dataset.tag), ['cumbia lunar', 'ola nueva']), 'C: los relacionados, de tus propios artistas');
+  await medir(f, 'los artistas', ['#rabbit-titulo', '#rabbit-origen', '#rabbit-related-holder > div:first-child', '.smart-card-title', '.smart-card-meta']);
+
+  // ── D. Un artista ─────────────────────────────────────────────────────────
+  progreso('D: un artista');
+  let desde = dz.log.length;
+  sp = reg(f).llamadas.length;
+  $(f, '.rabbit-artist-card').click();
+  await espera(() => $(f, '#rabbit-tracks .results-summary'), 'los temas');
+  datos.artista = { deezer: dz.log.slice(desde), busquedas: win(f).__busquedas };
+  afirmar(igual(datos.artista.deezer, ['deezer.top Nuevo Alfa']) && datos.artista.busquedas === 3, `D: 1 a Deezer y una búsqueda por tema (${JSON.stringify(datos.artista)})`);
+  await medir(f, 'los temas', ['h2', '#rabbit-follow-btn']);
+  $(f, '#rabbit-create-btn').click();
+  await espera(() => $(f, '.modal input[type="text"], .modal input:not([type])'), 'el nombre de la playlist');
+  datos.nombre = $(f, '.modal input').value;
+  [...$$(f, '.modal button')].find((b) => /crear|aceptar|guardar/i.test(texto(b))).click();
+  await espera(() => win(f).__agregadas, 'que se cree la playlist');
+  datos.playlist = win(f).__creada.description;
+  afirmar(datos.nombre === 'niebla pop: Nuevo Alfa' && /niebla pop/.test(datos.playlist) && !/last\.?fm/i.test(datos.playlist) && (win(f).__agregadas.uris || []).length === 2, `D: la playlist («${datos.nombre}» · «${datos.playlist}» · ${win(f).__agregadas.uris?.length} temas)`);
+
+  desde = dz.log.length;
+  $(f, '#rabbit-follow-btn').click();
+  await espera(() => texto($(f, '#rabbit-titulo')) === 'Parecidos a Nuevo Alfa', 'seguir desde Nuevo Alfa');
+  datos.seguir = dz.log.slice(desde);
+  afirmar(igual(datos.seguir, ['deezer.related Nuevo Alfa']) && igual(tarjetas(f), ['Nuevo Delta', 'Nuevo Beta']), `D: «Seguir desde aquí», los parecidos de ESE (${datos.seguir} · ${tarjetas(f)})`);
+  $$(f, '.rabbit-artist-card')[0].click();
+  await espera(() => $(f, '#rabbit-tracks .results-summary'), 'los temas de Nuevo Delta');
+  $(f, '#rabbit-follow-btn').click();
+  await espera(() => $(f, '[data-rabbit-vacio]'), 'seguir desde Nuevo Delta');
+  datos.vacio = texto($(f, '[data-rabbit-vacio]'));
+  afirmar(datos.vacio === 'Deezer no tiene artistas parecidos a Nuevo Delta.', `D: contestó que no tiene: «${datos.vacio}»`);
+  desde = dz.log.length;
+  $(f, '#rabbit-up-btn').click();
+  await espera(() => texto($(f, '#rabbit-titulo')) === 'Parecidos a Nuevo Alfa', 'volver un nivel');
+  $(f, '#rabbit-up-btn').click();
+  await espera(() => texto($(f, '#rabbit-titulo')) === 'Parecidos a tus artistas de niebla pop', 'volver al género');
+  afirmar(dz.log.length === desde && tarjetas(f).length === 30, 'D: volver no pide nada');
+
+  // ── E. Los fallos ─────────────────────────────────────────────────────────
+  progreso('E: los fallos');
+  win(f).__search429En = win(f).__busquedas + 2;
+  $(f, '.rabbit-artist-card').click();
+  await espera(() => $(f, '[data-rabbit-corte]'), 'el corte de Spotify');
+  datos.corte = texto($(f, '[data-rabbit-corte]'));
+  afirmar(/^Spotify dejó de contestar después de 2 búsquedas/.test(datos.corte) && /Sin resolver: Luz de Puerto, No Está\./.test(datos.corte), `E: un 429 de Spotify no es «sin match» («${datos.corte}»)`);
+  await medir(f, 'el corte', ['[data-rabbit-corte] p']);
+  dz.caidos = new Set(['Faro Cuatro']);
+  await explorar(f, 'niebla pop', () => $(f, '[data-rabbit-sin-contestar]'));
+  datos.uno = texto($(f, '[data-rabbit-sin-contestar]'));
+  afirmar(datos.uno === 'Deezer no ha contestado por 1 de tus 8 artistas.' && tarjetas(f).length === 30, `E: uno de ocho: «${datos.uno}»`);
+  await medir(f, 'uno sin contestar', ['[data-rabbit-sin-contestar]']);
+  dz.caidos = true;
+  desde = dz.log.length;
+  await explorar(f, 'niebla pop', () => $(f, '[data-rabbit-fallo="deezer"]'));
+  datos.todos = texto($(f, '[data-rabbit-fallo="deezer"] p'));
+  afirmar(datos.todos === 'Deezer no ha contestado. Vuelve a intentarlo.' && dz.log.length - desde === 3 && !$(f, '[data-rabbit-vacio]'), `E: todos: 3 pedidos y «${datos.todos}» (${dz.log.length - desde})`);
+  await medir(f, 'Deezer caído', ['[data-rabbit-fallo] p']);
+  dz.caidos = new Set();
+  $(f, '#rabbit-retry-btn').click();
+  await espera(() => $(f, '.rabbit-artist-card'), 'reintentar');
+
+  // ── F. Salir a mitad ──────────────────────────────────────────────────────
+  progreso('F: salir a mitad');
+  desde = dz.log.length;
+  $(f, '#rabbit-go-btn').click();
+  await espera(() => dz.log.length >= desde + 3, 'que empiece a buscar');
+  win(f).location.hash = '#home';
+  await espera(() => $(f, '.home-grid'), 'el inicio');
+  await reloj(500, 'que el inicio se asiente');
+  const alSalir = dz.log.length;
+  await reloj(5000, '5 s después de salir');
+  datos.salir = { pedidos: alSalir - desde, despues: dz.log.length - alSalir };
+  afirmar(datos.salir.despues === 0 && datos.salir.pedidos < 16, `F: 0 pedidos después de salir (${JSON.stringify(datos.salir)})`);
+  cerrar(f, 'A');
+
+  const resumen = `abrir [${datos.abrir}] · género ${datos.genero.deezer} a Deezer y Spotify [${datos.genero.spotify}] · ${datos.artistas} artistas · artista ${JSON.stringify(datos.artista)} · seguir [${datos.seguir}] · «${datos.playlist}» · «${datos.uno}» · salir ${JSON.stringify(datos.salir)} · `
+    + `contraste ${JSON.stringify(datos.contraste)} · desborde 390/1366 ${JSON.stringify(datos.desborde)} · errores=0 · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen);
+  progreso(resumen);
+  listo();
+} catch (e) {
+  document.documentElement.setAttribute('data-resumen', 'reloj virtual=' + Math.round(performance.now()) + ' ms');
+  fallar(new Error(String(e?.message || e) + ' · ' + JSON.stringify(datos).slice(0, 1500)));
+}
+</script>
+</body></html>

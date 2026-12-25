@@ -163,13 +163,15 @@ const sinT162 = (t) => t.replace("import { openLimpiarBiblioteca } from './limpi
   .replace(/^ *<button [^\n]*id="listened-limpiar-btn"[^\n]*\n/m, '')
   .replace(/^ *const limpiarBtn = [^\n]*\n *if \(limpiarBtn\)[^\n]*\n\n/m, '')
   .replace(/^\/\/ \(tanda 162\)[\s\S]*?\n}\n\n(?=function sortAlbums)/m, '');
-// T167 (v=399): by-genre.js suma SOLO parar en el 33 de Last.fm (dos imports, `pidePro` y su bloque). Se compara sin eso.
-const sinT167 = (t) => t.replace(', TEXTO_PRO }', ' }').replace("import { CODIGO_PRO } from '../util/generos-escaneo.js';\n", '')
-  .replace('  let pidePro = false;\n', '').replace('        pidePro = e.codigo === CODIGO_PRO;\n', '')
-  .replace(/^    \/\/ v=399 \(tanda 167\)[\s\S]*?\n    }\n(?=    done\+\+;)/m, '');
+// T168 (v=400): by-genre.js cambia la búsqueda entera (de Last.fm a MusicBrainz), así que ya no se compara byte a byte: se
+// comparan los renglones que tocan `.sort-btn`, que es lo que esta suite cuida.
+const soloOrden = (t) => t.split('\n').filter((l) => /sort-(btn|active)/.test(l)).join('\n');
+// T168: y listened.js, dos textos que decían que todos los géneros eran de Last.fm. Se vuelven a los de antes.
+const sinT168 = (s) => s.replace('Género principal del artista ·', 'Género principal del artista (Last.fm) ·').replace('tiene este género.', 'tiene este género en Last.fm.');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {
-  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT162(sinT158(leer(f))) : f === 'src/js/features/by-genre.js' ? sinT167(leer(f)) : leer(f);
-  ok(sha(hoy) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
+  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT168(sinT162(sinT158(leer(f)))) : f === 'src/js/features/by-genre.js' ? soloOrden(leer(f)) : leer(f);
+  const antes = f === 'src/js/features/by-genre.js' ? soloOrden(deLaBase(f)) : deLaBase(f);
+  ok(hoy.length > 0 && sha(hoy) === sha(antes), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
 }
 
 console.log(`\n${pasaron} asserts OK · ${fallaron} fallaron`);

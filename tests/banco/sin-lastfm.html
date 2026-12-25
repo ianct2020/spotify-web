@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco sin-lastfm — similares y recomendaciones con Deezer, y el error 33 de Last.fm</title>
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco sin-lastfm — similares y recomendaciones con Deezer, y nada a Last.fm</title>
 <style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
 </head><body>
 <pre id="progreso"></pre>
@@ -6,7 +6,7 @@
 <script type="module">
 // ── Qué prueba este banco (v=399, tanda 167) ─────────────────────────────────
 //
-// La app ENTERA (`recs-estilo-caso.html`, uno por iframe) contra la Spotify, el Deezer y el Last.fm simulados de
+// La app ENTERA (`recs-estilo-caso.html`, uno por iframe) contra la Spotify, el Deezer y el MusicBrainz simulados de
 // `recs-estilo-datos.mjs`. TODO INVENTADO y nada sale a la red.
 //
 //   A. abrir `#similar` y `#recs`: 0 a Deezer, 0 a Last.fm y 0 a Spotify;
@@ -14,18 +14,19 @@
 //   C. los tres casos: Deezer no lo encuentra, no tiene parecidos, y no contestó (con «Reintentar», que anda);
 //   D. salir a mitad de «Generar»: ningún artista más, 0 escrituras en la vista nueva y 0 errores;
 //   E. `#recs` con uno que no contesta (se dice y la lista sale), y con todos (se dice y no hay lista);
-//   F. el 33 de Last.fm: «Agrupar por estilo» agrupa con lo guardado, `#rabbit` y `#genre` lo dicen; 1 pedido cada uno;
+//   F. (T168, v=400: afirmaba el error 33 de Last.fm) MusicBrainz que no contesta (un 400, que no se reintenta; las esperas del 503,
+//      en los tests de Node): «Agrupar por estilo» agrupa con lo guardado y lo dice, `#genre`
+//      no dice «Listo» y cuenta los que faltan, «Parar» y salir cortan, y a Last.fm no le pide nada nadie (`#rabbit`: su banco);
 //   G. los textos nuevos: contraste ≥ 4,5 en los cuatro presets y sin desborde a 1366×591 y a 390×844.
 // (De «Generar» a «Crear playlist» en `#recs`, con sus costos: banco `recs-estilo`.)
 
 import { esperarReal, anclar } from '/banco/simulado.mjs';
 import { fallar, listo } from '/banco/esperar.mjs';
-import { UID, RECOMENDADOS, SIMILARES, crearLastfm, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
+import { UID, RECOMENDADOS, SIMILARES, crearTerceros, sembrarEtiquetas } from '/banco/recs-estilo-datos.mjs';
 
-const FRASE = 'Last.fm ya no da estos datos gratis: desde diciembre de 2026 pide una cuenta Pro.';
 const NO_CONTESTA = 'Deezer no ha contestado. Vuelve a intentarlo.';
 const VUELTAS = 60000;
-const lf = window.__lf = crearLastfm();
+const lf = window.__lf = crearTerceros();
 const datos = {};
 const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
 const progreso = (t) => { document.getElementById('progreso').textContent = `${t} · ${Math.round(performance.now())} ms`; };
@@ -127,7 +128,7 @@ try {
   const G = await import('/js/util/generos-artista.js');
   const guardado = async (n) => JSON.stringify(await anclar(idbGet(G.claveGeneros(UID, n.toLowerCase()))));
   const sembrado = await guardado('Niebla Guardada');
-  // Otro artista ya buscado, con el mismo estilo: con el 33 tiene que salir «niebla pop» de los dos.
+  // Otro artista ya buscado, con el mismo estilo: con MusicBrainz caído tiene que salir «niebla pop» de los dos.
   await anclar(idbSet(G.claveGeneros(UID, 'vals aparte'), JSON.parse(sembrado.replaceAll('Niebla Guardada', 'Vals Aparte').replaceAll('niebla guardada', 'vals aparte'))));
 
   progreso('A: abrir no cuesta');
@@ -213,46 +214,53 @@ try {
   lf.caidos.clear();
   cerrar(f, 'E');
 
-  progreso('F: el 33 de Last.fm');
-  lf.pro = true;
+  progreso('F: MusicBrainz caído');
+  lf.sinMB = true;
   f = await abrir('F');
   await generar(f, () => $(f, '#recs-estilo-btn'));
   desde = lf.log.length;
   $(f, '#recs-estilo-btn').click();
-  await espera(() => $(f, '[data-recs-estilo-pro]'), 'los estilos con el 33');
-  await reloj(3000, 'quieto con el 33');
+  await espera(() => $(f, '[data-recs-estilo-aviso]'), 'los estilos con MusicBrainz caído');
+  await reloj(3000, 'quieto con MusicBrainz caído');
   datos.estilo = texto($(f, '[data-recs-estilo="estilos"]'));
-  afirmar(igual(metodos(desde), ['artist.gettoptags']), `F: «Agrupar por estilo», 1 pedido (${metodos(desde)})`);
-  afirmar(datos.estilo.includes(FRASE) && igual($$(f, '.recs-estilo-pastilla').map((b) => [b.dataset.estilo, texto(b.querySelector('.recs-estilo-cuenta'))]), [['niebla pop', '2']]), `F: la frase, y agrupa con lo guardado («${datos.estilo}»)`);
-  afirmar(await guardado('Niebla Guardada') === sembrado && await guardado('Niebla Alta') === undefined, 'F: lo guardado, igual; y el 33 no se guarda');
-  await medir(f, 'estilos con el 33', ['[data-recs-estilo-pro]']);
+  afirmar(igual(metodos(desde), Array(8).fill('musicbrainz')), `F: «Agrupar por estilo», 8 pedidos y pausa (${metodos(desde)})`);
+  afirmar(datos.estilo.includes('MusicBrainz no ha contestado por todos: se agrupa con lo que ya estaba guardado.') && igual($$(f, '.recs-estilo-pastilla').map((b) => [b.dataset.estilo, texto(b.querySelector('.recs-estilo-cuenta'))]), [['niebla pop', '2']]), `F: lo dice, y agrupa con lo guardado («${datos.estilo}»)`);
+  afirmar(await guardado('Niebla Guardada') === sembrado && await guardado('Niebla Alta') === undefined, 'F: lo guardado, igual; y un fallo no se guarda');
+  await medir(f, 'estilos con MusicBrainz caído', ['[data-recs-estilo-aviso]']);
 
+  const abrirGenre = async () => {
+    await irA(f, '#genre', () => $(f, '#genre-begin-btn'));
+    $(f, '#genre-begin-btn').click();
+    await espera(() => $(f, '#genre-fetch-btn'), 'el botón «Analizar»');
+  };
   desde = lf.log.length;
-  await irA(f, '#rabbit', () => $(f, '#rabbit-go-btn'));
-  $(f, '#rabbit-tag-input').value = 'niebla pop';
-  $(f, '#rabbit-go-btn').click();
-  await espera(() => $(f, '[data-rabbit-pro]'), 'la frase en #rabbit');
-  await reloj(2000, 'quieto en #rabbit');
-  datos.rabbit = texto($(f, '[data-rabbit-pro]'));
-  afirmar(metodos(desde).length === 1 && datos.rabbit.startsWith(FRASE), `F: #rabbit lo dice, con 1 pedido (${metodos(desde)} · «${datos.rabbit}»)`);
-  await medir(f, '#rabbit con el 33', ['[data-rabbit-pro] p', '[data-rabbit-pro] a']);
-  $(f, '[data-rabbit-pro] a[href="#similar"]').click();
-  await espera(() => $(f, '#similar-search-input'), 'que el botón lleve a #similar');
-
-  desde = lf.log.length;
-  await irA(f, '#genre', () => $(f, '#genre-begin-btn'));
-  $(f, '#genre-begin-btn').click();
-  await espera(() => $(f, '#genre-fetch-btn'), 'el botón «Analizar»');
-  datos.analizar = texto($(f, '#genre-fetch-btn'));
-  $(f, '#genre-fetch-btn').click();
-  await espera(() => /cuenta Pro/.test(texto($(f, '#genre-progress'))), 'la frase en #genre');
+  await abrirGenre();
   await reloj(2000, 'quieto en #genre');
+  datos.analizar = texto($(f, '#genre-fetch-btn'));
+  afirmar(metodos(desde).length === 0 && !$(f, '#genre-mb-btn'), `F: abrir #genre no pide nada, y hay un solo botón de buscar (${metodos(desde)})`);
+  $(f, '#genre-fetch-btn').click();
+  await espera(() => /sin contestar/.test(texto($(f, '#genre-progress'))), 'el final en #genre');
   datos.genre = texto($(f, '#genre-progress-text'));
-  afirmar(datos.analizar === 'Analizar 2' && metodos(desde).length === 1 && datos.genre.startsWith(FRASE) && !/Listo/.test(datos.genre), `F: #genre lo dice, con 1 pedido (${datos.analizar}: ${metodos(desde)} · «${datos.genre}»)`);
-  await medir(f, '#genre con el 33', ['#genre-progress-text']);
+  afirmar(datos.analizar === 'Analizar 2 (1 min)' && metodos(desde).length === 2 && /^Búsqueda terminada, con artistas sin contestar\. .*2 sin contestar\.$/.test(datos.genre), `F: #genre lo dice y no dice «Listo» (${datos.analizar}: ${metodos(desde).length} · «${datos.genre}»)`);
+  await medir(f, '#genre con MusicBrainz caído', ['#genre-progress-text']);
+  // Con uno colgado: salir corta, y no se pide nada más.
+  lf.congelado = true;
+  desde = lf.log.length;
+  $(f, '#genre-fetch-btn').click();
+  await espera(() => metodos(desde).length === 1, 'un pedido colgado en #genre');
+  await medir(f, '#genre buscando', ['#genre-progress-text', '#genre-stop-btn']);
+  await irA(f, '#home', () => $(f, '.home-grid'));
+  await reloj(15000, '15 s después de salir de #genre');
+  datos.salirGenre = metodos(desde).length - 1;
+  afirmar(datos.salirGenre === 0, `F: 0 pedidos después de salir de #genre (${datos.salirGenre})`);
+  lf.congelado = false; lf.colgadas = []; lf.sinMB = false;
+  await abrirGenre();
+  $(f, '#genre-fetch-btn').click();
+  await espera(() => /^Listo\./.test(texto($(f, '#genre-progress-text'))), 'que termine con MusicBrainz bien');
+  datos.genreBien = texto($(f, '#genre-progress-text'));
   cerrar(f, 'F');
 
-  const resumen = `abrir ${datos.abrir.join('/')} · ${datos.playlist} · ${datos.casos.join(' | ')} · salir ${datos.salir.join('/')} · «${datos.uno}» · «${datos.genre}» · ` +
+  const resumen = `abrir ${datos.abrir.join('/')} · ${datos.playlist} · ${datos.casos.join(' | ')} · salir ${datos.salir.join('/')} · «${datos.uno}» · «${datos.genre}» · «${datos.genreBien}» · ` +
     `contraste ${JSON.stringify(datos.contraste)} · desborde 390/1366 ${JSON.stringify(datos.desborde)} · errores=0 · reloj virtual=${Math.round(performance.now())} ms`;
   document.documentElement.setAttribute('data-resumen', resumen);
   progreso(resumen);

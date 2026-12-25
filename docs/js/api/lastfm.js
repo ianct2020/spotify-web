@@ -1,139 +1,10 @@
-import { prefKey, migratePrefKey } from '../storage.js?v=399';
-import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=399';
-import { crearAlmacenGeneros, CLAVE_MIGRADO, filtrarEtiquetasLastfm } from '../util/generos-artista.js?v=399';
+// El almacén de las etiquetas de género por artista. Hasta v=399 acá vivía también el cliente de Last.fm, que desde el
+// 1/12/2026 solo contesta a cuentas Pro: los parecidos y los temas salen de `api/deezer.js` (v=399) y las etiquetas
+// nuevas, de MusicBrainz (v=400, tanda 168: `util/generos-mb.js`). El archivo no se mudó porque lo importa media app.
+// La clave y el usuario de Last.fm que alguien haya cargado siguen en su `localStorage`: nadie los lee.
 
-const LASTFM_KEY_STORAGE = 'lastfm_api_key';
-const LASTFM_USER_STORAGE = 'lastfm_username';
-const BASE = 'https://ws.audioscrobbler.com/2.0/';
-
-// API key de Last.fm por defecto, horneada en el código A PROPÓSITO.
-//
-// ESTE REPO ES PÚBLICO y esta key está expuesta a la vista de cualquiera. Es
-// deliberado:
-//   - es de SOLO LECTURA: con ella no se puede escribir nada en Last.fm (no
-//     hay secret ni sesión de usuario; todos los métodos que usamos —
-//     artist.gettoptags, artist.gettoptracks, tag.gettopartists— son
-//     públicos y de consulta);
-//   - no está atada a ninguna cuenta con datos privados;
-//   - sin ella, la key había que cargarla A MANO EN CADA MÁQUINA Y EN CADA
-//     ORIGEN, porque vivía solo en localStorage, que es por origen: la que
-//     estaba puesta en GitHub Pages no existía en http://127.0.0.1:5500, y por
-//     eso #genre nunca se había podido probar en dev.
-//
-// Si alguien la quema (Last.fm la revoca por abuso, o empieza a devolver
-// errores de cuota), hay que REGENERARLA en https://www.last.fm/api/accounts y
-// reemplazar esta constante. Nada más: el ⚙ del Dashboard permite pisarla
-// localmente mientras tanto.
-const DEFAULT_API_KEY = 'c4568320e1c617eecff919d37a540574';
-
-/** La key que se usa: la propia del usuario si la cargó, si no la del código. */
-function getKey() {
-  migratePrefKey(LASTFM_KEY_STORAGE);
-  return localStorage.getItem(prefKey(LASTFM_KEY_STORAGE)) || DEFAULT_API_KEY || null;
-}
-
-/** true si se está usando la del código y no una cargada a mano. */
-function isDefaultKey() {
-  return !localStorage.getItem(prefKey(LASTFM_KEY_STORAGE)) && !!DEFAULT_API_KEY;
-}
-
-function setKey(k) {
-  localStorage.setItem(prefKey(LASTFM_KEY_STORAGE), k.trim());
-}
-
-/** Borra la key propia: se vuelve a la del código. */
-function clearKey() {
-  localStorage.removeItem(prefKey(LASTFM_KEY_STORAGE));
-}
-
-function hasKey() {
-  return !!getKey();
-}
-
-function getUsername() {
-  migratePrefKey(LASTFM_USER_STORAGE);
-  return localStorage.getItem(prefKey(LASTFM_USER_STORAGE));
-}
-
-function setUsername(u) {
-  localStorage.setItem(prefKey(LASTFM_USER_STORAGE), u.trim());
-}
-
-function hasUsername() {
-  return !!getUsername();
-}
-
-// Desde el 1/12/2026 Last.fm solo contesta si el dueño de la clave paga Pro: a la del código le da un 403
-// con `{"error": 33}` (`CODIGO_PRO`, en `util/generos-escaneo.js`). La frase es UNA y la usan todos (v=399,
-// tanda 167). Con una clave propia de una cuenta Pro, todo lo de este archivo sigue andando.
-// Los parecidos y los temas de `#similar` y `#recs` ya no salen de acá: `api/deezer.js`.
-export const TEXTO_PRO = 'Last.fm ya no da estos datos gratis: desde diciembre de 2026 pide una cuenta Pro.';
-
-async function lastfmFetch(method, params = {}) {
-  const key = getKey();
-  if (!key) throw new Error('Last.fm API key no configurada');
-  const qs = new URLSearchParams({
-    method,
-    api_key: key,
-    format: 'json',
-    ...params,
-  });
-  const res = await fetch(`${BASE}?${qs}`);
-  const data = await res.json();
-  if (data.error) throw Object.assign(new Error(`Last.fm ${data.error}: ${data.message}`), { codigo: data.error });
-  if (!res.ok) throw new Error(`Last.fm ${res.status}`);
-  return data;
-}
-
-async function getArtistTopTracks(artistName, limit = 20) {
-  const data = await lastfmFetch('artist.gettoptracks', { artist: artistName, limit });
-  const list = data.toptracks?.track || [];
-  return list.map(t => ({
-    name: t.name,
-    artist: t.artist?.name || artistName,
-    playcount: parseInt(t.playcount) || 0,
-    listeners: parseInt(t.listeners) || 0,
-  }));
-}
-
-async function getTopArtistsByTag(tag, limit = 50) {
-  const data = await lastfmFetch('tag.gettopartists', { tag, limit });
-  const list = data.topartists?.artist || [];
-  return list.map(a => ({
-    name: a.name,
-    mbid: a.mbid,
-    url: a.url,
-    image: (a.image || []).find(i => i.size === 'medium')?.['#text'] || null,
-  }));
-}
-
-async function getArtistTopTags(artistName) {
-  const data = await lastfmFetch('artist.gettoptags', { artist: artistName, autocorrect: 1 });
-  const list = data.toptags?.tag || [];
-  // v=313: la regla del `count >= 5` vive en `util/generos-artista.js` (la usa también el
-  // escaneo de `#generos`); lo que devuelve esta función no cambió.
-  return filtrarEtiquetasLastfm(list);
-}
-
-// v=369 (tanda 132): la petición CRUDA, para quien tiene que distinguir un «no encontrado» (6, que
-// Last.fm manda con un 200) de un 29, un 5xx o un corte. `lastfmFetch` no sirve para eso: tira un
-// `Error` pelado con el código solo en el texto. Esta devuelve `{ status, datos }` sin decidir nada
-// (decide `clasificar` de `util/generos-escaneo.js`) y TIRA solo si la red falla. Sin cabeceras
-// propias (una no simple provocaría una OPTIONS previa por pedido). La usa «Agrupar por estilo» de
-// `#recs`, con la URL de `urlEtiquetas` (la misma consulta que `getArtistTopTags`). `getArtistTopTags`
-// no cambió.
-async function pedirLastfmCrudo(url) {
-  const res = await fetch(url);
-  let datos = null;
-  try { datos = await res.json(); } catch { datos = null; }
-  return { status: res.status, datos };
-}
-
-async function getSimilarTags(tag) {
-  const data = await lastfmFetch('tag.getsimilar', { tag });
-  const list = data.similartags?.tag || [];
-  return list.map(t => ({ name: t.name, url: t.url }));
-}
+import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=400';
+import { crearAlmacenGeneros, CLAVE_MIGRADO } from '../util/generos-artista.js?v=400';
 
 // ── Las etiquetas de género por artista (v=312, tanda 60) ─────────────────────
 //
@@ -144,7 +15,7 @@ async function getSimilarTags(tag) {
 // a un `Map` y `getCachedTags`/`setCachedTags`/`mergeCachedTags` trabajan sobre él.
 //
 // El blob viejo NO se borra (si hay que volver atrás, sigue ahí): se lee una sola vez,
-// para migrarlo, y nada más lo escribe salvo `importTagsCache` (que no usa nadie).
+// para migrarlo.
 const TAGS_CACHE_KEY = 'lastfm_artist_tags_cache';
 
 function loadTagsCache() {
@@ -152,14 +23,6 @@ function loadTagsCache() {
     return JSON.parse(localStorage.getItem(TAGS_CACHE_KEY) || '{}');
   } catch {
     return {};
-  }
-}
-
-function saveTagsCache(cache) {
-  try {
-    localStorage.setItem(TAGS_CACHE_KEY, JSON.stringify(cache));
-  } catch (e) {
-    console.warn('No se pudo guardar caché de etiquetas:', e.message);
   }
 }
 
@@ -181,10 +44,8 @@ function getCachedTags(artistName) {
   return etiquetas.leer(artistName);
 }
 
-// La fuente es el tercer argumento (v=312); sin él, Last.fm, que es quien llamaba a
-// esta función para guardar su respuesta entera. Devuelve la promesa de la escritura.
-// v=313: un cuarto argumento opcional, campos de más para el registro de esa fuente (el
-// escaneo de `#generos` guarda ahí el `artista` que devolvió Last.fm).
+// Guarda la respuesta entera de una fuente y no toca las otras. Devuelve la promesa de la escritura (`false` si no se
+// pudo). `extra`: campos de más para el registro de esa fuente (la marca de MusicBrainz, v=400).
 function setCachedTags(artistName, tags, fuente = 'lastfm', extra = null) {
   return etiquetas.guardar(artistName, tags, fuente, extra);
 }
@@ -199,6 +60,11 @@ function registroEtiquetas(artistName) {
 // es quien la llama sin decir nada más.
 function mergeCachedTags(artistName, incomingTags, fuente = 'statsfm') {
   return etiquetas.guardar(artistName, incomingTags, fuente);
+}
+
+// v=400: suma lo que otra pestaña guardó después de cargar (ver `adoptar` en `util/generos-artista.js`).
+function adoptarEtiquetas(frescos) {
+  etiquetas.adoptar(frescos);
 }
 
 // Cuántos artistas tienen etiquetas guardadas (alguna fuente contestó, aunque sea `[]`).
@@ -217,48 +83,11 @@ async function importarEtiquetas(uid, entries) {
   return etiquetas.importar(entries);
 }
 
-function importTagsCache(parsed, { mode = 'merge' } = {}) {
-  if (!parsed || typeof parsed !== 'object') throw new Error('Archivo inválido: no es JSON.');
-  const entries = parsed.entries && typeof parsed.entries === 'object' ? parsed.entries : parsed;
-  const incoming = Object.entries(entries).filter(([k, v]) =>
-    typeof k === 'string' && v && Array.isArray(v.tags)
-  );
-  if (incoming.length === 0) throw new Error('No se encontraron entradas válidas en el archivo.');
-
-  const current = mode === 'replace' ? {} : loadTagsCache();
-  let added = 0;
-  let updated = 0;
-  const now = Date.now();
-  for (const [key, entry] of incoming) {
-    const at = typeof entry.at === 'number' ? entry.at : now;
-    const tags = entry.tags.filter(t => t && typeof t.name === 'string');
-    if (current[key]) updated++;
-    else added++;
-    current[key] = { tags, at };
-  }
-  saveTagsCache(current);
-  return { added, updated, total: incoming.length };
-}
-
 export {
-  getKey,
-  isDefaultKey,
-  setKey,
-  clearKey,
-  hasKey,
-  getUsername,
-  setUsername,
-  hasUsername,
-  lastfmFetch,
-  pedirLastfmCrudo,
-  getArtistTopTracks,
-  getTopArtistsByTag,
-  getArtistTopTags,
-  getSimilarTags,
   getCachedTags,
   setCachedTags,
   mergeCachedTags,
-  importTagsCache,
+  adoptarEtiquetas,
   cargarEtiquetas,
   registroEtiquetas,
   contarEtiquetasGuardadas,

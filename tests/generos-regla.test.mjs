@@ -176,7 +176,8 @@ if (tiene(G.armarCobertura) && tiene(P.universo)) {
     [{ artistas: 2, decimas: 1450 }, { artistas: 2, decimas: 950 }, { artistas: 2, decimas: 838 }, { artistas: 2, decimas: 300 }, { artistas: 2, decimas: 104 }]),
     `las cinco filas = la cuenta a mano (${JSON.stringify(f)})`);
   ok(['conGeneros', 'sinGenero', 'noTiene', 'sinBuscar', 'menos10'].reduce((s, k) => s + (f[k]?.decimas ?? NaN), 0) === c.total, 'y suman exactamente el total');
-  ok(c.universo === 8 && c.pendientes === 3, `universo 8, por pedir 3 (Fila MB Basura, Fila Migrado Vacio, Fila Nadie): ${c.universo}, ${c.pendientes}`);
+  // T168 (v=400): por pedir, los que no tienen ningún género y no tienen la marca de MusicBrainz (hasta v=399, los que Last.fm no había contestado: 3).
+  ok(c.universo === 8 && c.pendientes === 6, `universo 8, por pedir 6 (todas menos Fila Genero y Fila Otro Con MB): ${c.universo}, ${c.pendientes}`);
   // De conservación: el caso de la sección 5 de `tests/generos-escaneo.test.mjs` (v=313). `pendientes` y `universo`
   // dan lo mismo que en v=313 (3 y 6); las filas pasan a cinco (las etiquetas inventadas son todas géneros).
   const t61 = { 'Con Lastfm': T(120.04), 'Con Migrado': T(80), 'Con MB Solo': T(33.3), 'Lastfm Vacio': T(50.5), 'Migrado Vacio': T(20), 'Nadie': T(10), 'Chica Uno': T(9.99), 'Chica Dos': T(0.4) };
@@ -197,30 +198,23 @@ console.log('6. De conservación: el escaneo, la mezcla y el filtro, byte a byte
   // `sha256` del texto de cada función en v=313 (`git show 6512034:<archivo>`, la tanda 61). Si una cambia, esto
   // se pone rojo: la regla nueva se escribe al lado, no adentro.
   const V313 = [
-    ['src/js/util/generos-escaneo.js', 'urlEtiquetas', '26a88f4193ab47f12f4ee6f136988db66258d57230673635a55a424fd70ded9f'],
-    ['src/js/util/generos-escaneo.js', 'yaBuscado', '55d695524f45be3a70d9793fb78d531ffa1c0d9b4271cc1f30ea496794b53d94'],
-    ['src/js/util/generos-escaneo.js', 'clasificar', '5af2618714686b1498d41fec8436c460f799c2454fc8986027dcad9559c05dd4'],
-    ['src/js/util/generos-escaneo.js', 'etiquetasDe', '60c3e3c2f73f0f7116a6eeee157f250defd0f32fd44ffe78f20caf238a63be32'],
-    ['src/js/util/generos-escaneo.js', 'escanearGeneros', 'aad4d7b4d65818078deeae3c6e98b89dc8d090370b4ebe4b65616fad37045a36'],
-    ['src/js/util/generos-escaneo.js', 'conCandado', 'da8b45d3782e297c167798329f4b4643014bf6f0e91a0d3e62704928a80ed9a9'],
-    ['src/js/util/generos-escaneo.js', 'textoLoQueFalta', 'c9dbf861c50f830f9d8c993527c8e5bc4875e73ebb32d0e86eeda715d1a51078'],
+    // T168 (v=400): el escaneo pasó de Last.fm a MusicBrainz. Se fueron `urlEtiquetas`, `clasificar`, `etiquetasDe`, `conCandado`
+    // (el de `#mapa`), `filtrarEtiquetasLastfm`, `getArtistTopTags`, `pedirLastfm` y el `leerFrescos` de la vista; las que dicen
+    // T168 cambiaron: `yaBuscado` (cuenta la marca), `escanearGeneros`, `textoLoQueFalta`, `crearAlmacenGeneros` (suma
+    // `adoptar`), `arrancar` y `htmlEscaneo` (los textos). La mezcla, la decisión y la regla del género, byte a byte.
+    ['src/js/util/generos-escaneo.js', 'yaBuscado', 'cdd6328f9679f46c7b423acb6967be3ab6fa678d7dcb0a8cf5afda38ee5fbc68'],   // T168
+    ['src/js/util/generos-escaneo.js', 'escanearGeneros', '07a2070730efc432ee4d4a5fb52a474eee28f2e8d87527c96962d907e2d1cc0d'],   // T168
+    ['src/js/util/generos-escaneo.js', 'textoLoQueFalta', '5da30e77fc9c8f1e6cc337840486bcb4a075558b93262b4feeb4e033eaff4c26'],   // T168
     ['src/js/util/generos-artista.js', 'mezclarEtiquetas', 'a5565cf703519ae5fbf8868e547eedaac0e67860482a9b1f7c22a843b8e38e43'],
-    ['src/js/util/generos-artista.js', 'filtrarEtiquetasLastfm', 'bf7acdcf8a7a09ceef183965a3e729deb3d4035376fd6635a5a327f3472ed915'],
     ['src/js/util/generos-artista.js', 'fuentesEnOrden', '87ced58a4b35c55c1510e5071bfa35d56fcdbc9b207b84ecfc7c632d786a0c8a'],
     ['src/js/util/generos-artista.js', 'decidirEtiquetas', 'c58d1ffbda646ac0e7f0521950c2f40a9bf10e8cfa0118d9523ac0ccb4b5cd50'],
     ['src/js/util/generos-artista.js', 'leer', 'a6c37df806b41d63386679f5ba822327272f37d069e2b5cb8c896729dc696e0e'],
-    ['src/js/util/generos-artista.js', 'crearAlmacenGeneros', 'ad29225f1c04ec7d5e0af99d9018cd74ae557db1a7bf3f8698fa01796d69e592'],
-    ['src/js/api/lastfm.js', 'getArtistTopTags', 'dcd1c94907c1b9c28549b59f9cdefaeeecff0365e38c63a332610ca8b03dcd90'],
+    ['src/js/util/generos-artista.js', 'crearAlmacenGeneros', 'b99f2d39a11b680dc389f368c0dc61d6bb2816c6401777b0ef2568764a6a7b55'],   // T168
     ['src/js/util/mb-pais.js', 'normalizarNombre', '48e7bdbf9d99e242541676cb63b130b8d51457db47ef33f7a7e3a01ae687ad3a'],
-    ['src/js/features/generos.js', 'pedirLastfm', '2ff1f4cd919656c44cdfca74672a69a9df302b1655487cc8a9bc58e0d16fe424'],
-    // v=380 (tanda 143, con el OK de Ian del 28/11): `leerFrescos` de `generos.js` pasó a ser una envoltura de
-    // `leerFrescos` de `util/generos-escaneo.js` (la misma lectura, una sola copia, para `#recs` también). Hasta
-    // v=379 era '6b4451bc1e0563388b7ca062e487627e82920eb9ec75b245f9505ce4d519116f'. `arrancar`, que la llama, no cambió.
-    ['src/js/features/generos.js', 'leerFrescos', 'e267d2b42c41e7ab4e18d903f9c347b4e7bb7e94caa78e39c9d28570f4689b33'],
-    ['src/js/features/generos.js', 'arrancar', 'ada6021374a98a09ab8a2aaa450e6f113ee11f2aa581ee44dfc5c2473b1e7aae'],
+    ['src/js/features/generos.js', 'arrancar', '166d56cd8a8cf58c191c66eca8ace014059c9d268c05dd4e90766fb24c51135d'],   // T168
     ['src/js/features/generos.js', 'programarPintado', 'cc7d2994d09d75962ee8cddb6a31beef7b1cf092bca5681b894ceff24d9edf78'],
     // T167 (v=399): `htmlEscaneo` suma el texto del código 33 (Last.fm pide una cuenta Pro). Hasta v=398 era '65b2bef4a497bbb76439813b4106c5aece326381cf19a68bbcf6f8cfbc41558a'.
-    ['src/js/features/generos.js', 'htmlEscaneo', '3fadc280ce146a2040a9a498bac4576aa11cb8ecb91853509d3cf3368496a617'],
+    ['src/js/features/generos.js', 'htmlEscaneo', 'ab15b3833fee12aa02caee9d47d2b1407d421e4a2ea8dc0034bf9384b10763db'],   // T168
   ];
   const cuerpo = (src, n) => (src.match(new RegExp(`^([ \\t]*)(?:export )?(?:async )?function ${n}\\b[\\s\\S]*?\\n\\1\\}(?=\\n|$)`, 'm')) || [null])[0];
   const h = (s) => createHash('sha256').update(s).digest('hex');
@@ -229,14 +223,14 @@ console.log('6. De conservación: el escaneo, la mezcla y el filtro, byte a byte
     ok(b && h(b) === esperado, `${n} (${archivo.split('/').pop()}) igual que en v=313`, b ? h(b) : 'no está');
   }
   const ge = leerFuente('src/js/util/generos-escaneo.js');
-  ok(/export const INTERVALO_MS = 1000;/.test(ge) && /export const NOMBRE_CANDADO = 'fonoteca-generos-escaneo';/.test(ge) && /export const PREFIJO_RITMO = 'generos_ritmo_v1_';/.test(ge), 'el ritmo, el candado y la clave del ritmo, iguales');
+  // T168: el ritmo y el candado son los de `#mapa`, importados; la clave del ritmo, la de siempre.
+  ok(!/INTERVALO_MS =|NOMBRE_CANDADO =/.test(ge) && /export const PREFIJO_RITMO = 'generos_ritmo_v1_';/.test(ge), 'la clave del ritmo, igual; el ritmo y el candado, sin copia propia');
   const fg = leerFuente('src/js/features/generos.js');
   ok(/return \(\) => \{ st\.ctrl\?\.abort\(\); \};/.test(fg), 'el teardown de la vista sigue abortando la búsqueda');
-  ok(/(?:^|\n)const reloj = \{\n  ahora: \(\) => Date\.now\(\),/.test(fg), 'el reloj de verdad, igual');
+  ok(/(?:^|\n)const reloj = \{\n  ahora: \(\) => Date\.now\(\),/.test(leerFuente('src/js/util/generos-mb-red.js')) && !/const reloj = /.test(fg), 'el reloj de verdad, en generos-mb-red.js (T168)');
   // De conservación también, por lo que DEVUELVEN: las mismas mezclas y el mismo filtro que en v=313.
-  if (tiene(A.mezclarEtiquetas) && tiene(A.decidirEtiquetas) && tiene(A.filtrarEtiquetasLastfm)) {
+  if (tiene(A.mezclarEtiquetas) && tiene(A.decidirEtiquetas)) {
     ok(igual(A.mezclarEtiquetas([{ name: 'Polka', count: 10 }], [{ name: 'polka', count: 40 }, { name: 'Vals' }]), [{ name: 'polka', count: 40 }, { name: 'vals', count: 100 }]), 'mezclarEtiquetas da lo de siempre');
-    ok(igual(A.filtrarEtiquetasLastfm([{ name: 'Polka', count: '5' }, { name: 'Vals', count: 4 }, { name: '', count: 50 }]), [{ name: 'polka', count: 5 }]), 'filtrarEtiquetasLastfm da lo de siempre (`count >= 5`)');
     const r = reg('X', { lastfm: { tags: [E('b', 10)], fecha: 2, artista: 'Otro' }, migrado: { tags: [E('a', 20)], fecha: 1 } });
     ok(igual(A.decidirEtiquetas(r), [{ name: 'a', count: 20 }, { name: 'b', count: 10 }]), 'decidirEtiquetas da lo de siempre, y no lee el `artista`');
   } else ok(false, 'las funciones de generos-artista.js existen');
@@ -262,8 +256,9 @@ if (R.NO_ES_GENERO instanceof Set && Array.isArray(R.PATRONES_NO_GENERO) && R.SI
   const bloque = (src.match(/export const NO_ES_GENERO = new Set\(\[([\s\S]*?)\n\]\);/) || ['', ''])[1];
   const lineas = bloque.split('\n').filter((l) => /^\s*'/.test(l));
   ok(lineas.length === R.NO_ES_GENERO.size, `una entrada por renglón (${lineas.length} renglones, ${R.NO_ES_GENERO.size} entradas)`);
-  const sinFuente = lineas.filter((l) => !/\/\/ \[(?:(?:61|62A|62B): \d+(?: · )?)+\]|\/\/ \[como [^\]]+\]/.test(l));
-  ok(sinFuente.length === 0, 'cada entrada dice de dónde sale ([61: n · 62A: n · 62B: n] o [como X])', sinFuente.join(' | '));
+  // T168 (v=400): [168: n] son las etiquetas de MusicBrainz que leyó la puerta de la tanda 168.
+  const sinFuente = lineas.filter((l) => !/\/\/ \[(?:(?:61|62A|62B|168): \d+(?: · )?)+\]|\/\/ \[como [^\]]+\]/.test(l));
+  ok(sinFuente.length === 0, 'cada entrada dice de dónde sale ([61: n · 62A: n · 62B: n · 168: n] o [como X])', sinFuente.join(' | '));
   const entradas = [...R.NO_ES_GENERO];
   ok(entradas.every((e) => e === e.toLowerCase().trim()), 'todas en minúsculas y sin espacios de más');
   ok(entradas.every((e) => !R.PATRONES_NO_GENERO.some((p) => p.re.test(e))), 'ninguna entrada es algo que ya caza un patrón (lo que caza un patrón no se escribe)');

@@ -302,15 +302,8 @@ function escrituraEnCatch(src, rel = '') {
 }
 
 const CINCO = {
-  'features/by-genre.js': {
-    // ⚠️ El patrón tiene que ser «`setCachedTags` DESPUÉS de un catch», no
-    // «`setCachedTags(name, [])` en cualquier parte»: la pasada de MusicBrainz
-    // (línea 321) guarda `[]` en su camino de ÉXITO, cuando MusicBrainz contestó
-    // que no tiene géneros para ese artista. Eso es «pregunté y no hay» y es
-    // legítimo. Buscar el literal a secas ponía en rojo una línea correcta.
-    veneno: [/catch[\s\S]{0,200}?setCachedTags/],
-    nombre: 'by-genre · tags de Last.fm (TTL 30 días)',
-  },
+  // T168 (v=400): `features/by-genre.js` ya no pide etiquetas ni las guarda: lo hace `util/generos-escaneo.js`, que no usa el helper
+  // porque reintenta y pausa. Que ahí un fallo no se guarda se afirma abajo («T168») y se corre en `tests/generos-mb.test.mjs`.
   'features/album-card.js': {
     veneno: [/_likesMemo\s*=\s*\[\s*\]/],
     nombre: 'album-card · memo de me gusta',
@@ -355,8 +348,16 @@ for (const [rel, cfg] of Object.entries(CINCO)) {
   }
 }
 
-ok(sitiosMirados === 6, 'guarda del guarda: se miraron los SEIS sitios, no menos');
-ok(llamadasAlHelper >= 6, `guarda del guarda: al menos 6 llamadas al helper (hay ${llamadasAlHelper})`);
+// T168 (v=400): eran seis con `by-genre.js`.
+ok(sitiosMirados === 5, 'guarda del guarda: se miraron los CINCO sitios, no menos');
+// T168 (v=400): eran 6 con la de `by-genre.js`, que se fue con Last.fm.
+ok(llamadasAlHelper >= 5, `guarda del guarda: al menos 5 llamadas al helper (hay ${llamadasAlHelper})`);
+{
+  const genre = codigo(readFileSync(join(SRC, 'features/by-genre.js'), 'utf8'));
+  const red = codigo(readFileSync(join(SRC, 'util/generos-mb-red.js'), 'utf8'));
+  ok(!/\bsetCachedTags\b/.test(genre) && /\bbuscarGeneros\(/.test(genre), 'T168: by-genre.js no guarda etiquetas: las pide con buscarGeneros');
+  ok(!/catch[\s\S]{0,200}?setCachedTags/.test(red) && (red.match(/setCachedTags\(/g) || []).length === 1, 'T168: generos-mb-red.js guarda en un solo sitio, y no después de un catch');
+}
 
 {
   // El caso 2 tiene DOS mitades y la segunda no es un `catch`: memoizar un vacío

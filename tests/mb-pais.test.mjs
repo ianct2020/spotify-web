@@ -168,9 +168,10 @@ console.log('10. módulo hoja, la importan solo mapa-paises.js, mapa-escaneo.js,
   // escribir otra regla (v=219).
   // T160: `util/tu-decada.js` compara el artista de un disco con el de MusicBrainz con `normalizarNombre`. Son seis, y nadie más.
   // T162: `util/limpiar-biblioteca.js` compara el nombre de un álbum guardado con el del registro. Son siete.
-  const permitidos = ['mapa-paises.js', 'mapa-escaneo.js', 'autocorrect-lastfm.js', 'mapa-artistas.js', 'por-escuchar-vista.js', 'tu-decada.js', 'limpiar-biblioteca.js'].map((f) => join('src', 'js', 'util', f));
-  ok(importan.length === 7 && importan.every((p) => permitidos.some((f) => p.endsWith(f))),
-    `de src/js la importan solo util/mapa-paises.js (la regla), util/mapa-escaneo.js (las consultas), util/autocorrect-lastfm.js, util/mapa-artistas.js, util/por-escuchar-vista.js, util/tu-decada.js y util/limpiar-biblioteca.js (normalizarNombre) (la importan: ${importan.join(', ') || 'nadie'})`);
+  // T168 (v=400): `util/generos-mb.js` elige de quién son los géneros con `coincidentes`. Son ocho.
+  const permitidos = ['generos-mb.js', 'mapa-paises.js', 'mapa-escaneo.js', 'autocorrect-lastfm.js', 'mapa-artistas.js', 'por-escuchar-vista.js', 'tu-decada.js', 'limpiar-biblioteca.js'].map((f) => join('src', 'js', 'util', f));
+  ok(importan.length === 8 && importan.every((p) => permitidos.some((f) => p.endsWith(f))),
+    `de src/js la importan solo util/mapa-paises.js (la regla), util/mapa-escaneo.js (las consultas), util/autocorrect-lastfm.js, util/mapa-artistas.js, util/por-escuchar-vista.js, util/tu-decada.js y util/limpiar-biblioteca.js (normalizarNombre) y util/generos-mb.js (coincidentes) (la importan: ${importan.join(', ') || 'nadie'})`);
 }
 
 console.log('11. varios-mismo-pais exige país en TODOS (v=303)');

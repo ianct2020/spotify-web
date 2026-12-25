@@ -1,21 +1,21 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=399';
-import { buscarArtista, getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=399';
-import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { getPreview } from '../api/preview-providers.js?v=399';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=399';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=399';
-import { openTrackCard } from './track-card.js?v=399';
-import { openAlbumCard } from './album-card.js?v=399';
-import { guardarLanzamientoConAviso } from './discover-common.js?v=399';
-import { esEPoAlbum } from '../util/release-size.js?v=399';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=399';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=399';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=400';
+import { buscarArtista, getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=400';
+import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { getPreview } from '../api/preview-providers.js?v=400';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=400';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=400';
+import { openTrackCard } from './track-card.js?v=400';
+import { openAlbumCard } from './album-card.js?v=400';
+import { guardarLanzamientoConAviso } from './discover-common.js?v=400';
+import { esEPoAlbum } from '../util/release-size.js?v=400';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=400';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=399';
+} from './artistas-ocultos.js?v=400';
 
 // Mismo componente que #recs (recommendations.js): preview, ficha y ficha de
 // álbum sobre la fila resuelta. Los iconos son idénticos a los de esa vista.

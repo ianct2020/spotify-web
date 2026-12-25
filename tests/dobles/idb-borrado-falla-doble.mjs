@@ -17,3 +17,6 @@ export async function idbDel(key) {
   e().borrados.push(key);
   e().kv.delete(key);
 }
+
+// T168 (v=400): lo importa `util/generos-mb-red.js`, que ahora usa `by-genre.js`.
+export async function idbEntriesEnRango() { return []; }

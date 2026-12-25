@@ -9,27 +9,27 @@
 // placeholder→img. Botón "Pantalla completa" (Fullscreen API) que oculta
 // sidebar/header/toolbar y recalcula el lado.
 
-import { loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=399';
-import { isJunkTrack } from '../util/junk.js?v=399';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=399';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=399';
-import { createLazyImages } from '../ui/lazy-img.js?v=399';
-import { getAllPlaylistItems, getBestAvailableLikes } from '../api.js?v=399';
-import { escapeHtml, pageHeader, showProgress, hideProgress } from '../ui/components.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { openAlbumCard } from './album-card.js?v=399';
-import { openArtistCard } from './artist-card.js?v=399';
-import { albumKey, coverId, coverVariant } from '../util/album-key.js?v=399';
-import { generarWallpaper, descargarBlob, WALLPAPER_PRESETS } from './covers-wallpaper.js?v=399';
-import { buildAlbumStatsIndex } from '../util/album-stats.js?v=399';
-import { sortList, ORDENES_TAPAS } from '../util/orden-tapas.js?v=399';
-import { getPreview } from '../api/preview-providers.js?v=399';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=399';
-import { coverUrl, tapaParaCelda } from '../util/cover-size.js?v=399';
-import { prefKey, migratePrefKey } from '../storage.js?v=399';
-import { leerColores, coloresAlVuelo } from './mosaico-colores.js?v=399';
-import { mediaDeRejilla, BYTES_POR_PORTADA } from '../util/cover-color.js?v=399';
-import { FAMILIAS, SIN_COLOR, SIN_COLOR_NOMBRE, familiaDeRgb } from '../util/familia-color.js?v=399';
+import { loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=400';
+import { isJunkTrack } from '../util/junk.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=400';
+import { createLazyImages } from '../ui/lazy-img.js?v=400';
+import { getAllPlaylistItems, getBestAvailableLikes } from '../api.js?v=400';
+import { escapeHtml, pageHeader, showProgress, hideProgress } from '../ui/components.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { openAlbumCard } from './album-card.js?v=400';
+import { openArtistCard } from './artist-card.js?v=400';
+import { albumKey, coverId, coverVariant } from '../util/album-key.js?v=400';
+import { generarWallpaper, descargarBlob, WALLPAPER_PRESETS } from './covers-wallpaper.js?v=400';
+import { buildAlbumStatsIndex } from '../util/album-stats.js?v=400';
+import { sortList, ORDENES_TAPAS } from '../util/orden-tapas.js?v=400';
+import { getPreview } from '../api/preview-providers.js?v=400';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=400';
+import { coverUrl, tapaParaCelda } from '../util/cover-size.js?v=400';
+import { prefKey, migratePrefKey } from '../storage.js?v=400';
+import { leerColores, coloresAlVuelo } from './mosaico-colores.js?v=400';
+import { mediaDeRejilla, BYTES_POR_PORTADA } from '../util/cover-color.js?v=400';
+import { FAMILIAS, SIN_COLOR, SIN_COLOR_NOMBRE, familiaDeRgb } from '../util/familia-color.js?v=400';
 
 const LS_KEY_SIZE = 'covers_cell_size';
 const LS_KEY_SORT = 'covers_sort_mode';

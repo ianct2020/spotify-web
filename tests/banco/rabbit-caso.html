@@ -1,0 +1,68 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco rabbit — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>
+</head><body>
+<div id="app"></div>
+<script type="module">
+// Un iframe del banco `rabbit.html` (v=400, tanda 168): la app ENTERA contra la Spotify simulada (`/me` = el owner, con el historial
+// INVENTADO que sembró la madre) y un Deezer simulado que vive en la madre (`parent.__dz`). Todo otro host está bloqueado.
+// `?foto=1`: siembra solo, abre `#rabbit`, elige «niebla pop» y marca `data-foto="listo"` (con un conductor externo).
+import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { instalarDeezer } from '/banco/deezer-simulado.mjs';
+
+const q = new URLSearchParams(location.search);
+window.__errores = []; window.__avisos = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console), avisoOriginal = console.warn.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+console.warn = (...a) => { window.__avisos.push(a.map((x) => x?.message ?? String(x)).join(' ').slice(0, 300)); avisoOriginal(...a); };
+
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const UID = q.get('ajeno') ? 'usuarioinventadot168' : HISTORY_OWNER_ID;
+const sim = window.__sim = instalarRedSimulada();
+sim.ruta('GET', /^\/me$/, () => ({ id: UID, display_name: 'Banco' }));
+// La playlist de ocultos, con un tema de «Oculta Inventada».
+const OCULTOS = { id: 'pl-ocultos-artistas', name: 'fonoteca · ocultos (recomendados)', owner: { id: UID }, snapshot_id: 's1' };
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [OCULTOS], total: 1, limit: 50, offset: 0, next: null }));
+sim.ruta('GET', /^\/playlists\/pl-ocultos-artistas\?/, () => OCULTOS);
+sim.ruta('GET', /^\/playlists\/pl-ocultos-artistas\/items/, () => ({ total: 1, next: null, items: [{ added_at: '2026-01-01T00:00:00Z',
+  item: { id: 'o'.repeat(22), uri: `spotify:track:${'o'.repeat(22)}`, name: 'Tema oculto', type: 'track', artists: [{ name: 'Oculta Inventada' }], album: null } }] }));
+window.__busquedas = 0; window.__search429En = 0;
+sim.ruta('GET', /^\/search\?/, ({ url }) => {
+  const n = ++window.__busquedas;
+  if (window.__search429En && n >= window.__search429En) return { __status: 429, body: { error: { status: 429, message: 'banco: QUOTA_EXCEEDED de mentira' } } };
+  const [, tema, artista] = url.searchParams.get('q').match(/track:"([^"]*)" artist:"([^"]*)"/) || [];
+  const id = (tema.replace(/\W/g, '') + 'x'.repeat(22)).slice(0, 22);
+  return { tracks: { items: tema === 'No Está' ? [] : [{ id, uri: `spotify:track:${id}`, name: tema, artists: [{ id: 'a'.repeat(22), name: artista }], album: { id: 'b'.repeat(22), name: 'Álbum inventado', images: [] } }] } };
+});
+sim.ruta('POST', /^\/me\/playlists$/, ({ cuerpo }) => { window.__creada = cuerpo; return { id: 'playlistinventadat1680', name: cuerpo?.name, public: true, owner: { id: UID }, snapshot_id: 's1' }; });
+sim.ruta('POST', /^\/playlists\/playlistinventadat1680\/items/, ({ cuerpo }) => { window.__agregadas = cuerpo; return { snapshot_id: 's2' }; });
+localStorage.setItem('fonoteca_last_user_id', UID);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+
+const FOTO = q.get('foto');
+if (FOTO) {
+  const D = await import('/banco/rabbit-datos.mjs');
+  await D.sembrar(anclar, UID);
+  window.__dzLocal = D.crearDeezer();
+}
+instalarDeezer((url) => (FOTO ? window.__dzLocal : parent.__dz).responder(url));
+window.__preset = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn'), { que: 'que la app arranque', vueltas: 4000 });
+window.__listo = true;
+if (FOTO) {
+  location.hash = '#rabbit';
+  await esperarReal(() => document.querySelector('.rabbit-tag-chip'), { que: '#rabbit', vueltas: 4000 });
+  document.querySelector('.rabbit-tag-chip').click();
+  await esperarReal(() => document.querySelector('.rabbit-artist-card'), { que: 'los artistas', vueltas: 8000 });
+  document.documentElement.dataset.foto = 'listo';
+}
+</script>
+</body></html>

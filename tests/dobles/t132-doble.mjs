@@ -43,6 +43,7 @@ export const getArtistTopTracks = async (nombre, limite, id) => s().topTracks(no
 const lf = () => s()?.lastfm;
 export const pedirLastfmCrudo = async (url) => { if (lf()) return lf().pedir(url); throw Error('doble t132: red prohibida'); };
 export const cargarEtiquetas = async () => {}, registroEtiquetas = (n) => (lf() ? lf().registro(n) : null);
+export const adoptarEtiquetas = (f) => lf()?.adoptar?.(f);   // T168 (v=400)
 export const setCachedTags = async (...args) => (lf() ? lf().guardar(...args) : true);
 
 export const showProgress = () => {}, hideProgress = () => {}, promptPlaylistName = async () => s().nombrePlaylist ?? null;
@@ -57,3 +58,5 @@ export const alternarArtistaOculto = async () => false, artistaEstaOculto = () =
 export const iconoPlay = () => '', iconoPausa = () => '', iconoFicha = () => '';
 export const iconoDisco = () => '', iconoOjo = () => '', iconoOjoTachado = () => '';
 export const pedirYCachear = async () => null, CUALQUIER_RESPUESTA = () => true;
+// T168 (v=400): `#rabbit` lee el historial (`__T132.historial`, con la forma de `loadArtistTracks`).
+export const loadArtistTracks = async () => s()?.historial ?? null, isOwner = async () => false, ownerLockedMessage = () => 'candado inventado';

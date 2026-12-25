@@ -21,3 +21,5 @@ export function openGenreAudit() {}
 // stats.fm y MusicBrainz
 export function hasUsername() { return false; }
 export async function getGenresForArtist() { anotar('musicbrainz'); return []; }
+// T168 (v=400): la búsqueda de `#genre` pregunta si la ruta sigue vigente (acá, siempre: salir se prueba con el teardown).
+export const vigilarRuta = () => ({ vigente: () => true });

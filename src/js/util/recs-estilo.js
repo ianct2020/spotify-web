@@ -1,25 +1,22 @@
 // Playlists por estilo en Recomendaciones (v=369, tanda 132).
 //
-// PURO: sin red, sin DOM y sin IndexedDB. Todo lo que toca el mundo llega inyectado (la petición
-// a Last.fm, el guardado, el reloj, los top tracks, la resolución en Spotify, la vigencia de la
-// ruta), así `tests/recs-estilo.test.mjs` lo corre en Node con artistas inventados y la vista
-// (`features/recommendations.js`) le enchufa lo de verdad.
+// PURO: sin red, sin DOM y sin IndexedDB. Todo lo que toca el mundo llega inyectado (los top tracks, la resolución
+// en Spotify, el reloj, la vigencia de la ruta), así `tests/recs-estilo.test.mjs` lo corre en Node con artistas
+// inventados y la vista (`features/recommendations.js`) le enchufa lo de verdad.
 //
 // Qué hay acá:
-//   · `pedirEtiquetas`: las etiquetas de Last.fm de los recomendados que todavía NO están buscados,
-//     de a una, con 1.000 ms como mínimo entre comienzos y SIN reintentos;
 //   · `agruparPorEstilo`: los estilos con 2 o más artistas, con la regla de `#generos`;
 //   · `planDeLista` / `armarLista`: la lista de un estilo, con su tope de búsquedas;
 //   · los textos que enseña la vista.
 //
+// Las etiquetas que faltan las trae `buscarGeneros` (`util/generos-mb-red.js`), el mismo bucle y la misma regla que
+// `#generos` y `#genre`. Hasta v=399 había acá un `pedirEtiquetas` propio, contra Last.fm y sin reintentos.
+//
 // 🔴 No se escribe ninguna regla dos veces (v=219): qué es un género lo decide `generosDeArtista`
-// (`generos-regla.js`), qué está buscado lo decide `yaBuscado`, qué hacer con una respuesta de
-// Last.fm lo decide `clasificar` y el ritmo es `INTERVALO_MS` (los tres de `generos-escaneo.js`),
-// y el filtro de las etiquetas es `etiquetasDe` (el mismo `filtrarEtiquetasLastfm` de siempre).
-// `escanearGeneros` NO se usa: reintenta solo, y aquí no hay ningún reintento automático.
+// (`generos-regla.js`) y a quién le falta buscar, `faltaBuscar` (`generos-mb.js`).
 
 import { generosDeArtista } from './generos-regla.js';
-import { yaBuscado, clasificar, etiquetasDe, INTERVALO_MS } from './generos-escaneo.js';
+import { faltaBuscar } from './generos-mb.js';
 
 // ── Los topes ────────────────────────────────────────────────────────────────
 //
@@ -39,73 +36,9 @@ export const MIN_ARTISTAS_POR_ESTILO = 2;
 // cualquier navegador, sin depender del idioma.
 const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 
-// ── Las etiquetas ────────────────────────────────────────────────────────────
-
-/** Los que hay que pedir: los que `yaBuscado` no da por buscados, en el orden de `nombres`. */
+/** Los que hay que pedir, en el orden de `nombres`. */
 export function pendientesDeEtiquetas(nombres, registro) {
-  return nombres.filter((n) => !yaBuscado(registro(n)));
-}
-
-/**
- * Pide a Last.fm las etiquetas de los que faltan. Una petición por vez, 1.000 ms como mínimo entre
- * COMIENZOS, y ningún reintento: lo que falla queda «sin buscar» y se dice.
- *   · `toptags` (aunque traiga 0) y el «no encontrado» (6) se GUARDAN, con el nombre que devolvió
- *     Last.fm (`toptags['@attr'].artist`) para que la regla del autocorrect valga igual que en
- *     `#generos`;
- *   · un 29, un 5xx, un 429, un corte o cualquier temporal NO se guardan nunca (`noContesto`);
- *   · un 10, un 26 (la key) o un 33 (pide cuenta Pro) paran todo (`motivo: 'key'`).
- * Lo que ya llegó se guarda ANTES de mirar si hay que seguir: salir de la ruta o «Parar» no pierden
- * una respuesta que ya está en la mano.
- *
- * @param {object}   o
- * @param {string[]} o.nombres   los recomendados a la vista, en su orden
- * @param {Function} o.registro  `(nombre) => registro | null` (el del almacén)
- * @param {Function} o.pedir     `async (nombre) => ({ status, datos })`; tira si la red falla
- * @param {Function} o.guardar   `async (nombre, tags, artista) => boolean` (false: no se pudo)
- * @param {object}   o.reloj     `{ ahora(): ms, esperar(ms): Promise }`
- * @param {Function} [o.seguir]  `() => boolean`, después de cada `await` (la ruta y «Parar»)
- * @param {Function} [o.onPaso]  `({ hechos, total, nombre, tipo })`, después de cada respuesta
- * @returns {Promise<{ motivo: 'completo'|'parado'|'key'|'no-guarda', codigo?: number, total: number,
- *   pedidas: number, guardados: string[], noContesto: {nombre, status, codigo}[] }>}
- */
-export async function pedirEtiquetas({ nombres, registro, pedir, guardar, reloj, seguir = () => true, onPaso = null }) {
-  const pendientes = pendientesDeEtiquetas(nombres, registro);
-  const out = { motivo: 'completo', total: pendientes.length, pedidas: 0, guardados: [], noContesto: [] };
-  let ultimoComienzo = -Infinity;
-  for (let i = 0; i < pendientes.length; i++) {
-    const nombre = pendientes[i];
-    if (!seguir()) return { ...out, motivo: 'parado' };
-    const espera = ultimoComienzo + INTERVALO_MS - reloj.ahora();
-    if (espera > 0) {
-      await reloj.esperar(espera);
-      if (!seguir()) return { ...out, motivo: 'parado' };
-    }
-    ultimoComienzo = reloj.ahora();
-    out.pedidas++;
-    let status, datos = null;
-    try {
-      const r = await pedir(nombre);
-      status = r.status;
-      datos = r.datos ?? null;
-    } catch {
-      status = 'red';
-    }
-    const c = clasificar({ status, datos });
-    if (c.tipo === 'ok' || c.tipo === 'no-encontrado') {
-      const tags = c.tipo === 'ok' ? etiquetasDe(datos) : [];
-      const artista = c.tipo === 'ok' ? (datos?.toptags?.['@attr']?.artist ?? null) : undefined;
-      const guardado = await guardar(nombre, tags, artista);
-      if (guardado === false) return { ...out, motivo: 'no-guarda' };
-      out.guardados.push(nombre);
-    } else if (c.tipo === 'key') {
-      return { ...out, motivo: 'key', codigo: c.codigo };
-    } else {
-      // `reintentar` y `del-artista`: no es una respuesta sobre el artista. No se guarda.
-      out.noContesto.push({ nombre, status, codigo: c.codigo });
-    }
-    onPaso?.({ hechos: i + 1, total: pendientes.length, nombre, tipo: c.tipo });
-  }
-  return out;
+  return nombres.filter((n) => faltaBuscar(registro(n), n));
 }
 
 // ── Los estilos ──────────────────────────────────────────────────────────────
@@ -115,24 +48,25 @@ export async function pedirEtiquetas({ nombres, registro, pedir, guardar, reloj,
  * tener varios y aparece en cada uno. Se enseñan los estilos de 2 o más, ordenados por cuántos
  * artistas tienen y, a igualdad, por nombre; los artistas de cada uno, en el orden de `nombres`.
  *
- * `noContesto` (los que Last.fm no contestó en ESTA pasada) separa, dentro de los «sin buscar», a
- * los que fallaron de los que no se llegaron a pedir (con «Parar»).
+ * Los que no entran se cuentan por motivo: `varios` (hay varios artistas con ese nombre y no se sabe cuál es: los
+ * `sinTema` de ESTA pasada y los que ya quedaron `ambiguo` o `sin-confirmar`), `sinBuscar` (MusicBrainz no contestó, o
+ * paraste) y `sinGenero` (se buscó y no hay ninguno).
  *
- * @returns {{ estilos: {estilo: string, artistas: string[]}[], cuentas: {sinGenero, noTiene,
- *   sinBuscarFallo, sinBuscarResto, solos}, porArtista: Map<string, {generos, motivo}> }}
+ * @returns {{ estilos: {estilo: string, artistas: string[]}[], cuentas: {sinGenero, varios,
+ *   sinBuscar, solos}, porArtista: Map<string, {generos, motivo}> }}
  */
-export function agruparPorEstilo(nombres, registro, noContesto = new Set()) {
+export function agruparPorEstilo(nombres, registro, sinTema = new Set()) {
   const porEstilo = new Map();
   const porArtista = new Map();
-  const cuentas = { sinGenero: 0, noTiene: 0, sinBuscarFallo: 0, sinBuscarResto: 0, solos: 0 };
+  const cuentas = { sinGenero: 0, varios: 0, sinBuscar: 0, solos: 0 };
   for (const n of nombres) {
-    const g = generosDeArtista(registro(n), n);
+    const reg = registro(n);
+    const g = generosDeArtista(reg, n);
     porArtista.set(n, g);
-    if (g.motivo === 'sin-genero') cuentas.sinGenero++;
-    else if (g.motivo === 'no-tiene') cuentas.noTiene++;
-    else if (g.motivo === 'sin-buscar') {
-      if (noContesto.has(n)) cuentas.sinBuscarFallo++;
-      else cuentas.sinBuscarResto++;
+    if (g.motivo !== null) {
+      if (sinTema.has(n) || ['ambiguo', 'sin-confirmar'].includes(reg?.fuentes?.musicbrainz?.clase)) cuentas.varios++;
+      else if (faltaBuscar(reg, n)) cuentas.sinBuscar++;
+      else cuentas.sinGenero++;
     }
     for (const estilo of g.generos) {
       if (!porEstilo.has(estilo)) porEstilo.set(estilo, []);
@@ -150,17 +84,13 @@ export function agruparPorEstilo(nombres, registro, noContesto = new Set()) {
   return { estilos, cuentas, porArtista };
 }
 
-/**
- * La línea de lo que no entró, solo con las partes que no son cero ('' si todo entró). `paraste: false`
- * (v=399, tanda 167): los que faltan no se pidieron porque Last.fm pide Pro, no porque pararas.
- */
-export function textoSinEstilo(c, { paraste = true } = {}) {
+/** La línea de lo que no entró, solo con las partes que no son cero ('' si todo entró). */
+export function textoSinEstilo(c) {
   const partes = [];
-  if (c.sinGenero) partes.push(`${c.sinGenero} sin etiquetas de género`);
-  if (c.noTiene) partes.push(`${c.noTiene} que Last.fm no tiene`);
-  if (c.sinBuscarFallo) partes.push(`${c.sinBuscarFallo} sin buscar (Last.fm no contestó)`);
-  if (c.sinBuscarResto) partes.push(`${c.sinBuscarResto} sin buscar${paraste ? ' (paraste antes de llegar)' : ''}`);
-  const n = c.sinGenero + c.noTiene + c.sinBuscarFallo + c.sinBuscarResto;
+  if (c.sinGenero) partes.push(`${c.sinGenero} sin géneros en MusicBrainz`);
+  if (c.varios) partes.push(`${c.varios} con varios artistas del mismo nombre`);
+  if (c.sinBuscar) partes.push(`${c.sinBuscar} sin buscar`);
+  const n = c.sinGenero + c.varios + c.sinBuscar;
   const frases = [];
   if (n) frases.push(`${n} sin estilo: ${partes.join(', ')}.`);
   if (c.solos) frases.push(`${c.solos} con un estilo que no comparte ningún otro recomendado.`);

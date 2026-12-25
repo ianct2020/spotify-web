@@ -1,26 +1,24 @@
 // #generos — tus géneros (v=313 el escaneo, tanda 61; v=314 los géneros, tanda 62).
 //
-// El escaneo le pide a Last.fm las etiquetas de cada artista del HISTORIAL (`universo()` de
-// `util/mapa-paises.js`, ≥ 10 min); «Cuánto se sabe» dice cuánto se sabe, en cinco filas; y desde
+// El escaneo le pide a MusicBrainz (hasta v=399, a Last.fm) las etiquetas de cada artista del HISTORIAL (`universo()`
+// de `util/mapa-paises.js`, ≥ 10 min) que todavía no tiene ningún género; «Cuánto se sabe» dice cuánto se sabe, en cinco filas; y desde
 // v=314 «Tus 10 géneros» enseña lo que ya está guardado, con la regla de `util/generos-regla.js`
 // (todas las etiquetas de género, sin repartir minutos: un artista cuenta ENTERO en cada uno de
 // sus géneros, y el % es sobre todo el historial). Los «sin buscar todavía» no se reparten. El
-// escaneo (el bucle, el ritmo, las esperas, el candado, el teardown) no cambió en v=314.
-// `#genre` (la vista vieja, sobre los me gusta) no se tocó.
+// escaneo no cambió en v=314; en v=400 cambió de fuente.
 //
 // De dónde sale cada cosa:
 //   · los minutos, de `loadArtistTracks()` (`history-data.js`), que pasa por `loadOne()`: el
 //     candado de «pide los datos primero», como `#records`, `#mapa` y `#puertas` (con BYOH se
 //     abre con los datos del amigo; sin datos, el cartel de bloqueo, sin botón de buscar). Solo
 //     se leen `totals[a][1]` y los nombres: un historial importado antes de v=308 sirve igual;
-//   · las etiquetas, del almacén de la tanda 60 (`cargarEtiquetas`, `registroEtiquetas`,
-//     `setCachedTags` de `api/lastfm.js`). Lo que ya trajo `#genre` de los me gusta y lo migrado
-//     del blob viejo CUENTA y no se vuelve a pedir (ver `yaBuscado` en `util/generos-escaneo.js`);
-//   · el bucle, de `util/generos-escaneo.js`, con la red inyectada. Acá solo se enchufa el
-//     `fetch` real, IndexedDB, `navigator.locks` y el reloj, y se pinta.
+//   · las etiquetas, del almacén de la tanda 60 (`cargarEtiquetas`, `registroEtiquetas` de `api/lastfm.js`): a quien
+//     ya tiene un género, de la fuente que sea, no se le vuelve a preguntar (`faltaBuscar` de `util/generos-mb.js`);
+//   · el bucle, de `util/generos-escaneo.js`, y la red, el candado y el reloj de verdad, de `util/generos-mb-red.js`.
+//     Acá solo se pinta.
 //
-// 🔴 ABRIR LA VISTA NO LE PIDE NADA A LAST.FM (la regla de v=261). Abrir cuesta el `/me` de
-// `loadOne()` (el `getCurrentUserId()` de acá va por el memo) y 0 a Last.fm. El escaneo arranca
+// 🔴 ABRIR LA VISTA NO LE PIDE NADA A MUSICBRAINZ (la regla de v=261). Abrir cuesta el `/me` de
+// `loadOne()` (el `getCurrentUserId()` de acá va por el memo) y 0 a MusicBrainz. El escaneo arranca
 // SOLO con el botón («Buscar géneros» la primera vez, «Seguir» si hay algo hecho, «Parar»).
 // Desplegar un género, «Ver todos» y «Mostrar 100 más» = 0 peticiones: todo sale de lo guardado.
 //
@@ -37,13 +35,15 @@
 
 import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js';
 import { getCurrentUserId } from '../api.js';
-import { getKey, cargarEtiquetas, registroEtiquetas, setCachedTags, TEXTO_PRO } from '../api/lastfm.js';
-import { idbEntriesEnRango, idbSetCached, idbGetCachedRaw } from '../idb.js';
+import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js';
+import { idbSetCached, idbGetCachedRaw } from '../idb.js';
 import { escapeHtml, pageHeader } from '../ui/components.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { universo, MIN_MINUTOS } from '../util/mapa-paises.js';
-import { peticionesPorMinuto, estimarLoQueFalta, ritmoDesde, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js';
-import { escanearGeneros, conCandado, armarCobertura, yaBuscado, urlEtiquetas, claveRitmo, textoLoQueFalta, leerFrescos as leerFrescosDe, registroConFrescos, CODIGO_PRO } from '../util/generos-escaneo.js';
+import { peticionesPorMinuto, estimarLoQueFalta, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js';
+import { armarCobertura, claveRitmo, ritmoGuardado, ritmoParaGuardar, textoLoQueFalta, TEXTO_OCUPADO } from '../util/generos-escaneo.js';
+import { faltaBuscar } from '../util/generos-mb.js';
+import { buscarGeneros } from '../util/generos-mb-red.js';
 import { armarGeneros } from '../util/generos-regla.js';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR en las máquinas
@@ -56,37 +56,6 @@ const fmtPct = (parte, total) => `${fmt(total ? (parte / total) * 100 : 0, 1)} %
 // Los géneros que se enseñan arriba, y los artistas de un género de a cuántos (como `#puertas`).
 const TOP = 10;
 const POR_PAGINA = 100;
-
-// La tanda en curso de ESTA pestaña: al volver a la ruta mientras la anterior termina de abortar,
-// se espera a que suelte el candado antes de pedirlo (si no, se diría «hay otra búsqueda»).
-let enCurso = null;
-
-// El reloj de verdad. Una espera que se corta si se para el escaneo.
-const reloj = {
-  ahora: () => Date.now(),
-  esperar: (ms, signal) => new Promise((res) => {
-    const t = setTimeout(res, ms);
-    signal?.addEventListener('abort', () => { clearTimeout(t); res(); }, { once: true });
-  }),
-};
-
-// La red de verdad, SIN ninguna cabecera propia (una no simple provocaría una OPTIONS previa por
-// pedido). El cuerpo se lee también con un status que no es 200: Last.fm manda ahí su `error`.
-async function pedirLastfm(url, { signal } = {}) {
-  const res = await fetch(url, { signal });
-  let datos = null;
-  try { datos = await res.json(); } catch { datos = null; }
-  return { status: res.status, datos };
-}
-
-// Con el candado en la mano se relee lo guardado: otra pestaña pudo haber buscado artistas
-// mientras ésta miraba, y el `Map` del almacén de esta pestaña no lo sabe.
-// v=380 (tanda 143): el cuerpo vive UNA vez, en `util/generos-escaneo.js` (lo usa también «Agrupar por estilo»
-// de `#recs`). Esto queda como envoltura para que `arrancar` siga byte a byte (su hash lo vigila
-// `tests/generos-regla.test.mjs`).
-async function leerFrescos(uid) {
-  return leerFrescosDe(uid, idbEntriesEnRango);
-}
 
 export async function render(container) {
   const ruta = vigilarRuta();
@@ -131,10 +100,9 @@ export async function render(container) {
   const st = {
     uid, totals: datos.totals,
     lista: universo(datos.totals, datos.artists),
-    frescos: new Map(),            // lo que escribió otra pestaña (se relee con el candado)
-    ritmo: guardado?.uid === uid ? ritmoDesde(guardado) : ritmoDesde(null),
-    estado: 'quieto',              // quieto · escaneando · pausa · ocupado · terminado · parado · key · no-guarda · error
-    error: null, codigoKey: null,
+    ritmo: ritmoGuardado(guardado, uid),
+    estado: 'quieto',              // quieto · escaneando · pausa · ocupado · terminado · parado · no-guarda · error
+    error: null,
     ctrl: null,
     html: {},
     pintando: false,
@@ -144,16 +112,14 @@ export async function render(container) {
     mostrados: new Map(),
     nodos: { top: new Map(), todos: new Map() },
     generosModo: null,
+    registro: registroEtiquetas,
     sesion: { peticiones: 0, fallos: 0, otrosFallos: 0, comienzos: [], desdeUltimo: null, noSePudo: new Set() },
   };
-  // El registro de un artista: el del almacén de esta pestaña o, si otra ya lo buscó, el releído. Los
-  // frescos se leen en el momento (`() => st.frescos`): `arrancar` los reasigna adentro del candado.
-  st.registro = registroConFrescos(registroEtiquetas, () => st.frescos);
-
   content.innerHTML = `<div class="generos">
     <section class="card generos-cobertura" data-seccion="cobertura"></section>
     <section class="card generos-lista" data-seccion="generos"></section>
     <section class="card generos-escaneo"><div data-seccion="escaneo"></div><div class="mapa-botones" data-seccion="botones"></div></section>
+    <p class="mapa-nota">Etiquetas de <a href="https://musicbrainz.org/" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">MusicBrainz</a> y, hasta diciembre de 2026, de Last.fm.</p>
   </div>`;
   const raiz = content.querySelector('.generos');
   // Los `<details>` que se abren y se cierran: `toggle` no burbujea, se escucha en la captura. Al abrir un
@@ -188,52 +154,40 @@ async function arrancar(raiz, st, ruta) {
   st.estado = 'escaneando';
   st.error = null;
   pintar(raiz, st, ruta);
-  if (enCurso) { await enCurso.catch(() => {}); if (!ruta.vigente()) return; }
 
   const ctrl = new AbortController();
   st.ctrl = ctrl;
   const programar = () => programarPintado(raiz, st, ruta);
-  const corrida = conCandado(typeof navigator !== 'undefined' ? navigator.locks : undefined, async () => {
-    st.frescos = await leerFrescos(st.uid);
-    if (ctrl.signal.aborted || !ruta.vigente()) return { motivo: 'parado' };
-    // Lo acumulado, también releído: otra pestaña pudo haber medido mientras tanto.
-    const r = await idbGetCachedRaw(claveRitmo(st.uid)).catch(() => null);
-    if (ctrl.signal.aborted || !ruta.vigente()) return { motivo: 'parado' };
-    const releido = r?.uid === st.uid ? ritmoDesde(r) : ritmoDesde(null);
-    if (releido.artistas >= st.ritmo.artistas) st.ritmo = releido;
-    // La duración de cada artista se mide desde el anterior (o desde acá): solo búsqueda activa.
-    st.sesion.desdeUltimo = Date.now();
-    const guardarRitmo = () => { idbSetCached(claveRitmo(st.uid), { ...st.ritmo, uid: st.uid }, null).catch(() => {}); };
-    const key = getKey();
-    return escanearGeneros({
-      lista: st.lista, registro: st.registro,
-      url: (nombre) => urlEtiquetas(nombre, key),
-      pedir: pedirLastfm, reloj, signal: ctrl.signal,
-      seguir: () => ruta.vigente(),
-      saltar: st.sesion.noSePudo,
-      guardar: (nombre, tags, artista) => setCachedTags(nombre, tags, 'lastfm', artista === undefined ? null : { artista }),
-      onPeticion: (p) => {
-        const s = st.sesion;
-        s.peticiones++;
-        s.comienzos.push(p.comienzo);
-        if (p.tipo === 'reintentar') s.fallos++;
-        else if (p.tipo === 'del-artista') s.otrosFallos++;
-        st.ritmo = sumarPeticion(st.ritmo, p.status);
+  const guardarRitmo = () => { idbSetCached(claveRitmo(st.uid), ritmoParaGuardar(st.ritmo, st.uid), null).catch(() => {}); };
+  const corrida = buscarGeneros({
+    uid: st.uid, lista: st.lista, signal: ctrl.signal, seguir: () => ruta.vigente(), saltar: st.sesion.noSePudo,
+    alEmpezar: async () => {
+      // Lo acumulado, también releído: otra pestaña pudo haber medido mientras tanto.
+      const releido = ritmoGuardado(await idbGetCachedRaw(claveRitmo(st.uid)).catch(() => null), st.uid);
+      if (releido.artistas >= st.ritmo.artistas) st.ritmo = releido;
+      // La duración de cada artista se mide desde el anterior (o desde acá): solo búsqueda activa.
+      st.sesion.desdeUltimo = Date.now();
+    },
+    onPeticion: (p) => {
+      const s = st.sesion;
+      s.peticiones++;
+      s.comienzos.push(p.comienzo);
+      if (p.resultado === 'reintentar') s.fallos++;
+      else if (p.resultado === 'del-artista') s.otrosFallos++;
+      st.ritmo = sumarPeticion(st.ritmo, p.status);
+      guardarRitmo();
+      programar();
+    },
+    onArtista: (nombre, estado) => {
+      const ahora = Date.now();
+      if (estado === 'resuelto') {
+        st.ritmo = sumarArtista(st.ritmo, ahora - st.sesion.desdeUltimo);
         guardarRitmo();
-        programar();
-      },
-      onArtista: (nombre, estado) => {
-        const ahora = Date.now();
-        if (estado === 'resuelto') {
-          st.ritmo = sumarArtista(st.ritmo, ahora - st.sesion.desdeUltimo);
-          guardarRitmo();
-        }
-        st.sesion.desdeUltimo = ahora;
-        programar();
-      },
-    });
+      }
+      st.sesion.desdeUltimo = ahora;
+      programar();
+    },
   });
-  enCurso = corrida.then(() => {}, () => {});
   let r;
   try {
     r = await corrida;
@@ -247,8 +201,7 @@ async function arrancar(raiz, st, ruta) {
   else if (r.candado === 'error') { st.estado = 'error'; st.error = String(r.error?.message || r.error); console.warn('[generos] la búsqueda se cortó:', r.error); }
   else {
     const m = r.valor?.motivo;
-    st.estado = m === 'completo' ? 'terminado' : m === 'pausa' ? 'pausa' : m === 'key' ? 'key' : m === 'no-guarda' ? 'no-guarda' : 'parado';
-    if (m === 'key') st.codigoKey = r.valor.codigo;
+    st.estado = m === 'completo' ? 'terminado' : m === 'pausa' ? 'pausa' : m === 'no-guarda' ? 'no-guarda' : 'parado';
   }
   pintar(raiz, st, ruta);
 }
@@ -403,11 +356,11 @@ function htmlArtistas(x, clave, st) {
 function htmlCobertura(c, st) {
   const f = c.filas;
   // Cinco filas desde v=314: «con etiquetas, pero ninguna de género» va aparte, para que esos minutos no se
-  // mezclen con «Last.fm dice que no tiene» (que incluye a los que Last.fm cambió por OTRO artista).
+  // mezclen con los que no tienen ninguna (que incluye a los que no se sabe cuál de varios homónimos son).
   const filas = [
     ['con-generos', 'Con géneros', 'Alguna etiqueta suya es un género', f.conGeneros],
     ['sin-genero', 'Con etiquetas, pero ninguna de género', 'Solo países, voces u otras que no son géneros', f.sinGenero],
-    ['no-tiene', 'Last.fm dice que no tiene', 'Buscados, y sin ninguna etiqueta a su nombre', f.noTiene],
+    ['no-tiene', 'Buscados, y sin ningún género', 'Sin etiquetas, o con varios artistas del mismo nombre', f.noTiene],
     ['sin-buscar', 'Sin buscar todavía', `Artistas con ${MIN_MINUTOS} minutos o más`, f.sinBuscar],
     ['menos10', `Menos de ${MIN_MINUTOS} minutos`, 'No se buscan', f.menos10],
   ];
@@ -426,14 +379,14 @@ function htmlCobertura(c, st) {
       <tfoot><tr><th scope="row">Todo tu historial</th><td class="mapa-num">${plural(todos, 'artista', 'artistas')}</td><td class="mapa-num">${fmtMin(c.total)}</td></tr></tfoot>
     </table>
     <p class="mapa-artistas">
-      <strong>${fmt(c.universo - c.pendientes)}</strong> de ${plural(c.universo, 'artista buscado', 'artistas buscados')} en Last.fm${noSePudo ? ` · ${plural(noSePudo, 'no se ha podido consultar', 'no se han podido consultar')} en esta sesión` : ''}
+      <strong>${fmt(c.universo - c.pendientes)}</strong> de ${plural(c.universo, 'artista buscado', 'artistas buscados')}${noSePudo ? ` · ${plural(noSePudo, 'no se ha podido consultar', 'no se han podido consultar')} en esta sesión` : ''}
     </p>
     <p class="mapa-nota">Cuentan también las etiquetas que ya tenías guardadas en este navegador (de «Por género»): esos artistas no se vuelven a pedir.</p>`;
 }
 
 function htmlEscaneo(c, st) {
   const s = st.sesion;
-  const pendientes = Math.max(0, c.pendientes - [...s.noSePudo].filter((n) => !yaBuscado(st.registro(n))).length);
+  const pendientes = Math.max(0, c.pendientes - [...s.noSePudo].filter((n) => faltaBuscar(st.registro(n), n)).length);
   const boton = (accion, texto, primario = true) =>
     `<button class="btn ${primario ? 'btn-primary' : 'btn-secondary'} btn-sm" data-generos-accion="${accion}">${texto}</button>`;
   const hayAlgo = c.universo - c.pendientes > 0;
@@ -452,8 +405,8 @@ function htmlEscaneo(c, st) {
   const medidas = () => {
     const ritmo = peticionesPorMinuto(s.comienzos, Date.now());
     const partes = [
-      `${plural(s.peticiones, 'petición', 'peticiones')} a Last.fm en esta sesión`,
-      `${plural(s.fallos, 'fallo de Last.fm', 'fallos de Last.fm')}`,
+      `${plural(s.peticiones, 'petición', 'peticiones')} a MusicBrainz en esta sesión`,
+      `${plural(s.fallos, 'fallo de MusicBrainz', 'fallos de MusicBrainz')}`,
     ];
     if (s.otrosFallos) partes.push(plural(s.otrosFallos, 'artista que no se pudo consultar', 'artistas que no se pudieron consultar'));
     if (ritmo !== null) partes.push(`ritmo medido: ${fmt(ritmo, 1)} peticiones por minuto (últimos 3 minutos)`);
@@ -464,27 +417,21 @@ function htmlEscaneo(c, st) {
   let cuerpo, botones = '';
   switch (st.estado) {
     case 'escaneando':
-      cuerpo = `<p class="mapa-estado-t">Buscando etiquetas en Last.fm…</p>${progreso}${medidas()}
+      cuerpo = `<p class="mapa-estado-t">Buscando géneros en MusicBrainz…</p>${progreso}${medidas()}
         <p class="mapa-aviso">Deja esta pestaña a la vista mientras busca: si está oculta, el navegador puede frenarla.</p>`;
       botones = boton('parar', 'Parar', false);
       break;
     case 'pausa':
-      cuerpo = `<p class="mapa-estado-t">Last.fm no contesta ahora; lo que ya buscaste queda guardado.</p>${progreso}${medidas()}`;
-      botones = seguir;
-      break;
-    case 'key':
-      cuerpo = st.codigoKey === CODIGO_PRO ? `<p class="mapa-estado-t">${TEXTO_PRO}</p>
-        <p class="mapa-ayuda">Tus géneros ya buscados siguen aquí.</p>${progreso}` : `<p class="mapa-estado-t">La clave de Last.fm no funciona (código ${fmt(st.codigoKey)}): Last.fm no acepta las peticiones de esta app.</p>
-        <p class="mapa-ayuda">La búsqueda se ha parado sin guardar nada de esa respuesta; lo que ya estaba buscado se queda. Vuelve a intentarlo más tarde.</p>${progreso}`;
+      cuerpo = `<p class="mapa-estado-t">MusicBrainz no contesta ahora; lo que ya buscaste queda guardado.</p>${progreso}${medidas()}`;
       botones = seguir;
       break;
     case 'no-guarda':
-      cuerpo = `<p class="mapa-estado-t">No se ha podido guardar lo que contestó Last.fm en este navegador, así que la búsqueda se ha parado.</p>
+      cuerpo = `<p class="mapa-estado-t">No se ha podido guardar lo que contestó MusicBrainz en este navegador, así que la búsqueda se ha parado.</p>
         <p class="mapa-ayuda">Seguir pidiendo sería gastar peticiones para nada. Recarga la página para volver a intentarlo.</p>${progreso}`;
       break;
     case 'ocupado':
-      cuerpo = `<p class="mapa-estado-t">Ya hay una búsqueda de géneros en marcha en otra pestaña de este navegador.</p>
-        <p class="mapa-ayuda">Para no pedirle el doble a Last.fm, aquí no se busca. Cuando termine allí, aprieta «Seguir».</p>${progreso}`;
+      cuerpo = `<p class="mapa-estado-t">${TEXTO_OCUPADO}</p>
+        <p class="mapa-ayuda">Para no pedirle el doble a MusicBrainz, aquí no se busca. Cuando termine allí, aprieta «Seguir».</p>${progreso}`;
       botones = seguir;
       break;
     case 'error':
@@ -497,7 +444,7 @@ function htmlEscaneo(c, st) {
           ? `<p class="mapa-ayuda">${plural(s.noSePudo.size, 'artista no se ha podido consultar', 'artistas no se han podido consultar')}; se volverán a intentar la próxima vez que abras esta página.</p>` : ''}`;
       } else if (!hayAlgo) {
         cuerpo = `<p class="mapa-estado-t">Todavía no has buscado ningún género.</p>
-          <p class="mapa-ayuda">La búsqueda le pregunta a Last.fm por las etiquetas de tus ${plural(c.universo, 'artista', 'artistas')} con ${MIN_MINUTOS} minutos o más, de uno en uno y en orden de minutos. Puedes pararla cuando quieras: lo que ya esté buscado queda guardado en este navegador.</p>`;
+          <p class="mapa-ayuda">La búsqueda le pregunta a MusicBrainz por las etiquetas de tus ${plural(c.universo, 'artista', 'artistas')} con ${MIN_MINUTOS} minutos o más, de uno en uno y en orden de minutos. Puedes pararla cuando quieras: lo que ya esté buscado queda guardado en este navegador.</p>`;
         botones = seguir;
       } else {
         cuerpo = `<p class="mapa-estado-t">${st.estado === 'parado' ? 'Búsqueda parada.' : 'Búsqueda a medias.'} Lo que ya buscaste queda guardado.</p>${progreso}${s.peticiones ? medidas() : st.ritmo.artistas ? lineaFalta() : ''}`;

@@ -6,17 +6,19 @@
 //
 // Quince artistas de 10 min o más y tres de menos, con registros SEMBRADOS en el almacén de etiquetas que
 // cubren lo que la regla tiene que decidir: géneros con basura al lado, dos formas de un sinónimo, solo
-// no-géneros, «no tiene», el autocorrect a OTRO artista, lo migrado, y tres sin buscar (que el Last.fm de
+// no-géneros, «no tiene», el autocorrect a OTRO artista, lo migrado, y tres sin buscar (que el MusicBrainz de
 // mentira contesta en la puerta D). v=320 (tanda 67): «Nube Fina» lleva su propio nombre como etiqueta, que no es un
 // género (con v=319 salía «nube fina» en «Ver todos»: 14). Lo que tiene que dar está escrito A MANO en `ESPERADO`: el banco
 // compara la pantalla contra esta cuenta, no contra la del código que prueba.
+
+import { artistaMB, leerPedido, cuerpoMB } from '/banco/musicbrainz-simulado.mjs';
 
 const T = (min) => [Math.max(1, Math.round(min / 3)), min, 2021, 2025, [[2025, min, 1]], '2021-03-01'];
 const tema = (titulo, min) => [titulo, 3, min, 'banco-' + titulo.toLowerCase().replace(/\W+/g, '-')];
 const E = (name, count = 100) => ({ name, count });
 
 // nombre, minutos, lo sembrado (`{ lastfm: { tags, artista? } }` o `{ migrado: tags }`, o nada: sin buscar)
-// y lo que contesta el Last.fm de mentira si se le pregunta.
+// y lo que contesta el MusicBrainz de mentira si se le pregunta.
 export const ARTISTAS = [
   ['Faro Sur', 600, { lastfm: { tags: [E('Canadian'), E('Cumbia Lunar'), E('Female Vocalists', 60), E('Vals Sintético', 40), E('80s', 20), E('lote_inventado_3', 10)] } }], // géneros con basura
   ['Brisa Norte', 500, { lastfm: { tags: [E('Hip-Hop'), E('Rap', 70), E('Hip Hop', 30)] } }],    // dos formas de «hip hop»: cuenta una vez
@@ -64,7 +66,10 @@ export const HISTORIAL = historialDe(ARTISTAS, MENOS10);
 export const ESPERADO = {
   total: 34753,
   universo: 15,
-  pendientes: 3,
+  // T168 (v=400): por pedir, los que no tienen ningún género ni la marca de MusicBrainz: los tres sin buscar y, de más, Cerro
+  // Alto, Lago Quieto e Hilo Doble, que con Last.fm quedaban por hechos. MusicBrainz los tiene, sin etiquetas.
+  pendientes: 6,
+  pedidos: ['Cerro Alto', 'Lago Quieto', 'Hilo Doble', 'Valle Hondo', 'Cala Azul', 'Sierra Baja'],
   filas: [20500, 4000, 6500, 3600, 153],
   artistasFilas: [9, 1, 2, 3, 3],
   // [género, minutos, %, artistas (en orden)]
@@ -119,16 +124,14 @@ export async function sembrarEtiquetas(anclar, uid, artistas = [...ARTISTAS, ...
   await anclar(idbSetVarios(pares));
 }
 
-/** El Last.fm de mentira: contesta a los tres sin buscar (con su `artista` = el pedido), y anota cada petición. */
-export function crearLastfm() {
-  const porNombre = Object.fromEntries(ARTISTAS.map((a) => [a[0], a[3]]));
-  const lf = { log: [] };
-  lf.responder = (url, meta = {}) => {
-    const artista = new URL(url).searchParams.get('artist');
-    lf.log.push({ n: lf.log.length + 1, artista, marco: meta.marco });
-    const r = porNombre[artista];
-    if (!r) return Promise.resolve({ status: 200, cuerpo: JSON.stringify({ error: 6, message: 'The artist you supplied could not be found', links: [] }) });
-    return Promise.resolve({ status: 200, cuerpo: JSON.stringify({ toptags: { tag: r.tags, '@attr': { artist: artista } } }) });
+/** El MusicBrainz de mentira (v=400, tanda 168): contesta a los que se busquen, y anota cada petición. */
+export function crearMB() {
+  const artistas = Object.fromEntries(ARTISTAS.map(([n, , , r]) => [n, [artistaMB('id-' + n, n, (r?.tags || []).map((t) => [t.name, t.count]))]]));
+  const mb = { log: [] };
+  mb.responder = (url, meta = {}) => {
+    const p = leerPedido(url);
+    mb.log.push({ n: mb.log.length + 1, artista: p.nombre, tipo: p.tipo, marco: meta.marco });
+    return Promise.resolve({ status: 200, cuerpo: cuerpoMB(p, { artistas }) });
   };
-  return lf;
+  return mb;
 }

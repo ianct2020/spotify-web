@@ -1,15 +1,18 @@
-import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=399';
-import { hasKey, setKey, getArtistTopTags, getCachedTags, setCachedTags, mergeCachedTags, cargarEtiquetas, contarEtiquetasGuardadas, TEXTO_PRO } from '../api/lastfm.js?v=399';
-import { CODIGO_PRO } from '../util/generos-escaneo.js?v=399';
-import * as statsfm from '../api/statsfm.js?v=399';
-import { getGenresForArtist as mbGetGenres } from '../api/musicbrainz.js?v=399';
-import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=399';
-import { showToast } from '../ui/toast.js?v=399';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=399';
-import { bucketFor } from '../util/genre-reason.js?v=399';
-import { openGenreAudit } from './genre-detail.js?v=399';
-import { prefKey, migratePrefKey } from '../storage.js?v=399';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=399';
+import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=400';
+import { getCachedTags, mergeCachedTags, registroEtiquetas, cargarEtiquetas, contarEtiquetasGuardadas } from '../api/lastfm.js?v=400';
+import { INTERVALO_MS, duracionCorta } from '../util/mapa-escaneo.js?v=400';
+import { TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=400';
+import { faltaBuscar } from '../util/generos-mb.js?v=400';
+import { generosDeArtista } from '../util/generos-regla.js?v=400';
+import { buscarGeneros } from '../util/generos-mb-red.js?v=400';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
+import * as statsfm from '../api/statsfm.js?v=400';
+import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=400';
+import { showToast } from '../ui/toast.js?v=400';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=400';
+import { bucketFor } from '../util/genre-reason.js?v=400';
+import { openGenreAudit } from './genre-detail.js?v=400';
+import { prefKey, migratePrefKey } from '../storage.js?v=400';
 
 const NOISE_TAGS = new Set([
   'seen live', 'favorites', 'favorite', 'favourite', 'favourites',
@@ -106,11 +109,8 @@ export function render(container) {
     <div id="genre-content"></div>
   `;
 
-  if (!hasKey()) {
-    renderKeySetup();
-    return;
-  }
   renderStartScreen();
+  return () => { busqueda?.abort(); busqueda = null; };
 }
 
 async function renderStartScreen() {
@@ -124,7 +124,7 @@ async function renderStartScreen() {
   // v=próxima (tanda 86): si `cargarEtiquetas()` falla, la pantalla LO DICE y no ofrece
   // analizar, como `#generos`. Hasta acá el `catch` solo avisaba por consola y la pantalla
   // seguía con «0 artistas con tags» y «Ver mis géneros»: con el almacén sin cargar
-  // `guardar()` no escribe, así que analizar gastaba peticiones a Last.fm que no quedaban
+  // `guardar()` no escribe, así que analizar gastaba peticiones que no quedaban
   // guardadas (un resultado de dominio tapando un error de la app, v=154).
   let sinAlmacen = false;
   try {
@@ -197,24 +197,6 @@ function renderStartScreenSinAlmacen(content, hasLikes) {
   };
 }
 
-function renderKeySetup() {
-  const content = document.getElementById('genre-content');
-  content.innerHTML = `
-    <div class="card" style="max-width:480px">
-      <h3 style="margin-bottom:8px">Configura tu Last.fm API key</h3>
-      <input type="text" id="lastfm-key-input" placeholder="API key"
-             style="width:100%;padding:10px;background:var(--color-elevated);border:1px solid var(--color-border);border-radius:var(--radius-sm);color:var(--color-text);font-family:monospace;font-size:14px;margin-bottom:12px">
-      <button class="btn btn-primary" id="lastfm-key-save" style="width:100%">Guardar</button>
-    </div>
-  `;
-  document.getElementById('lastfm-key-save').onclick = () => {
-    const val = document.getElementById('lastfm-key-input').value.trim();
-    if (val.length < 20) { showToast('Key inválida', 'error'); return; }
-    setKey(val);
-    renderStartScreen();
-  };
-}
-
 // Cuántos artistas tienen etiquetas guardadas, de cualquier fuente.
 //
 // Hasta v=311 esto contaba las claves del blob crudo, sin mirar el TTL, y no era lo
@@ -236,7 +218,7 @@ async function start() {
     prog.done();
 
     const artistNames = extractUniqueArtists(likes);
-    const uncached = artistNames.filter(a => !getCachedTags(a));
+    const uncached = sinGeneros(artistNames);
 
     const cachedCount = artistNames.length - uncached.length;
     content.innerHTML = `
@@ -247,7 +229,7 @@ async function start() {
             <div style="font-size:12px;color:var(--color-text-secondary)">${cachedCount.toLocaleString('es-ES')} ya cacheados · ${uncached.length.toLocaleString('es-ES')} por analizar</div>
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap">
-            ${uncached.length > 0 ? `<button class="btn btn-primary" id="genre-fetch-btn">Analizar ${uncached.length}</button>` : ''}
+            ${uncached.length > 0 ? `<button class="btn btn-primary" id="genre-fetch-btn" title="Le pregunta a MusicBrainz, uno por uno. Puede tardar bastante más si MusicBrainz está saturado.">${textoAnalizar(uncached.length)}</button>` : ''}
             <button class="btn btn-secondary" id="genre-show-btn">Ver géneros</button>
           </div>
         </div>
@@ -256,9 +238,8 @@ async function start() {
           <button class="btn btn-secondary btn-sm" id="genre-import-btn">Importar cache</button>
           <input type="file" id="genre-import-input" accept=".json,application/json" style="display:none">
           <button class="btn btn-secondary btn-sm" id="genre-statsfm-btn">${statsfm.hasUsername() ? 'Sync desde Stats.fm' : 'Conectar Stats.fm'}</button>
-          <button class="btn btn-secondary btn-sm" id="genre-mb-btn" title="Consulta MusicBrainz para artistas sin género. Rate limit 1 req/seg — tarda ~1 min cada 60 artistas.">Enriquecer sin clasificar (MusicBrainz)</button>
           <span style="font-size:11px;color:var(--color-text-secondary);align-self:center;margin-left:4px">
-            Exporta la caché cada tanto. Stats.fm agrega géneros de Spotify sin gastar Last.fm. MusicBrainz completa los que ni Last.fm ni Stats.fm reconocen.
+            Exporta la caché cada tanto. «Analizar» busca los géneros en MusicBrainz; Stats.fm agrega los de Spotify.
           </span>
         </div>
       </div>
@@ -268,14 +249,13 @@ async function start() {
 
     document.getElementById('genre-show-btn').onclick = showGenres;
     if (uncached.length > 0) {
-      document.getElementById('genre-fetch-btn').onclick = () => fetchAllTags(uncached);
+      document.getElementById('genre-fetch-btn').onclick = analizar;
     }
     document.getElementById('genre-export-btn').onclick = handleExport;
     const importInput = document.getElementById('genre-import-input');
     document.getElementById('genre-import-btn').onclick = () => importInput.click();
     importInput.onchange = handleImport;
     document.getElementById('genre-statsfm-btn').onclick = handleStatsfm;
-    document.getElementById('genre-mb-btn').onclick = handleMusicBrainz;
 
     if (uncached.length === 0) showGenres();
   } catch (e) {
@@ -309,76 +289,6 @@ async function handleExport() {
   document.body.removeChild(a);
   URL.revokeObjectURL(url);
   showToast(`Exportado: ${likesCount.toLocaleString('es-ES')} likes + ${tagsCount.toLocaleString('es-ES')} artistas`, 'success');
-}
-
-async function handleMusicBrainz() {
-  cachedUnclassified = computeUnclassified();
-  const artistsToProcess = new Set();
-  cachedUnclassified.forEach(t => {
-    const a = t.artists?.[0]?.name;
-    if (a) artistsToProcess.add(a);
-  });
-  const artistList = [...artistsToProcess];
-
-  if (artistList.length === 0) {
-    showToast('No hay artistas sin clasificar para consultar en MusicBrainz', 'info');
-    return;
-  }
-
-  const etaMin = Math.ceil(artistList.length * 1.1 / 60);
-  const ok = await alertModal(
-    'Enriquecer con MusicBrainz',
-    `<p>Se van a consultar <strong>${artistList.length}</strong> artistas sin género en MusicBrainz.</p>
-     <p>Rate limit: <strong>1 request/seg</strong>. Tiempo estimado: <strong>~${etaMin} min</strong>.</p>
-     <p>Puedes cerrar esta pestaña — el proceso se corta solo. Los resultados se van guardando cada 10 artistas.</p>`,
-    { variant: 'info', confirmText: 'Empezar', cancelText: 'Cancelar' }
-  );
-  if (!ok) return;
-
-  const progressEl = document.getElementById('genre-progress');
-  progressEl.innerHTML = `
-    <div class="card" style="margin-bottom:16px">
-      <div id="mb-progress-text" style="margin-bottom:8px;font-size:14px">Empezando...</div>
-      <div style="height:8px;background:var(--color-elevated);border-radius:4px;overflow:hidden">
-        <div id="mb-progress-bar" style="height:100%;background:var(--color-accent);width:0%;transition:width 0.2s"></div>
-      </div>
-    </div>
-  `;
-  const textEl = document.getElementById('mb-progress-text');
-  const barEl = document.getElementById('mb-progress-bar');
-
-  let done = 0;
-  let hits = 0;
-  let notFound = 0;
-  let errors = 0;
-  const start = Date.now();
-
-  for (const name of artistList) {
-    try {
-      const r = await mbGetGenres(name);
-      if (r.notFound || r.tags.length === 0) {
-        notFound++;
-        setCachedTags(name, [], 'musicbrainz');
-      } else {
-        hits++;
-        mergeCachedTags(name, r.tags, 'musicbrainz');
-      }
-    } catch (e) {
-      errors++;
-      console.warn('MB error', name, e.message);
-    }
-    done++;
-    const pct = ((done / artistList.length) * 100).toFixed(1);
-    const elapsed = (Date.now() - start) / 1000;
-    const rate = done / elapsed;
-    const eta = rate > 0 ? Math.round((artistList.length - done) / rate) : 0;
-    textEl.textContent = `${done}/${artistList.length} · ${hits} hits · ${notFound} no encontrados · ${errors} errores · ETA ${formatTime(eta)}`;
-    barEl.style.width = `${pct}%`;
-  }
-
-  textEl.innerHTML = `<strong>Listo</strong> — ${hits} artistas enriquecidos, ${notFound} sin match en MusicBrainz.`;
-  showToast(`MusicBrainz: ${hits} artistas enriquecidos`, 'success');
-  refreshHeaderAndGenres();
 }
 
 async function handleStatsfm() {
@@ -517,7 +427,7 @@ async function handleImport(e, { skipRefresh = false, returnResult = false } = {
 function refreshHeaderAndGenres() {
   if (likes.length === 0) return;
   const artistNames = extractUniqueArtists(likes);
-  const uncached = artistNames.filter(a => !getCachedTags(a));
+  const uncached = sinGeneros(artistNames);
   const cachedCount = artistNames.length - uncached.length;
 
   const header = document.querySelector('#genre-content .card');
@@ -528,7 +438,7 @@ function refreshHeaderAndGenres() {
     }
     const fetchBtn = document.getElementById('genre-fetch-btn');
     if (fetchBtn) {
-      if (uncached.length > 0) fetchBtn.textContent = `Analizar ${uncached.length}`;
+      if (uncached.length > 0) fetchBtn.textContent = textoAnalizar(uncached.length);
       else fetchBtn.remove();
     }
     const exportBtn = document.getElementById('genre-export-btn');
@@ -546,77 +456,99 @@ function extractUniqueArtists(items) {
   return [...set];
 }
 
-async function fetchAllTags(artistNames) {
-  const progressEl = document.getElementById('genre-progress');
+// ── «Analizar»: los géneros que faltan, de MusicBrainz (v=400, tanda 168) ─────
+//
+// La regla y el bucle son los de `#generos` (`util/generos-mb.js`, `util/generos-escaneo.js`), con su candado. El tema
+// para desempatar homónimos es uno de tus me gusta de ese artista. Hasta v=399 había dos búsquedas: ésta, contra
+// Last.fm, y «Enriquecer sin clasificar», que se quedaba con el primer resultado de MusicBrainz sin mirar quién era.
+
+let busqueda = null;   // el `AbortController` de la que está en marcha
+
+const sinGeneros = (nombres) => nombres.filter((n) => faltaBuscar(registroEtiquetas(n), n));
+
+/** «Analizar 300 (unos 6 min)»: un pedido por artista, al ritmo de MusicBrainz. */
+function textoAnalizar(n) {
+  const min = Math.max(1, Math.ceil(n * INTERVALO_MS / 60_000));
+  return `Analizar ${n.toLocaleString('es-ES')} (${min === 1 ? '' : 'unos '}${duracionCorta(min)})`;
+}
+
+async function analizar() {
+  if (busqueda) return;
+  const ruta = vigilarRuta();
+  const ctrl = busqueda = new AbortController();
   const btn = document.getElementById('genre-fetch-btn');
   if (btn) btn.disabled = true;
-
-  progressEl.innerHTML = `
-    <div class="card" style="margin-bottom:16px">
-      <div id="genre-progress-text" style="margin-bottom:8px;font-size:14px">Empezando...</div>
+  document.getElementById('genre-progress').innerHTML = `
+    <div class="card" style="margin-bottom:16px" id="genre-progress-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:8px">
+        <div id="genre-progress-text" style="font-size:14px">Buscando géneros en MusicBrainz…</div>
+        <button class="btn btn-secondary btn-sm" id="genre-stop-btn">Parar</button>
+      </div>
       <div style="height:8px;background:var(--color-elevated);border-radius:4px;overflow:hidden">
         <div id="genre-progress-bar" style="height:100%;background:var(--color-accent);width:0%;transition:width 0.2s"></div>
       </div>
     </div>
   `;
-  const textEl = document.getElementById('genre-progress-text');
-  const barEl = document.getElementById('genre-progress-bar');
+  document.getElementById('genre-stop-btn').onclick = () => ctrl.abort();
 
-  let done = 0;
-  let errors = 0;
-  let pidePro = false;
-  const start = Date.now();
+  const temas = new Map();
+  for (const { track } of likes) {
+    const nombre = track?.artists?.[0]?.name;
+    if (nombre && track.name && !temas.has(nombre)) temas.set(nombre, track.name);
+  }
+  const lista = sinGeneros(extractUniqueArtists(likes)).map((nombre) => ({ nombre, tema: temas.get(nombre) ?? null }));
+  const cuenta = { con: 0, sin: 0, varios: 0 };
+  let hechos = 0;
+  let fallos = 0;
+  const pintar = () => {
+    const texto = document.getElementById('genre-progress-text');
+    const barra = document.getElementById('genre-progress-bar');
+    if (!ruta.vigente() || !texto || !barra) return;
+    texto.textContent = `Buscando géneros en MusicBrainz… ${hechos.toLocaleString('es-ES')} de ${lista.length.toLocaleString('es-ES')} artistas${fallos ? ` · ${fallos.toLocaleString('es-ES')} ${fallos === 1 ? 'fallo' : 'fallos'} de MusicBrainz, reintentando` : ''}`;
+    barra.style.width = `${(hechos / lista.length) * 100}%`;
+  };
 
-  for (const name of artistNames) {
-    // Un 429 o un corte de red NO se cachea (v=256). Antes el `catch` escribía
-    // `setCachedTags(name, [])`, y la caché de etiquetas tenía **30 días de
-    // TTL**: un corte a mitad del barrido dejaba a todo el resto de los
-    // artistas en «Sin género» por un mes, sin forma de distinguirlo de un
-    // artista que de verdad no tiene etiquetas. Desde v=312 no caduca: sería
-    // para siempre.
-    //
-    // Una lista VACÍA sí se cachea, y es correcto: `getArtistTopTags` tira si
-    // Last.fm no pudo contestar (`lastfmFetch` mira `data.error`), así que un
-    // `[]` solo puede querer decir «este artista no tiene etiquetas con 5 usos
-    // o más». Eso es un resultado.
-    await pedirYCachear({
-      pedir: () => getArtistTopTags(name),
-      esResultado: CUALQUIER_RESPUESTA,
-      guardar: tags => setCachedTags(name, tags, 'lastfm'),
-      alFallar: e => {
-        errors++;
-        pidePro = e.codigo === CODIGO_PRO;
-        console.warn(`[genre] etiquetas de «${name}»:`, e.message);
+  let r;
+  try {
+    const uid = await getCurrentUserId();
+    r = await buscarGeneros({
+      uid, lista, signal: ctrl.signal, seguir: () => ruta.vigente(),
+      onPeticion: (p) => { if (p.resultado !== 'ok') { fallos++; pintar(); } },
+      onArtista: (nombre, estado, clase) => {
+        hechos++;
+        if (estado === 'sin-tema' || clase === 'ambiguo') cuenta.varios++;
+        else if (estado === 'resuelto') cuenta[generosDeArtista(registroEtiquetas(nombre), nombre).generos.length ? 'con' : 'sin']++;
+        pintar();
       },
     });
-    // v=399 (tanda 167): el 33 no es de este artista: va a contestar lo mismo por todos. Se para en el
-    // primero y no se dice «Listo». Los dos botones que se nombran son los de arriba, con su texto de ahora.
-    if (pidePro) {
-      const sinAnalizar = artistNames.length - (done - (errors - 1));
-      const boton = (id) => `«${escapeHtml(document.getElementById(id)?.textContent || '')}»`;
-      textEl.innerHTML = `${TEXTO_PRO} ${sinAnalizar === 1 ? 'Se ha quedado 1 artista' : `Se han quedado ${sinAnalizar.toLocaleString('es-ES')} artistas`} sin analizar.
-        Para buscar sus géneros sin Last.fm tienes arriba ${boton('genre-statsfm-btn')} y ${boton('genre-mb-btn')}.`;
-      return;
-    }
-    done++;
-    const pct = ((done / artistNames.length) * 100).toFixed(1);
-    const elapsed = (Date.now() - start) / 1000;
-    const rate = done / elapsed;
-    const eta = rate > 0 ? Math.round((artistNames.length - done) / rate) : 0;
-    textEl.textContent = `${done}/${artistNames.length} artistas · ${errors} errores · ETA ${formatTime(eta)}`;
-    barEl.style.width = `${pct}%`;
-    await sleep(200);
+  } catch (e) {
+    console.warn('[genre] la búsqueda se cortó:', e);
+    r = { candado: 'error', valor: null, error: e };
+  } finally {
+    if (busqueda === ctrl) busqueda = null;
   }
-
-  textEl.innerHTML = `<strong>Listo</strong> — ${done} artistas procesados, ${errors} errores.`;
-  showGenres();
+  if (!ruta.vigente()) return;
+  const card = document.getElementById('genre-progress-card');
+  if (card) card.innerHTML = `<div id="genre-progress-text" style="font-size:14px">${resumenAnalisis(r, cuenta, lista.length)}</div>`;
+  const boton = document.getElementById('genre-fetch-btn');
+  if (boton) boton.disabled = false;
+  if (hechos) refreshHeaderAndGenres();
 }
 
-function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
-function formatTime(s) {
-  const m = Math.floor(s / 60);
-  const sec = s % 60;
-  return m > 0 ? `${m}m ${sec}s` : `${sec}s`;
+// «Listo» solo si contestó por todos. Los que otra pestaña ya había buscado no se piden ni se cuentan.
+function resumenAnalisis(r, cuenta, total) {
+  if (r.candado === 'ocupado') return `${TEXTO_OCUPADO} Cuando termine allí, vuelve a pulsar «Analizar».`;
+  const motivo = r.valor?.motivo;
+  const sinContestar = motivo === 'completo' ? r.valor.noSePudo.length : total - cuenta.con - cuenta.sin - cuenta.varios;
+  const n = (x) => x.toLocaleString('es-ES');
+  const partes = `${n(cuenta.con)} con género, ${n(cuenta.sin)} sin género en MusicBrainz, ${n(cuenta.varios)} con varios artistas del mismo nombre y ${n(sinContestar)} sin contestar.`;
+  const cabeza = r.candado === 'error' ? `La búsqueda se ha cortado por un error (${escapeHtml(String(r.error?.message || r.error))}).`
+    : motivo === 'pausa' ? 'MusicBrainz no contesta ahora; lo que ya se ha buscado queda guardado.'
+    : motivo === 'no-guarda' ? 'No se ha podido guardar lo que ha contestado MusicBrainz en este navegador, así que se ha parado.'
+    : motivo === 'parado' ? 'Búsqueda parada; lo que ya se ha buscado queda guardado.'
+    : sinContestar ? 'Búsqueda terminada, con artistas sin contestar.'
+    : 'Listo.';
+  return `<strong>${cabeza}</strong> ${partes}`;
 }
 
 function buildGenreMap() {
@@ -953,7 +885,7 @@ async function createPlaylistForSelected() {
 
   try {
     showProgress(`Creando "${name}"...`, 0, uris.length);
-    const playlist = await createPlaylist(name, 'Clasificado por Last.fm tags', false);
+    const playlist = await createPlaylist(name, 'Clasificado por etiquetas de género', false);
     showProgress('Agregando tracks...', 0, uris.length);
     await addTracksToPlaylist(playlist.id, uris);
     invalidatePlaylistsCache();

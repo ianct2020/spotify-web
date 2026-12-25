@@ -105,9 +105,12 @@ export function crearDeezer({ jsonp = deezerJsonp, reloj = relojReal } = {}) {
     return r;
   }
 
-  /** `[{ name, id, puesto }]` en el orden de Deezer (no da ningún porcentaje), sin el propio ni repetidos. */
-  async function getSimilarArtists(nombre, limit = 50) {
-    const propio = await buscarArtista(nombre);
+  /**
+   * `[{ name, id, puesto }]` en el orden de Deezer (no da ningún porcentaje), sin el propio ni repetidos. Con `id`
+   * se ahorra la búsqueda y no puede salir un homónimo (v=400).
+   */
+  async function getSimilarArtists(nombre, limit = 50, id = null) {
+    const propio = id ? { id, name: nombre } : await buscarArtista(nombre);
     if (!propio) return [];
     const { data } = await pedirDeezer(`/artist/${propio.id}/related`, { limit });
     const vistos = new Set([propio.name.toLowerCase(), String(nombre).toLowerCase()]);
