@@ -205,7 +205,8 @@ ok(/await olvidarBibliotecaGuardada\(\)/.test(sinComentarios(cuerpoGL)), '7: gua
 const archivos = [];
 (function recorrer(d) { for (const n of readdirSync(d)) { const p = join(d, n); if (statSync(p).isDirectory()) recorrer(p); else if (n.endsWith('.js')) archivos.push(p); } })(SRC);
 const llamadores = archivos.filter((p) => /olvidarBibliotecaGuardada\(\)/.test(sinComentarios(readFileSync(p, 'utf8')).replace(/function olvidarBibliotecaGuardada\(\)/g, '')));
-ok(llamadores.length === 1 && llamadores[0].endsWith(join('features', 'discover-common.js')),
+// T162: son dos. «🧹 Limpiar biblioteca» también la tira, después de sacar o de volver a guardar.
+ok(llamadores.length === 2 && ['discover-common.js', 'limpiar-biblioteca.js'].every((f) => llamadores.some((p) => p.endsWith(join('features', f)))),
   `7: nadie más la llama en src/js (${llamadores.map((p) => p.split('/js/').pop()).join(', ') || 'nadie'})`);
 const llamadas = (sinComentarios(comun).match(/olvidarBibliotecaGuardada\(\)/g) || []).length;
 ok(llamadas === 1, `7: y discover-common.js la llama UNA vez (${llamadas})`);

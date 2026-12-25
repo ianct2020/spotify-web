@@ -9,6 +9,7 @@ import { isJunkTrack } from '../util/junk.js';
 import { openModal, closeTop } from '../ui/modal-stack.js';
 import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js';
 import { openAlbumCard } from './album-card.js';
+import { openLimpiarBiblioteca } from './limpiar-biblioteca.js';
 import { prefKey, migratePrefKey } from '../storage.js';
 import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js';
 import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js';
@@ -672,6 +673,7 @@ function buildUI(totalTracks, ts) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" id="listened-unreg-btn" title="Álbumes con varias canciones tuyas en likes que no están en tu registro (ajustas el mínimo adentro)">🎧 Sin registrar (${unregistered.length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-porescuchar-btn" title="Los álbumes de tu biblioteca de Spotify que todavía no están en tu registro de escuchados">📚 Por escuchar</button>
+        <button class="btn btn-secondary btn-sm" id="listened-limpiar-btn" title="Los álbumes de tu biblioteca de Spotify que ya has escuchado: eliges cuáles sacar">🧹 Limpiar biblioteca</button>
         <button class="btn btn-secondary btn-sm" id="listened-dupes-btn" title="Álbumes registrados dos veces (deluxe Y normal): sacas la sobrante y queda una sola versión">💿 Duplicados (${dupes.length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-repeated-btn" title="Álbumes con varios tracks en la playlist: dejas 1 track por álbum y sacas los demás">🎵 Repetidos (${computeRepeatedAlbums().length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-history-btn" title="Álbumes que ESCUCHASTE de verdad (según tu historial de reproducción) y no tienes registrados">📊 Del historial (${computeHistoryUnregistered().length})</button>
@@ -755,6 +757,9 @@ function buildUI(totalTracks, ts) {
 
   const porEscucharBtn = document.getElementById('listened-porescuchar-btn');
   if (porEscucharBtn) porEscucharBtn.onclick = () => openPorEscuchar();
+
+  const limpiarBtn = document.getElementById('listened-limpiar-btn');
+  if (limpiarBtn) limpiarBtn.onclick = () => openLimpiarBiblioteca({ playlistId: playlistInfo.id, alQuitar: alLimpiarBiblioteca });
 
   const historyBtn = document.getElementById('listened-history-btn');
   if (historyBtn) historyBtn.onclick = () => openHistory();
@@ -863,6 +868,15 @@ async function apretarChipBiblioteca() {
   idsGuardados = ids;
   soloBiblioteca = true;
   pintarChipBiblioteca();
+  renderGrid();
+}
+
+// (tanda 162) Lo que «🧹 Limpiar biblioteca» sacó o volvió a guardar, para que «Solo los de tu biblioteca» no siga contando lo de antes. Con el
+// chip sin apretar todavía (`idsGuardados` en null) no hay nada que corregir: al apretarlo lee la biblioteca.
+function alLimpiarBiblioteca(fuera, vueltos) {
+  if (!idsGuardados) return;
+  fuera.forEach((id) => idsGuardados.delete(id));
+  vueltos.forEach((id) => idsGuardados.add(id));
   renderGrid();
 }
 

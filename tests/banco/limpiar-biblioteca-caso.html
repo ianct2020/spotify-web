@@ -1,0 +1,80 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco limpiar-biblioteca — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+</head><body>
+<div id="app"></div>
+<script type="module">
+// Un iframe del banco `limpiar-biblioteca.html` (tanda 162): la app ENTERA en `#home`, contra la Spotify simulada, con una cuenta, una playlist,
+// una biblioteca y unos me gusta INVENTADOS. Los iframes comparten IndexedDB y localStorage: cada uno arranca limpiando lo de esta vista.
+//   · `?likes=vacios`: sin me gusta en la caché.
+//   · `?foto=lista|sacado` (capturas, con un conductor externo): deja el modal puesto y marca `data-foto="listo"`.
+import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
+import { PLAYLIST_ID, LIKES, crearSpotify } from '/banco/limpiar-biblioteca-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+window.__errores = [];
+window.addEventListener('error', (e) => window.__errores.push('error: ' + (e.message || e)));
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+
+const USUARIO = 'usuarioBancoInventado';
+const sim = instalarRedSimulada();
+window.__sim = sim;
+window.__mundo = {};
+localStorage.setItem('fonoteca_last_user_id', USUARIO);
+localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: USUARIO, display_name: 'Banco' }));
+sim.ruta('GET', /^\/me$/, () => ({ id: USUARIO, display_name: 'Banco' }));
+sim.ruta('GET', /^\/me\/playlists/, () => ({ items: [], next: null, total: 0 }));
+sim.ruta('GET', /^\/me\/tracks/, () => ({ items: [], next: null, total: 0 }));
+crearSpotify(sim, window.__mundo);
+
+// `/data/*`: 404. Ningún JSON del repo.
+const debajo = window.fetch;
+window.fetch = async (entrada, opciones = {}) => {
+  const abs = new URL(typeof entrada === 'string' ? entrada : (entrada.href || entrada.url), location.href);
+  if (abs.origin === location.origin && /\/data\//.test(abs.pathname)) return new Response('{}', { status: 404, headers: { 'content-type': 'application/json' } });
+  return debajo(entrada, opciones);
+};
+window.Chart = class { destroy() {} resize() {} };   // `index.html` lo carga del CDN, y este caso no pasa por él.
+
+const { prefKey } = await import('/js/storage.js');
+window.__claveRegistro = prefKey('albumes_quitados_log_v1');
+localStorage.removeItem(window.__claveRegistro);
+localStorage.setItem(prefKey('fonoteca_anim_v1'), 'nunca');
+localStorage.setItem(prefKey('listened_albums_playlist_id'), PLAYLIST_ID);
+localStorage.setItem(prefKey('listened_albums_playlist_name'), 'Discos de mentira');
+const { idbDel, idbSetCached } = await import('/js/idb.js');
+for (const k of ['saved_albums_v2', `listened_grouped_${PLAYLIST_ID}_v2`, `playlist_items_${PLAYLIST_ID}`]) await anclar(idbDel(k));
+if (q.get('likes') === 'vacios') await anclar(idbDel('all_liked_tracks'));
+else await anclar(idbSetCached('all_liked_tracks', LIKES, null));
+
+const FOTO = q.get('foto');
+location.hash = FOTO ? '#listened' : '#home';
+await import('/js/app.js');
+await esperarReal(() => document.getElementById('my-history-btn') && (FOTO || document.querySelector('.home-card')), { que: 'que la app arranque', vueltas: 4000 });
+window.__ponerTema = async (id) => {
+  const { PRESETS, applyTheme } = await import('/js/ui/theme-panel.js');
+  applyTheme(PRESETS.find((x) => x.id === id).colors);
+};
+window.__listo = true;
+
+if (FOTO) {
+  const $ = (s) => document.querySelector(s);
+  await esperarReal(() => $('#listened-limpiar-btn'), { que: '#listened', vueltas: 8000 });
+  $('#listened-limpiar-btn').click();
+  await esperarReal(() => $('.limpiar-fila'), { que: 'la lista', vueltas: 8000 });
+  if (FOTO === 'sacado') {
+    $('#limpiar-ninguno').click();
+    [...document.querySelectorAll('#limpiar-listos .limpiar-casilla')].slice(0, 12).forEach((c) => c.click());
+    $('#limpiar-sacar').click();
+    $('#modal-confirm').click();
+    await esperarReal(() => $('#limpiar-sacado').getClientRects().length && $('#limpiar-sacar').textContent.startsWith('Sacar 0'), { que: 'la limpieza', vueltas: 8000 });
+    $('#limpiar-sacado').click();
+  }
+  document.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+  document.documentElement.dataset.foto = 'listo';
+}
+</script>
+</body></html>

@@ -20,11 +20,11 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=397';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=397';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=398';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=398';
 
 export const COPIA_VERSION = 3;
-export const CENSO_VERSION = '2026-12-23b';   // (tanda 157; la 156 fue el mismo día) + la base de la nube que se guarda sola
+export const CENSO_VERSION = '2026-12-24';   // (tanda 162) + lo que sacaste de tu biblioteca
 export const LIKES_CLAVE = 'all_liked_tracks';
 export const LIKES_LEGADO_LS = 'spc_all_liked_tracks';
 export const ULTIMO_USUARIO = 'fonoteca_last_user_id';
@@ -125,6 +125,7 @@ export const CENSO = [
   e('ls', 'billboard_enviados_v1', 1, true, 'features/billboard.js (anotarEnviados)', 'los temas de Billboard que ya mandaste a una playlist', { porUsuario: 'pref', fusion: 'conjunto' }),
   e('ls', 'billboard_playlists_v1', 1, true, 'features/billboard.js (anotarPlaylist)', 'la playlist de cada selección de Billboard', { porUsuario: 'pref', fusion: 'mapa' }),
   e('ls', 'likes_borrados_log_v1', 1, true, 'api.js:1304', 'los últimos 20 borrados de me gusta (para volver a darles me gusta)', { porUsuario: 'pref', fusion: 'registro', fechaCampo: 'fecha' }),
+  e('ls', 'albumes_quitados_log_v1', 1, true, 'util/limpiar-biblioteca.js (anotarQuitados)', 'las últimas 20 limpiezas de la biblioteca (para volver a guardar los álbumes)', { porUsuario: 'pref', fusion: 'registro', fechaCampo: 'fecha' }),
   e('ls', 'versions_supervivientes_perdidas_v1', 1, true, 'features/versions.js:846', 'las últimas 20 veces que #versions perdió la que se quedaba', { porUsuario: 'pref', fusion: 'registro', fechaCampo: 'fecha' }),
 
   // ── localStorage: los ocultos con playlist espejo (clase 3) ─────────────────────────────────

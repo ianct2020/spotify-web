@@ -20,13 +20,14 @@
 import { CENSO, CLASES, COPIA_VERSION, ULTIMO_USUARIO, entradaDe, esDelUsuario, uidDelValor } from './copia-completa.js';
 import { fusionarBases, esBaseValida } from './disco-base.js';
 import { CLAVE_MIGRADO } from './generos-artista.js';
-import { BORRADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js';
+import { BORRADOS_LOG_MAX, ALBUMES_QUITADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js';
 
 // El tope de cada registro, el de su dueño (importado, no copiado). Los dos de `#versions` entraron en v=337 (tanda 81):
 // hasta entonces eran un `20` literal en `features/versions.js` y el import los unía sin tope. Los cuatro ordenan por
 // `fecha` (la `fechaCampo` de su fila del CENSO).
 const TOPES = {
   likes_borrados_log_v1: BORRADOS_LOG_MAX,
+  albumes_quitados_log_v1: ALBUMES_QUITADOS_LOG_MAX,   // tanda 162
   ocultos_incidencias_v1: INCIDENCIAS_OCULTOS_MAX,
   versions_supervivientes_perdidas_v1: SUPERVIVIENTES_PERDIDAS_MAX,
   versions_dry_run_log_v1: ENSAYOS_VERSIONS_MAX,

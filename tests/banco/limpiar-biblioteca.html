@@ -1,0 +1,353 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco limpiar-biblioteca — con datos de mentira</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba (tanda 162) ───────────────────────────────────────────────────
+//
+// «🧹 Limpiar biblioteca» de `#listened` en la app ENTERA (`limpiar-biblioteca-caso.html`, uno por iframe), contra una biblioteca simulada que
+// cambia de verdad con el DELETE y el PUT. Los datos y la tabla de lo que se tiene que ver, a mano, en `limpiar-biblioteca-datos.mjs`.
+//   A. Abrir `#listened` no pide nada nuevo; abrir el modal, 1 de la playlist + 3 de la biblioteca, y no escribe.
+//   B. Los dos bloques, los números, los motivos y las marcas. «Ninguno», «Marcar todos» y marcar uno de los de abajo.
+//   C. Cancelar: 0 escrituras. Confirmar con dos clics: UNA limpieza, el registro escrito antes, y sale exactamente lo marcado.
+//   D. El lote 2 de 3 falla; `contains` falla; uno sigue apareciendo; el registro no se puede escribir: los números son los de verdad.
+//   E. La playlist, la biblioteca o los me gusta que no se leen o vienen vacíos: ninguna casilla y ningún botón de sacar.
+//   F. Volver a guardar: la biblioteca queda con los mismos discos que al principio. También con la lista de arriba caída.
+//   G. Después de sacar, «Solo los de tu biblioteca» y «📚 Por escuchar» cuentan bien; y después de volver a guardar.
+//   H. Cerrar a mitad; reabrir a mitad; contraste en los cuatro presets; sin desborde y con el pie a la vista a 1366×591 y 390×844.
+// `?solo=A,B` corre esas. Todas las esperas van con `esperarReal`.
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { ESPECIALES, MARCADOS, GUARDADOS, ESCUCHADOS, CORRIENTES, PENDIENTES, PLAYLIST_ID, idCorriente, LIKES_CORRIENTE } from '/banco/limpiar-biblioteca-datos.mjs';
+
+const afirmar = (c, msg) => { if (!c) throw new Error('BANCO: ' + msg); };
+const pasos = [];
+const progreso = (t) => { pasos.push(`${t} @${Math.round(performance.now())}`); document.getElementById('progreso').textContent = pasos.join(' · '); };
+const VUELTAS = 20000;
+const SOLO = (new URLSearchParams(location.search).get('solo') || '').split(',').filter(Boolean);
+const corre = (g) => !SOLO.length || SOLO.includes(g);
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const marcos = [];
+const datos = {};
+const esperar = (c, que) => esperarReal(c, { que, vueltas: VUELTAS });
+// Lo que se VE, no el atributo: el `display` de `.btn` le gana a `hidden`.
+const seVe = (f, s) => !!$(f, s)?.getClientRects().length;
+const texto = (f, s) => ($(f, s)?.textContent || '').replace(/\s+/g, ' ').trim();
+const reg = (f) => win(f).__sim.reg;
+const mundo = (f) => win(f).__mundo;
+const registro = (f) => JSON.parse(win(f).localStorage.getItem(win(f).__claveRegistro) || '[]');
+const vueltasQuietas = async () => { for (let i = 0; i < 20; i++) await anclar(fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((r) => r.text())); };
+const toasts = (f) => $$(f, '.toast').map((t) => t.textContent);
+const N = MARCADOS.length;
+
+async function abrirListened(nombre, ancho = 1366, alto = 591, extra = '') {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/limpiar-biblioteca-caso.html?marco=${nombre}${extra}`;
+  document.getElementById('marcos').appendChild(f);
+  marcos.push([nombre, f]);
+  await esperar(() => win(f)?.__listo, `que arranque ${nombre}`);
+  f.antes = reg(f).llamadas.length;
+  win(f).location.hash = '#listened';
+  await esperar(() => $$(f, '#listened-grid-holder .playlist-card').length === ESCUCHADOS.length, `#listened (${nombre})`);
+  return f;
+}
+const filas = (f, b = '') => $$(f, `${b} .limpiar-fila`);
+const leido = (f) => $(f, '#limpiar-estado') && !/^(Leyendo|Todavía)/.test(texto(f, '#limpiar-estado'));
+async function abrirModal(f, que) {
+  afirmar(!!$(f, '#listened-limpiar-btn'), `${que}: el botón «🧹 Limpiar biblioteca» existe`);
+  $(f, '#listened-limpiar-btn').click();
+  await esperar(() => leido(f), `${que}: el modal leído`);
+}
+const abrir = async (nombre, ...r) => { const f = await abrirListened(nombre, ...r); await abrirModal(f, nombre); return f; };
+const terminado = (f) => !/^Sacando/.test(texto(f, '#limpiar-sacar')) && !$(f, '#modal-confirm');
+async function sacar(f, que) {
+  $(f, '#limpiar-sacar').click();
+  $(f, '#modal-confirm').click();
+  await esperar(() => mundo(f).borrados > 0 && terminado(f) && !$(f, '#limpiar-sacar').textContent.includes('…'), `${que}: que termine`);
+}
+const mismos = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+
+try {
+  if (corre('A')) {
+    const f = await abrirListened('a');
+    await vueltasQuietas();
+    const rutas = reg(f).llamadas.slice(f.antes).map((l) => `${l.metodo} ${l.ruta.split('?')[0]}`);
+    datos.a = rutas.join(' , ');
+    afirmar(rutas.filter((r) => r.startsWith('GET /me/albums')).length === 0, `A: abrir #listened no pide la biblioteca (${datos.a})`);
+    afirmar(mismos(rutas.filter((r) => r !== 'GET /me'), [`GET /playlists/${PLAYLIST_ID}`, `GET /playlists/${PLAYLIST_ID}/items`, `GET /playlists/${PLAYLIST_ID}/items`]), `A: los de siempre (${datos.a})`);
+    const b = $(f, '#listened-limpiar-btn');
+    afirmar(!!b && b.textContent.trim() === '🧹 Limpiar biblioteca' && b.previousElementSibling?.id === 'listened-porescuchar-btn', 'A: el botón, sin número, al lado de «📚 Por escuchar»');
+    const l0 = reg(f).llamadas.length;
+    await abrirModal(f, 'A');
+    const modal = reg(f).llamadas.slice(l0).map((l) => `${l.metodo} ${l.ruta.split('?')[0]}`);
+    afirmar(mismos(modal, [`GET /playlists/${PLAYLIST_ID}`, 'GET /me/albums', 'GET /me/albums', 'GET /me/albums']), `A: abrir el modal, 1 + 3 (${modal.join(' , ')})`);
+    afirmar(reg(f).escrituras.length === 0 && !seVe(f, '#limpiar-sacado') && !seVe(f, '#limpiar-reintentar') && seVe(f, '#limpiar-sacar'), 'A: no escribe nada, y sin registro no hay «Lo que has sacado»');
+    datos.a += ` · el modal: ${modal.length}`;
+    progreso('A');
+  }
+
+  if (corre('B')) {
+    const f = await abrir('b');
+    const l0 = reg(f).llamadas.length;
+    const fila = (id) => $(f, `.limpiar-fila[data-id="${id}"]`);
+    const de = (id) => { const e = fila(id); return e && { bloque: e.closest('section').id, casilla: e.querySelector('input').checked, likes: e.querySelector('.limpiar-likes').textContent, motivo: e.querySelector('.limpiar-motivo')?.textContent || '', nombre: e.querySelector('.limpiar-nombre').textContent }; };
+    for (const e of ESPECIALES) {
+      const v = de(e.g.id);
+      afirmar(!!v, `B: ${e.que}: aparece`);
+      afirmar(v.bloque === (e.marcado ? 'limpiar-listos' : 'limpiar-aparte') && v.casilla === e.marcado && v.likes === e.likes && v.motivo === e.motivo && v.nombre === e.g.name, `B: ${e.que} (${JSON.stringify(v)})`);
+    }
+    for (let i = 0; i < CORRIENTES; i++) { const v = de(idCorriente(i)); afirmar(v?.bloque === 'limpiar-listos' && v.casilla && v.likes === LIKES_CORRIENTE(i), `B: el corriente ${i} (${JSON.stringify(v)})`); }
+    afirmar(texto(f, '#limpiar-listos h3') === 'Listos para sacar (97)' && texto(f, '#limpiar-aparte h3') === 'Míralos antes (6)' && filas(f).length === 103, 'B: los números, 97 y 6, y ningún pendiente');
+    const boton = () => texto(f, '#limpiar-sacar');
+    afirmar(boton() === 'Sacar 97 de tu biblioteca', `B: el botón (${boton()})`);
+    $(f, '#limpiar-ninguno').click();
+    afirmar(boton() === 'Sacar 0 de tu biblioteca' && $(f, '#limpiar-sacar').disabled, 'B: «Ninguno»: 0 y deshabilitado');
+    $(f, '#limpiar-aparte .limpiar-casilla').click();
+    afirmar(boton() === 'Sacar 1 de tu biblioteca' && !$(f, '#limpiar-sacar').disabled, 'B: uno de abajo, marcado a mano, cuenta');
+    $(f, '#limpiar-todos').click();
+    afirmar(boton() === 'Sacar 98 de tu biblioteca' && $$(f, '#limpiar-aparte input:checked').length === 1, 'B: «Marcar todos» es solo del primer bloque');
+    afirmar(reg(f).llamadas.length === l0, 'B: marcar y desmarcar, 0 pedidos');
+    progreso('B');
+  }
+
+  if (corre('C')) {
+    const f = await abrir('c');
+    $(f, '#limpiar-sacar').click();
+    afirmar(texto(f, '.modal h2') !== '' && $$(f, '.modal h2').some((h) => h.textContent === 'Sacar 97 álbumes de tu biblioteca'), 'C: el título de la confirmación');
+    const l0 = reg(f).llamadas.length;
+    $(f, '#modal-cancel').click();
+    await vueltasQuietas();
+    afirmar(reg(f).llamadas.length === l0 && registro(f).length === 0 && !$(f, '#limpiar-sacar').disabled, 'C: cancelar: 0 pedidos, 0 registro, y el botón vuelve');
+    // Los dos primeros de arriba fuera y uno de abajo adentro: sale lo marcado, no lo propuesto.
+    const quitados = filas(f, '#limpiar-listos').slice(0, 2).map((x) => x.dataset.id), sumado = filas(f, '#limpiar-aparte')[0].dataset.id;
+    for (const id of [...quitados, sumado]) $(f, `.limpiar-casilla[data-id="${id}"]`).click();
+    const esperados = [...MARCADOS.filter((id) => !quitados.includes(id)), sumado];
+    let alPrimero = null;
+    mundo(f).alBorrar = () => { alPrimero ||= registro(f); };
+    $(f, '#limpiar-sacar').click(); $(f, '#limpiar-sacar').click();
+    afirmar($$(f, '#modal-confirm').length === 1, 'C: dos clics, una confirmación');
+    const ok = $(f, '#modal-confirm'); ok.click(); ok.click();
+    await esperar(() => mundo(f).borrados === 3 && terminado(f), 'C: que termine');
+    afirmar(alPrimero?.length === 1 && mismos(alPrimero[0].albumes.map((a) => a.id), esperados), 'C: el registro, entero, ANTES del primer DELETE');
+    const pedidos = reg(f).llamadas.slice(l0).map((l) => l.metodo);
+    afirmar(pedidos.join(' ') === 'DELETE GET DELETE GET DELETE GET', `C: 6 pedidos (${pedidos.join(' ')})`);
+    const uris = reg(f).escrituras.flatMap((e) => new URL('http://x' + e.ruta).searchParams.get('uris').split(','));
+    afirmar(mismos(uris, esperados.map((id) => `spotify:album:${id}`)), 'C: se mandaron exactamente los marcados, y ninguna pista');
+    afirmar(mismos([...mundo(f).dentro], GUARDADOS.map((g) => g.album.id).filter((id) => !esperados.includes(id))), 'C: los demás siguen en la biblioteca');
+    afirmar(registro(f).length === 1 && toasts(f).some((t) => t.includes('96 álbumes fuera de tu biblioteca.')), `C: una limpieza y el toast (${toasts(f).join(' | ')})`);
+    afirmar(texto(f, '#limpiar-listos h3') === 'Listos para sacar (2)' && texto(f, '#limpiar-aparte h3') === 'Míralos antes (5)' && !seVe(f, '#limpiar-aviso'), 'C: los números bajan');
+    datos.c = `sacar 96 = ${pedidos.length} pedidos`;
+    progreso('C');
+  }
+
+  if (corre('D')) {
+    const casos = [
+      ['dlote', (m) => { m.fallaBorrado = 2; }, 'Han salido 40 de 97. 40 todavía aparecen en tu biblioteca. 17 no se han tocado.', 40],
+      ['dcontains', (m) => { m.fallaPregunta = 2; }, 'Han salido 40 de 97. 40 no se han podido comprobar. 17 no se han tocado.', 80],
+      ['dterco', (m, f) => { m.terco = filas(f, '#limpiar-listos')[45].dataset.id; }, 'Han salido 79 de 97. 1 todavía aparece en tu biblioteca. 17 no se han tocado.', 80],
+    ];
+    for (const [nombre, romper, aviso, fuera] of casos) {
+      const f = await abrir(nombre);
+      romper(mundo(f), f);
+      await sacar(f, nombre);
+      await esperar(() => seVe(f, '#limpiar-aviso'), `${nombre}: el aviso`);
+      afirmar(texto(f, '#limpiar-aviso').startsWith(aviso), `D ${nombre}: «${texto(f, '#limpiar-aviso')}»`);
+      afirmar(!$$(f, '.toast-success').length, `D ${nombre}: nada verde`);
+      afirmar(GUARDADOS.length - mundo(f).dentro.size === fuera, `D ${nombre}: de la biblioteca salieron ${fuera} (${GUARDADOS.length - mundo(f).dentro.size})`);
+      const quedan = N - +aviso.match(/salido (\d+)/)[1];
+      afirmar(texto(f, '#limpiar-listos h3') === `Listos para sacar (${quedan})` && !$(f, '#limpiar-sacar').disabled, `D ${nombre}: quedan ${quedan} en la lista`);
+      progreso(nombre);
+    }
+    const f = await abrir('dregistro');
+    const original = win(f).Storage.prototype.setItem;
+    win(f).Storage.prototype.setItem = function (k, v) { if (k === win(f).__claveRegistro) throw new Error('QuotaExceeded inventado'); return original.call(this, k, v); };
+    const l0 = reg(f).llamadas.length;
+    $(f, '#limpiar-sacar').click(); $(f, '#modal-confirm').click();
+    await esperar(() => seVe(f, '#limpiar-aviso'), 'dregistro: el aviso');
+    win(f).Storage.prototype.setItem = original;
+    afirmar(texto(f, '#limpiar-aviso').includes('así que no se ha sacado nada') && reg(f).llamadas.length === l0 && mundo(f).dentro.size === GUARDADOS.length, 'D: sin registro, 0 pedidos y nada sacado');
+    afirmar(texto(f, '#limpiar-sacar') === 'Sacar 97 de tu biblioteca' && !$(f, '#limpiar-sacar').disabled, 'D: y el botón vuelve');
+    progreso('D');
+  }
+
+  if (corre('E')) {
+    const casos = [
+      ['eplaylist', (m) => { m.playlist = 'cae'; }, 'No se ha podido leer tu playlist de escuchados. No se ha sacado nada.'],
+      ['eplvacia', (m) => { m.playlist = 'vacia'; }, 'No se ha podido leer tu playlist de escuchados. No se ha sacado nada.'],
+      ['ebiblio', (m) => { m.albumes = 'cae'; }, 'No se ha podido leer tu biblioteca de Spotify. No se ha sacado nada.'],
+      ['erota', (m) => { m.albumes = 'rota'; }, 'No se ha podido leer tu biblioteca de Spotify. No se ha sacado nada.'],
+      ['elikes', () => {}, 'No hay me gusta en la caché de este navegador', '&likes=vacios'],
+    ];
+    for (const [nombre, romper, dice, extra] of casos) {
+      const f = await abrirListened(nombre, 1366, 591, extra);
+      romper(mundo(f));
+      await abrirModal(f, nombre);
+      afirmar(texto(f, '#limpiar-estado').startsWith(dice), `E ${nombre}: «${texto(f, '#limpiar-estado')}»`);
+      afirmar(!$$(f, '.limpiar-casilla').length && !seVe(f, '#limpiar-sacar') && seVe(f, '#limpiar-reintentar'), `E ${nombre}: ninguna casilla, ningún botón de sacar, y «Reintentar»`);
+      afirmar(nombre === 'elikes' || seVe(f, '#limpiar-aviso'), `E ${nombre}: el error debajo`);
+      if (nombre === 'ebiblio') {
+        mundo(f).albumes = 'ok';
+        $(f, '#limpiar-reintentar').click();
+        await esperar(() => filas(f).length === 103, 'E: «Reintentar» lee');
+        afirmar(!seVe(f, '#limpiar-aviso') && !seVe(f, '#limpiar-reintentar') && seVe(f, '#limpiar-sacar'), 'E: y el fallo se va');
+      }
+      progreso(nombre);
+    }
+    // Nada escuchado de lo que está guardado: es un resultado, no un fallo.
+    const f = await abrirListened('enada');
+    for (const g of GUARDADOS.slice(0, ESPECIALES.length + CORRIENTES)) mundo(f).dentro.delete(g.album.id);
+    await abrirModal(f, 'enada');
+    afirmar(texto(f, '#limpiar-estado') === 'No hay álbumes para sacar: los que tienes guardados todavía no están en tus escuchados.' && !seVe(f, '#limpiar-sacar'), 'E: sin ninguno, lo dice');
+    progreso('E');
+  }
+
+  const volver = async (f, que) => {
+    $(f, '#limpiar-sacado').click();
+    $(f, '.sacado-volver').click();
+    $(f, '#modal-confirm').click();
+    await esperar(() => /de vuelta|vuelto|Ya estaban/.test(texto(f, '#sacado-estado') + toasts(f).join()) && !$(f, '.sacado-volver').disabled, `${que}: volver a guardar`);
+  };
+  if (corre('F')) {
+    const f = await abrir('f');
+    await sacar(f, 'F');
+    afirmar(seVe(f, '#limpiar-sacado'), 'F: aparece «Lo que has sacado»');
+    const antes = JSON.stringify(registro(f));
+    const l0 = reg(f).llamadas.length;
+    await volver(f, 'F');
+    const pedidos = reg(f).llamadas.slice(l0).filter((l) => l.ruta.startsWith('/me/library')).map((l) => l.metodo).join(' ');
+    afirmar(pedidos === 'GET GET GET PUT GET PUT GET PUT GET', `F: 3 para preguntar + 6 (${pedidos})`);
+    afirmar(mismos([...mundo(f).dentro], GUARDADOS.map((g) => g.album.id)), 'F: la biblioteca, con los mismos discos que al principio');
+    afirmar(JSON.stringify(registro(f)) === antes, 'F: la entrada del registro no se modificó');
+    afirmar($$(f, '.sacado-limpieza').length === 1 && texto(f, '.sacado-limpieza strong').endsWith('· 97 álbumes') && texto(f, '.sacado-nombres').includes('Costa Nublada (Cuarteto Especial Inventado)'), 'F: la fecha, cuántos eran y sus nombres');
+    await esperar(() => filas(f).length === 103, 'F: la lista de arriba se vuelve a leer');
+    // Con la lista de arriba caída, también anda.
+    const g = await abrirListened('fcaida');
+    const cinco = GUARDADOS.slice(0, 5).map((x) => x.album);
+    win(g).localStorage.setItem(win(g).__claveRegistro, JSON.stringify([{ fecha: '2026-01-02T10:00:00.000Z', total: 5, albumes: cinco.map((a) => ({ id: a.id, nombre: a.name, artista: '', guardado: '' })) }]));
+    cinco.slice(0, 3).forEach((a) => mundo(g).dentro.delete(a.id));
+    mundo(g).albumes = 'cae';
+    await abrirModal(g, 'fcaida');
+    await volver(g, 'fcaida');
+    const puestos = reg(g).escrituras.flatMap((e) => new URL('http://x' + e.ruta).searchParams.get('uris').split(','));
+    afirmar(mismos(puestos, cinco.slice(0, 3).map((a) => `spotify:album:${a.id}`)) && mundo(g).dentro.size === GUARDADOS.length, 'F: con la biblioteca ilegible anda igual, y guarda solo los 3 que faltaban');
+    datos.f = 'volver a guardar 97 = 9 pedidos';
+    progreso('F');
+  }
+
+  if (corre('G')) {
+    const f = await abrirListened('g');
+    const resumen = () => texto(f, '#listened-summary');
+    $(f, '.listened-chip-biblioteca').click();
+    // Guardados y escuchados con el MISMO id: los 95 corrientes y los 4 especiales sin otro id en la playlist.
+    await esperar(() => resumen() === '99 de 108 álbumes están en tu biblioteca.', `G: el chip al principio (${resumen()})`);
+    await abrirModal(f, 'G');
+    await sacar(f, 'G');
+    // Salen los 95 y el single: quedan tres de esos cuatro.
+    await esperar(() => resumen() === '3 de 108 álbumes están en tu biblioteca.', 'G: el chip después de sacar');
+    await volver(f, 'G');
+    await esperar(() => resumen() === '99 de 108 álbumes están en tu biblioteca.', 'G: el chip después de volver a guardar');
+    await esperar(() => filas(f).length === 103, 'G: la lista releída');
+    for (let i = 0; i < 3 && $(f, '.modal-overlay'); i++) $$(f, '.modal-overlay').pop().querySelector('[data-close-modal]').click();
+    $(f, '#listened-porescuchar-btn').click();
+    await esperar(() => $$(f, '.porescuchar-fila').length === PENDIENTES, 'G: «📚 Por escuchar», los 20 de siempre');
+    progreso('G');
+  }
+
+  if (corre('H')) {
+    // Cerrar a mitad: el lote en vuelo termina, y siguen los demás. Reabrir a mitad: ni lista ni una segunda limpieza hasta que acabe.
+    const f = await abrir('h');
+    let soltar; mundo(f).retener = { en: 2, promesa: new Promise((r) => { soltar = r; }) };
+    $(f, '#limpiar-sacar').click(); $(f, '#modal-confirm').click();
+    await esperar(() => mundo(f).borrados === 2, 'H: el lote 2 en vuelo');
+    afirmar(texto(f, '#limpiar-sacar') === 'Sacando… 40 de 97' && $(f, '#limpiar-sacar').disabled, `H: el avance (${texto(f, '#limpiar-sacar')})`);
+    $(f, '#limpiar-sacar').closest('.modal-overlay').querySelector('[data-close-modal]').click();
+    afirmar(!$(f, '#limpiar-sacar'), 'H: el modal se cerró');
+    $(f, '#listened-limpiar-btn').click();
+    afirmar(texto(f, '#limpiar-estado').startsWith('Todavía se está terminando') && !seVe(f, '#limpiar-sacar'), 'H: reabierto a mitad, sin lista y sin botón');
+    soltar();
+    await esperar(() => toasts(f).some((t) => t.includes('97 álbumes fuera de tu biblioteca.')), 'H: termina y avisa con un toast');
+    await esperar(() => filas(f).length === 6, 'H: y el modal reabierto se lee solo, con los 6 que quedan');
+    afirmar(mundo(f).borrados === 3 && registro(f).length === 1, 'H: una sola limpieza');
+    progreso('H cerrar');
+
+    const colorDe = (css) => {
+      let m = String(css).match(/^color\(srgb\s+([\d.e-]+)\s+([\d.e-]+)\s+([\d.e-]+)(?:\s*\/\s*([\d.e-]+))?\)/);
+      if (m) return [m[1] * 255, m[2] * 255, m[3] * 255, m[4] === undefined ? 1 : +m[4]];
+      m = String(css).match(/rgba?\(([^)]+)\)/);
+      if (!m) return null;
+      const p = m[1].split(/[\s,/]+/).filter(Boolean).map(Number);
+      return [p[0], p[1], p[2], p[3] ?? 1];
+    };
+    const lum = (c) => { const [r, g, b] = c.slice(0, 3).map((v) => { const s = v / 255; return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
+    const sobre = (a, b) => [0, 1, 2].map((i) => a[i] * a[3] + b[i] * (1 - a[3])).concat(1);
+    const ratio = (g, el) => {
+      const cs = (n) => win(g).getComputedStyle(n), capas = [];
+      for (let n = el; n && n.nodeType === 1; n = n.parentElement) { const c = colorDe(cs(n).backgroundColor); if (c && c[3] > 0) { capas.push(c); if (c[3] >= 1) break; } }
+      let fondo = [255, 255, 255, 1];
+      while (capas.length) fondo = sobre(capas.pop(), fondo);
+      const t = sobre(colorDe(cs(el).color), fondo), x = lum(t), y = lum(fondo);
+      return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+    };
+    const quieto = (g) => g.contentDocument.getAnimations().forEach((a) => { try { a.finish(); } catch { /* las infinitas */ } });
+    const cabe = (g, que) => {
+      const W = win(g).innerWidth, H = win(g).innerHeight, m = [...$$(g, '.modal-picker')].pop();
+      const r = m.getBoundingClientRect(), scroll = m.querySelector('.picker-scroll');
+      afirmar(g.contentDocument.documentElement.scrollWidth <= W && r.left >= 0 && r.right <= W && r.top >= 0 && r.bottom <= H, `H ${que}: el modal entra (${[r.left, r.top, r.right, r.bottom].map(Math.round)} en ${W}×${H})`);
+      afirmar(m.scrollWidth <= m.clientWidth && scroll.scrollWidth <= scroll.clientWidth, `H ${que}: nada desborda a lo ancho`);
+      for (const b of m.querySelectorAll('.modal-actions .btn')) { if (!b.getClientRects().length) continue; const x = b.getBoundingClientRect(); afirmar(x.top >= r.top && x.bottom <= r.bottom && x.left >= r.left && x.right <= r.right, `H ${que}: el pie a la vista (${b.textContent.trim()})`); }
+      return scroll;
+    };
+    const peores = [];
+    for (const [ancho, alto] of [[1366, 591], [390, 844]]) {
+      const g = await abrir(`h${ancho}`, ancho, alto);
+      win(g).localStorage.setItem(win(g).__claveRegistro, JSON.stringify([{ fecha: '2026-01-02T10:00:00.000Z', total: 60, albumes: GUARDADOS.slice(0, 60).map(({ album: a }) => ({ id: a.id, nombre: a.name, artista: a.artists[0].name, guardado: '' })) }]));
+      mundo(g).fallaBorrado = 1;
+      await sacar(g, `h${ancho}`);   // con el aviso puesto, que es cuando menos lugar hay
+      await esperar(() => seVe(g, '#limpiar-aviso') && seVe(g, '#limpiar-sacado'), `h${ancho}: el aviso`);
+      quieto(g);
+      const scroll = cabe(g, `${ancho} lista`);
+      afirmar(scroll.scrollHeight > scroll.clientHeight && scroll.clientHeight >= 120, `H ${ancho}: la lista scrollea adentro (${scroll.clientHeight} px)`);
+      const medir = async (que, selectores) => {
+        if (ancho !== 1366) return;
+        for (const id of ['violeta', 'ambar', 'aguamarina', 'papel']) {
+          await anclar(win(g).__ponerTema(id));
+          win(g).getComputedStyle(g.contentDocument.body).color; quieto(g);
+          for (const s of selectores) { const el = $(g, s); afirmar(!!el, `H: está ${s}`); peores.push([ratio(g, el), `${id} ${que} ${s}`]); }
+        }
+        await anclar(win(g).__ponerTema('violeta'));
+      };
+      const M = '[data-stack-id="limpiar-biblioteca"]', S = '[data-stack-id="limpiar-lo-sacado"]';
+      await medir('lista', ['h2', '#limpiar-aviso', '#limpiar-aviso div', '#limpiar-listos h3', '#limpiar-listos p', '#limpiar-todos', '.limpiar-nombre', '.limpiar-artista', '.limpiar-motivo', '.limpiar-likes', '#limpiar-sacado', '#limpiar-sacar'].map((s) => `${M} ${s}`));
+      $(g, '#limpiar-sacado').click();
+      quieto(g);
+      cabe(g, `${ancho} lo sacado`);
+      await medir('lo sacado', ['h2', '#sacado-estado', '.sacado-limpieza strong', '.sacado-nombres', '.sacado-volver'].map((s) => `${S} ${s}`));
+      progreso(`H ${ancho}`);
+    }
+    peores.sort((a, b) => a[0] - b[0]);
+    datos.h = `peor contraste ${peores[0][0].toFixed(2)} (${peores[0][1]})`;
+    const malos = peores.filter(([r]) => r < 4.5);
+    afirmar(!malos.length, `H: contraste: ${malos.map(([r, q]) => `${q} ${r.toFixed(2)}`).join(' | ')}`);
+    progreso('H');
+  }
+
+  // Los marcos que provocan un fallo dejan el `console.error` de `spotifyFetch`; en los demás, ninguno.
+  const provocados = /^(dlote|dcontains|eplaylist|ebiblio|fcaida|h1366|h390)$/;
+  const errores = marcos.flatMap(([n, f]) => win(f).__errores.filter((e) => !(provocados.test(n) && e.startsWith('console.error: Spotify 403 on '))).map((e) => `${n}: ${e}`));
+  afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  const raras = marcos.flatMap(([, f]) => reg(f).escrituras).filter((e) => !/^\/me\/library\?uris=/.test(e.ruta) || e.ruta.includes('track'));
+  afirmar(raras.length === 0, `las escrituras, solo álbumes de la biblioteca (${raras.map((e) => e.ruta).join(', ')})`);
+  const desconocidas = marcos.flatMap(([, f]) => reg(f).desconocidas);
+  const final = `ok${Object.entries(datos).map(([k, v]) => ` · ${k.toUpperCase()}: ${v}`).join('')} · rutas sin simular=${desconocidas.length} · errores=0 · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', final);
+  document.getElementById('progreso').textContent = final;
+  listo(final);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

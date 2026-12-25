@@ -1,5 +1,34 @@
 # spotify-web — Notas técnicas
 
+## 🧹 Limpiar biblioteca (tanda 162, v=398)
+
+Un botón en `#listened`, al lado de «📚 Por escuchar», que saca de tus **álbumes guardados** los que ya escuchaste y en los que ya diste me gusta. Enseña
+la lista, confirmas, y comprueba con Spotify. No quita ningún me gusta ni toca la playlist de escuchados: nunca manda una uri de pista.
+
+- **Dónde vive**: la regla, los lotes y el registro en `util/limpiar-biblioteca.js` (puro); el modal en `features/limpiar-biblioteca.js`. `listened.js` pone
+  el botón y `alLimpiarBiblioteca()`, que corrige `idsGuardados` para que «Solo los de tu biblioteca» cuente bien. `api.js` y el CSS, sin tocar.
+- **Entra** lo que `estaRegistrado()` da por registrado: es el complemento exacto de «📚 Por escuchar».
+- 🔴 **Sale MARCADO solo el mismo disco, y con algún me gusta.** `estaRegistrado()` junta ediciones a propósito («X (Acoustic)» cuenta como «X»): para no
+  enseñar algo está bien, para borrarlo no. El mismo disco es el mismo id, o el mismo nombre (`normalizarNombre`) **y** el mismo año. Lo demás va en
+  «Míralos antes», sin marcar y con su motivo.
+- 🔴 **Un single no es el disco que se llama igual.** Suelen salir el mismo año, así que nombre y año no alcanzaban: si se sabe el tipo de los dos
+  (`tipoDe()`, con `releaseKind`) y no coincide, va aparte. No estaba en el encargo; solo puede desmarcar, nunca marcar.
+- **«♥ 3 de 12»**: el `n` de `cruzarConTracklist()`, el de la ficha de álbum. Una canción de este disco cuenta aunque el me gusta lo hayas dado en otra
+  edición. Con 2.000 guardados y 9.500 me gusta la regla tarda 0,2 s (Node).
+- **De a 40** (`procesarPorLotes()`): sacar, preguntar por esos 40, y los siguientes. Lo que todavía aparece se vuelve a preguntar una vez, a los 2 s. **Al
+  primer problema para.** «Sin comprobar» no es ni hecho ni fallado, y el aviso da cada número por separado.
+- 🔴 **El registro va antes del borrado**: `albumes_quitados_log_v1` (con `prefKey()`, en el CENSO, 20 limpiezas). Se escribe y se vuelve a leer; si no
+  quedó escrito no se saca nada. Una entrada no se modifica nunca (al importar quedarían dos): si una limpieza se cortó, la lista tiene de más.
+- **Volver atrás**: «Lo que has sacado» → «Volver a guardarlos». Pregunta cuáles ya están y guarda solo los que faltan, con la fecha de hoy.
+- Si la playlist, la biblioteca o los me gusta no se leyeron, no hay lista ni botón de sacar.
+- ⚠️ **`hidden` no esconde un `.btn`**: el `display` de la clase le gana al atributo. Se usa `style.display`, y el banco mira lo que se ve (`seVe()`).
+- «Sacar N» no lleva `.btn-danger` ni `.btn-primary`: el blanco da 3,76:1 y hasta 1,89:1. Los de `confirmModal()` siguen así en toda la app.
+
+**No medido**: si `contains` va atrasado después de sacar en la Spotify real (si tarda más de 2 s, la limpieza para en el primer lote y lo dice), y
+cuántos discos le salen a Ian en cada bloque.
+
+Guardas: `tests/limpiar-biblioteca.test.mjs` (contra 5f00c608, 8 rojos; hoy, 54 de 54) y el banco `limpiar-biblioteca` (contra 5f00c608, rojo en A; 10 de 10).
+
 ## Tu década: años para casi todo el historial (tanda 166, v=397)
 
 La vista `#decadas` no cambió; cambió de cuántos discos se sabe el año. Contando solo el JSON horneado, los minutos con año pasaron del **64,6 % al
@@ -6799,6 +6828,9 @@ fila sobrevivió así desde que se armó la tabla.
 | `#listened` | **26** `/items` + 3 `/me` | **0** | snapshot + págs. de `/items` | pistas de la playlist elegida | **medida en vivo el 2026-10-04** (caché vencido) |
 | ↳ al apretar «Solo los de tu biblioteca» | `ceil(n/50)` `GET /me/albums` (n = álbumes guardados) | **0** dentro de los 60 min de la caché; 🔴 **desde v=372, después de un «Guardar álbum» / «Guardar single» confirmado, `ceil(n/50)` aunque estés dentro de los 60 min** (el guardado tira la caché; lo mismo vale para «📚 Por escuchar», que lee la misma `saved_albums_v2`; la primera de las dos que se abra paga la lectura y la otra va por la caché nueva. Medido en el banco `novedades`, caso T135, el 2026-11-19: el chip 1 `GET /me/albums` y «Por escuchar» 0 después) | págs. de `/me/albums` | álbumes guardados | medida en el banco el 2026-11-06 (120 guardados: 3 y después 0). Abrir `#listened` no pide ninguna: las mismas rutas que en v=362, comparadas en la misma corrida. **Con una biblioteca vacía (v=364) el chip se aplica**: 1 `GET /me/albums`, «0 de M…», y 0 al volver a apretarlo; si una página viene rota, no queda nada en la caché y el intento siguiente vuelve a pedir todas (medida en el banco el 2026-11-10, casos H e I) |
 | ↳ al apretar «📚 Por escuchar» (v=366) | `ceil(n/50)` `GET /me/albums` (n = álbumes guardados) | **0** dentro de los 60 min de la caché (la misma `saved_albums_v2` del chip) | págs. de `/me/albums` | álbumes guardados | medida en el banco el 2026-11-12 (122 guardados: 3 y después 0; caso J). Abrir `#listened` sigue en las mismas 3 rutas que en v=365 (`/me`, snapshot, `/items`), comparadas contra la corrida de v=365 |
+| ↳ al apretar «🧹 Limpiar biblioteca» (v=398) | **1** snapshot de la playlist (+ sus págs. si cambió) + `ceil(n/50)` `GET /me/albums` (n = álbumes guardados) | **lo mismo**: relee siempre, porque de ahí sale un borrado | snapshot + págs. de `/me/albums` | álbumes guardados | medida en el banco el 2026-12-24 (123 guardados: 1 + 3). Marcar, cancelar y ver lo sacado, 0 |
+| ↳ «Sacar M de tu biblioteca» (v=398) | `2 × ceil(M/40)` (`DELETE /me/library` + `contains`), y hasta 1 `contains` más por lote | — | — | — | medida en el banco el 2026-12-24 (96: 6) |
+| ↳ «Volver a guardarlos» (v=398) | `ceil(M/40)` `contains` + `2 × ceil(los que faltan/40)`, y la lista se vuelve a leer | — | — | — | medida en el banco el 2026-12-24 (97: 9, sin la relectura) |
 | ↳ «Ya lo escuché» (v=366) | **1** `POST /playlists/{id}/items`, **+1** `GET /albums/{id}/tracks` si el disco no tiene pista en me gusta ni en lo que trajo `/me/albums` | — | — | — | medida en el banco el 2026-11-12 (caso J: con la pista guardada, 1; desde la ficha, sin ella, 1 + 1). «Escuchar» cuesta lo de la ficha con `albumId`: 1 `GET /albums/{id}/tracks`, sin `/search` |
 | ↳ al elegir un chip de tipo en «📚 Por escuchar» (v=386) | **0** | **0** | — (esconde las tarjetas que ya están) | — | medida en el banco el 2026-12-12 (caso M, puerta M3: los cuatro chips y la vuelta a «Todo», 0 a la Spotify simulada, 0 a `/data/`, 0 a otro host; abrir sigue costando 1 `GET /me/albums` con 40 guardados) |
 | ↳ lo que predice el código | 1 + ceil(n/100) | **0** (caché propio en IDB) | ídem | ídem | leída del código |
@@ -7190,6 +7222,7 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#new-releases` | — | base de discografías | ídem | leída del código |
 | `#follow-artists` | — | base + caché de likes + scope `user-follow-modify` | «No hay discografías guardadas en este navegador» | leída del código |
 | `#listened` | — | **playlist «listened albums»** elegida | pantalla de «no configurada» con selector | leída del código |
+| ↳ «🧹 Limpiar biblioteca» (v=398) | con su playlist y sus me gusta, igual que Ian | la playlist + **caché de likes** | sin me gusta cargados, el aviso y ninguna lista | medida en el banco (usuario inventado, que no es el owner) |
 | `#wthree` | — | **ser Ian** (candado por adelantado) + playlist «w three» | bloqueada SIEMPRE: ⚠️ **BYOH no la abre** (ver abajo) | leída del código |
 | `#covers` | — | **ser Ian** (candado por adelantado) | bloqueada SIEMPRE: ⚠️ **BYOH no la abre** (ver abajo) | leída del código |
 | `#wrapped` | — | **historial**; sin él cae a `renderLite` (2 × `/me/top`) | Wrapped lite, más pobre pero anda | leída del código |

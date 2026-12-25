@@ -159,7 +159,9 @@ const ESPERADAS = [
   'discover_escuchados', 'discover_escuchados_uris', 'listened_unreg_dismissed', 'listened_dupes_dismissed',
   'listened_history_dismissed', 'versions_dismissed', 'genre_hidden_tags', 'discoverart_elegidos', 'newrel_elegidos',
   'billboard_enviados_v1', 'billboard_playlists_v1',   // T156: las dos de `#billboard`
-  'likes_borrados_log_v1', 'versions_supervivientes_perdidas_v1',
+  'likes_borrados_log_v1',
+  'albumes_quitados_log_v1',   // T162: lo que sacaste de tu biblioteca
+  'versions_supervivientes_perdidas_v1',
 ];
 {
   const delCenso = CLASE1_LS.map((c) => c.clave);

@@ -1,21 +1,22 @@
-import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=397';
-import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=397';
-import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=397';
-import { esEPoAlbum } from '../util/release-size.js?v=397';
-import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=397';
-import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=397';
-import { showToast } from '../ui/toast.js?v=397';
-import { isJunkTrack } from '../util/junk.js?v=397';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=397';
-import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=397';
-import { openAlbumCard } from './album-card.js?v=397';
-import { prefKey, migratePrefKey } from '../storage.js?v=397';
-import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=397';
-import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=397';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=397';
-import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=397';
-import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=397';
-import { tapaParaCelda } from '../util/cover-size.js?v=397';
+import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=398';
+import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=398';
+import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=398';
+import { esEPoAlbum } from '../util/release-size.js?v=398';
+import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=398';
+import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=398';
+import { showToast } from '../ui/toast.js?v=398';
+import { isJunkTrack } from '../util/junk.js?v=398';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=398';
+import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=398';
+import { openAlbumCard } from './album-card.js?v=398';
+import { openLimpiarBiblioteca } from './limpiar-biblioteca.js?v=398';
+import { prefKey, migratePrefKey } from '../storage.js?v=398';
+import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=398';
+import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=398';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=398';
+import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=398';
+import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=398';
+import { tapaParaCelda } from '../util/cover-size.js?v=398';
 
 const SORT_KEY = 'listened_sort_mode';
 const VALID_SORTS = new Set(['recent', 'year-desc', 'year-asc', 'artist-asc', 'likes-desc', 'name-asc']);
@@ -83,7 +84,7 @@ function dismissHistory(key) {
 // Solo lo bajamos si el user logueado es el dueño (Ian): son sus datos personales.
 async function loadHistoryData() {
   if (historyAlbums) return historyAlbums;
-  const { isOwner } = await import('./history-data.js?v=397');
+  const { isOwner } = await import('./history-data.js?v=398');
   if (!(await isOwner())) { historyAlbums = []; return historyAlbums; }
   try {
     const cached = await idbGetCached(HISTORY_CACHE_KEY);
@@ -672,6 +673,7 @@ function buildUI(totalTracks, ts) {
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         <button class="btn btn-secondary btn-sm" id="listened-unreg-btn" title="Álbumes con varias canciones tuyas en likes que no están en tu registro (ajustas el mínimo adentro)">🎧 Sin registrar (${unregistered.length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-porescuchar-btn" title="Los álbumes de tu biblioteca de Spotify que todavía no están en tu registro de escuchados">📚 Por escuchar</button>
+        <button class="btn btn-secondary btn-sm" id="listened-limpiar-btn" title="Los álbumes de tu biblioteca de Spotify que ya has escuchado: eliges cuáles sacar">🧹 Limpiar biblioteca</button>
         <button class="btn btn-secondary btn-sm" id="listened-dupes-btn" title="Álbumes registrados dos veces (deluxe Y normal): sacas la sobrante y queda una sola versión">💿 Duplicados (${dupes.length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-repeated-btn" title="Álbumes con varios tracks en la playlist: dejas 1 track por álbum y sacas los demás">🎵 Repetidos (${computeRepeatedAlbums().length})</button>
         <button class="btn btn-secondary btn-sm" id="listened-history-btn" title="Álbumes que ESCUCHASTE de verdad (según tu historial de reproducción) y no tienes registrados">📊 Del historial (${computeHistoryUnregistered().length})</button>
@@ -755,6 +757,9 @@ function buildUI(totalTracks, ts) {
 
   const porEscucharBtn = document.getElementById('listened-porescuchar-btn');
   if (porEscucharBtn) porEscucharBtn.onclick = () => openPorEscuchar();
+
+  const limpiarBtn = document.getElementById('listened-limpiar-btn');
+  if (limpiarBtn) limpiarBtn.onclick = () => openLimpiarBiblioteca({ playlistId: playlistInfo.id, alQuitar: alLimpiarBiblioteca });
 
   const historyBtn = document.getElementById('listened-history-btn');
   if (historyBtn) historyBtn.onclick = () => openHistory();
@@ -863,6 +868,15 @@ async function apretarChipBiblioteca() {
   idsGuardados = ids;
   soloBiblioteca = true;
   pintarChipBiblioteca();
+  renderGrid();
+}
+
+// (tanda 162) Lo que «🧹 Limpiar biblioteca» sacó o volvió a guardar, para que «Solo los de tu biblioteca» no siga contando lo de antes. Con el
+// chip sin apretar todavía (`idsGuardados` en null) no hay nada que corregir: al apretarlo lee la biblioteca.
+function alLimpiarBiblioteca(fuera, vueltos) {
+  if (!idsGuardados) return;
+  fuera.forEach((id) => idsGuardados.delete(id));
+  vueltos.forEach((id) => idsGuardados.add(id));
   renderGrid();
 }
 

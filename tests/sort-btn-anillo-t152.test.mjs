@@ -158,8 +158,13 @@ ok(sha(sinT152(sinT155(comp))) === sha(deLaBase('src/css/components.css')), `com
 const sinT154 = (t) => t.replace(/\/\* T154 \(v=390\): [\s\S]*?\*\/\n\.wthree-track-like \{[^}]*\}/, '.wthree-track-like { display: inline-flex; align-items: center; justify-content: center; color: var(--color-accent); }');
 // T158: listened.js cambia SOLO en la línea de `HISTORY_VERSION`. Se vuelve a la de antes.
 const sinT158 = (t) => t.replace(/^const HISTORY_VERSION = 3;.*$/m, 'const HISTORY_VERSION = 2; // subir cuando regenero data/listening-history.json (v2 = con tapas horneadas)');
+// T162: listened.js suma SOLO el import, el botón, su `onclick` y `alLimpiarBiblioteca()`. Se compara sin eso.
+const sinT162 = (t) => t.replace("import { openLimpiarBiblioteca } from './limpiar-biblioteca.js';\n", '')
+  .replace(/^ *<button [^\n]*id="listened-limpiar-btn"[^\n]*\n/m, '')
+  .replace(/^ *const limpiarBtn = [^\n]*\n *if \(limpiarBtn\)[^\n]*\n\n/m, '')
+  .replace(/^\/\/ \(tanda 162\)[\s\S]*?\n}\n\n(?=function sortAlbums)/m, '');
 for (const f of ['src/css/main.css', 'src/js/features/listened.js', 'src/js/features/by-artist.js', 'src/js/features/by-genre.js', 'src/js/features/skips.js', 'src/js/features/zero-plays.js']) {
-  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT158(leer(f)) : leer(f);
+  const hoy = f === 'src/css/main.css' ? sinT154(leer(f)) : f === 'src/js/features/listened.js' ? sinT162(sinT158(leer(f))) : leer(f);
   ok(sha(hoy) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte${f === 'src/css/main.css' ? ' (con la regla T154 vuelta a la de antes)' : ''}`);
 }
 

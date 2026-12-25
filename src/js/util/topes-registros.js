@@ -13,6 +13,9 @@
 /** `likes_borrados_log_v1` (`api.js`): los últimos borrados de me gusta. */
 export const BORRADOS_LOG_MAX = 20;
 
+/** `albumes_quitados_log_v1` (`util/limpiar-biblioteca.js`): las últimas limpiezas de la biblioteca (tanda 162). */
+export const ALBUMES_QUITADOS_LOG_MAX = 20;
+
 /** `ocultos_incidencias_v1` (`util/hidden-sync.js`): las últimas incidencias de los ocultos. */
 export const INCIDENCIAS_OCULTOS_MAX = 100;
 

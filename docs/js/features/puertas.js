@@ -34,11 +34,11 @@
 // Siguen siendo su top / Cambiaron) que filtra ANTES de paginar: «Mostrar 100 más» va
 // sobre lo filtrado y el orden sigue siendo el de `universo()`. Filtrar no pide nada.
 
-import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=397';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=397';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=397';
-import { armarPuertas, POR_PAGINA, FILTROS, filtrarPuertas, cuentasPuertas, resumenPuertas, textoMediana, maxDias, anchoBarra } from '../util/puertas-entrada.js?v=397';
-import { MIN_MINUTOS } from '../util/mapa-paises.js?v=397';
+import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=398';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=398';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=398';
+import { armarPuertas, POR_PAGINA, FILTROS, filtrarPuertas, cuentasPuertas, resumenPuertas, textoMediana, maxDias, anchoBarra } from '../util/puertas-entrada.js?v=398';
+import { MIN_MINUTOS } from '../util/mapa-paises.js?v=398';
 
 const num = (n) => Number(n || 0).toLocaleString('es-ES');
 
