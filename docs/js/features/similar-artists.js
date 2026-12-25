@@ -1,21 +1,22 @@
-import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=400';
-import { buscarArtista, getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=400';
-import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=400';
-import { showToast } from '../ui/toast.js?v=400';
-import { getPreview } from '../api/preview-providers.js?v=400';
-import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=400';
-import { paintPlayingCard } from '../ui/track-card-row.js?v=400';
-import { openTrackCard } from './track-card.js?v=400';
-import { openAlbumCard } from './album-card.js?v=400';
-import { guardarLanzamientoConAviso } from './discover-common.js?v=400';
-import { esEPoAlbum } from '../util/release-size.js?v=400';
-import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=400';
-import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=400';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
+import { spotifyFetch, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache } from '../api.js?v=401';
+import { buscarArtista, getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=401';
+import { showProgress, hideProgress, promptPlaylistName, alertModal, escapeHtml, pageHeader } from '../ui/components.js?v=401';
+import { showToast } from '../ui/toast.js?v=401';
+import { getPreview } from '../api/preview-providers.js?v=401';
+import { togglePreview, playingKey, isPlayingAudio } from '../ui/preview-player.js?v=401';
+import { paintPlayingCard } from '../ui/track-card-row.js?v=401';
+import { openTrackCard } from './track-card.js?v=401';
+import { openAlbumCard } from './album-card.js?v=401';
+import { guardarLanzamientoConAviso } from './discover-common.js?v=401';
+import { esEPoAlbum } from '../util/release-size.js?v=401';
+import { limpiaParaQuery, titleMatches, artistMatches } from '../util/track-match.js?v=401';
+import { iconoPlay, iconoPausa, iconoFicha, iconoDisco } from '../ui/icons.js?v=401';
+import { textoCorte, textoSinResolver } from '../util/recs-estilo.js?v=401';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=401';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista, cerrarMenuArtista,
-} from './artistas-ocultos.js?v=400';
+} from './artistas-ocultos.js?v=401';
 
 // Mismo componente que #recs (recommendations.js): preview, ficha y ficha de
 // álbum sobre la fila resuelta. Los iconos son idénticos a los de esa vista.
@@ -24,6 +25,7 @@ let sourceArtist = null;
 let similarList = [];
 let currentSimilarPick = null;
 let resolvedTracks = [];
+let corte = null;   // T164: si Spotify dejó de contestar al resolver los temas (la forma de `#rabbit`)
 const pickedUris = new Set();
 // Mirando los artistas ocultos en vez de los similares.
 let viendoOcultos = false;
@@ -231,6 +233,7 @@ async function pickSimilarArtist(artist) {
   const ruta = vigilarRuta();
   currentSimilarPick = artist;
   resolvedTracks = [];
+  corte = null;
   pickedUris.clear();
 
   const panel = document.getElementById('similar-panel');
@@ -270,6 +273,9 @@ async function resolveTracksOnSpotify(topTracks, tracksEl, vale) {
   resolvedTracks = [];
   for (let i = 0; i < topTracks.length; i++) {
     const t = topTracks[i];
+    // T164: un error no es «sin match» (hasta v=400 se pintaba así, y se seguía pidiendo): se para en el primero y se dice.
+    // La búsqueda no es la de `util/resolver-tema.js` a propósito: esa no trae `albumTotal`, que acá avisa que es un single.
+    let hit = null, error = null;
     try {
       // Mismo apóstrofo que rompía #recs: `track:"Can't Feel My Face"` devuelve
       // 0 resultados y el tema caía en «sin match». Se limpia la query y se
@@ -277,32 +283,37 @@ async function resolveTracksOnSpotify(topTracks, tracksEl, vale) {
       // laxa deja de garantizar (ver `limpiaParaQuery` en util/track-match.js).
       const q = `track:"${limpiaParaQuery(t.name)}" artist:"${limpiaParaQuery(t.artist)}"`;
       const data = await spotifyFetch(`/search?q=${encodeURIComponent(q)}&type=track&limit=5`);
-      const hit = (data.tracks?.items || []).find(c =>
-        titleMatches(t.name, c.name) && artistMatches(t.artist, (c.artists || []).map(a => a.name).join(', ')));
-      if (hit) {
-        const artistas = (hit.artists || []).map(a => a.name).filter(Boolean);
-        resolvedTracks.push({
-          uri: hit.uri,
-          trackId: hit.id,
-          name: hit.name,
-          artist: artistas.join(', '),
-          // La lista entera, no el string unido — la cadena de proveedores de
-          // preview acepta el match si coincide CUALQUIER artista (v=142).
-          artistList: artistas,
-          album: hit.album?.name,
-          albumId: hit.album?.id,
-          albumTotal: hit.album?.total_tracks,
-          image: hit.album?.images?.[hit.album.images.length - 1]?.url,
-          imageBig: hit.album?.images?.[0]?.url,
-          matched: true,
-        });
-      } else {
-        resolvedTracks.push({ uri: null, name: t.name, artist: t.artist, matched: false });
-      }
-    } catch {
-      resolvedTracks.push({ uri: null, name: t.name, artist: t.artist, matched: false });
+      hit = (data.tracks?.items || []).find(c =>
+        titleMatches(t.name, c.name) && artistMatches(t.artist, (c.artists || []).map(a => a.name).join(', '))) || null;
+    } catch (e) {
+      error = e || new Error('sin motivo');
     }
     if (!vale()) return;
+    if (error) {
+      console.warn('[similar] Spotify dejó de contestar al resolver los temas:', error);
+      corte = { tipo: 'error', busquedas: i + 1, error, sinResolver: topTracks.slice(i).map((x) => x.name) };
+      break;
+    }
+    if (hit) {
+      const artistas = (hit.artists || []).map(a => a.name).filter(Boolean);
+      resolvedTracks.push({
+        uri: hit.uri,
+        trackId: hit.id,
+        name: hit.name,
+        artist: artistas.join(', '),
+        // La lista entera, no el string unido — la cadena de proveedores de
+        // preview acepta el match si coincide CUALQUIER artista (v=142).
+        artistList: artistas,
+        album: hit.album?.name,
+        albumId: hit.album?.id,
+        albumTotal: hit.album?.total_tracks,
+        image: hit.album?.images?.[hit.album.images.length - 1]?.url,
+        imageBig: hit.album?.images?.[0]?.url,
+        matched: true,
+      });
+    } else {
+      resolvedTracks.push({ uri: null, name: t.name, artist: t.artist, matched: false });
+    }
     tracksEl.querySelector('.empty-state div:last-child').textContent = `Buscando en Spotify (${i + 1}/${topTracks.length})...`;
   }
 
@@ -437,6 +448,9 @@ function renderResolvedTracks() {
   matched.forEach(t => pickedUris.add(t.uri));
 
   tracksEl.innerHTML = `
+    ${corte ? `<div class="card" data-similar-corte style="margin-bottom:16px"><p>${escapeHtml(textoCorte(corte))}</p>
+      <p style="font-size:12px;color:var(--color-text-secondary);margin-top:8px;overflow-wrap:anywhere">${escapeHtml(String(corte.error?.message || corte.error))}</p>
+      <p style="font-size:13px;color:var(--color-text-secondary);margin-top:8px">${escapeHtml(textoSinResolver(corte.sinResolver))}</p></div>` : ''}
     <div class="results-summary">
       <div class="stat-card">
         <div class="stat-value">${matched.length}</div>

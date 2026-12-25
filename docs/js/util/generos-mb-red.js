@@ -2,11 +2,11 @@
 // el `fetch` a MusicBrainz, el reloj, el candado de `#mapa` y la relectura de lo guardado. La regla y el bucle son
 // puros (`util/generos-mb.js` y `util/generos-escaneo.js`); esto es lo único que toca el navegador, escrito una vez.
 
-import { registroEtiquetas, setCachedTags, adoptarEtiquetas } from '../api/lastfm.js?v=400';
-import { idbEntriesEnRango } from '../idb.js?v=400';
-import { conCandado } from './mapa-escaneo.js?v=400';
-import { PREFIJO_ARTISTA, PREFIJO_AREA } from './mapa-paises.js?v=400';
-import { escanearGeneros, leerFrescos, registroConFrescos } from './generos-escaneo.js?v=400';
+import { registroEtiquetas, setCachedTags, adoptarEtiquetas } from '../api/lastfm.js?v=401';
+import { idbEntriesEnRango } from '../idb.js?v=401';
+import { conCandado } from './mapa-escaneo.js?v=401';
+import { PREFIJO_ARTISTA, PREFIJO_AREA } from './mapa-paises.js?v=401';
+import { escanearGeneros, leerFrescos, registroConFrescos } from './generos-escaneo.js?v=401';
 
 // Una espera que se corta si se para la búsqueda.
 const reloj = {

@@ -29,6 +29,9 @@
 //   H. El KV doblado no lista la última escritura en la primera lectura → «Ver copias guardadas» dice que la recién
 //      guardada todavía no aparece, y «Bajar» de cada una de las otras baja exactamente la de su fecha.
 //
+//   M. (T164) La cuenta del owner en dos navegadores, el otro con un detalle por día más nuevo en la nube: no deja guardar y dice qué
+//      falta; la confirmación dice que cambia y hasta qué día llega cada uno; queda el nuevo, el final lo dice, y vuelve a guardar.
+//
 //   ?solo=A,B     corre esas.
 //   ?tamano=ian   el instrumento del peso: el perfil del tamaño de Ian (SEMBRADO), «Guardar» de verdad, y cuánto pesa la
 //                 copia sin comprimir y comprimida (no está en `prepush`).
@@ -72,8 +75,9 @@ async function worker() {
   return W.default;
 }
 const envs = {};
+const cuentaDe = {};                         // (T164) la cuenta de un marco, si no es UID_A
 const nubeDe = {};                           // (T157) dos marcos con la misma nube: { marco: nombre de la nube }
-const envDe = (nombre, marco = nubeDe[nombre] ?? nombre) => (envs[marco] ??= { COPIAS: crearKV({ listaAtrasada: marco === 'h' ? 2 : 0 }), FIRMA, PERMITIDOS: UID_A, ORIGENES: `${ORIGENES_FIJOS},${location.origin}` });
+const envDe = (nombre, marco = nubeDe[nombre] ?? nombre) => (envs[marco] ??= { COPIAS: crearKV({ listaAtrasada: marco === 'h' ? 2 : 0 }), FIRMA, PERMITIDOS: cuentaDe[marco] ?? UID_A, ORIGENES: `${ORIGENES_FIJOS},${location.origin}` });
 const identidad = { c: UID_FUERA };          // con qué id contesta el /me del Worker en cada marco
 const fallo = {};                            // '500' | 'rechazo' | 'html' en el PUT de ese marco
 const spotifyDelWorker = [];                 // cada GET /v1/me que hizo el Worker
@@ -165,9 +169,9 @@ const lineasSola = (f) => (visible($(f, '#nube-sola')) ? $$(f, '#nube-sola p').m
 const agregarOculto = (x) => localStorage.setItem(OCULTOS, JSON.stringify([...JSON.parse(localStorage.getItem(OCULTOS) || '[]'), x]));
 const cuantas = (l, que) => l.filter((x) => x === que).length;
 /** Un marco nuevo sobre la nube de otro: `recarga` (lo que dejó el anterior) o `vacio` (el otro navegador). */
-async function marcoEn(nombre, nube, como) {
+async function marcoEn(nombre, nube, como, extra = '') {
   nubeDe[nombre] = nube;
-  const f = abrirMarco(nombre, { extra: como === 'recarga' ? '&conservar=1' : '&perfil=vacio' });
+  const f = abrirMarco(nombre, { extra: (como === 'recarga' ? '&conservar=1' : '&perfil=vacio') + extra });
   await arrancado(f);
   return f;
 }
@@ -666,6 +670,48 @@ try {
       await esperarReal(() => Date.now() - baseNube().alDia < HORA, { que: 'L: que vuelva a guardarse sola', vueltas: VUELTAS });
       afirmar(JSON.stringify(delWorker(f, n)) === JSON.stringify(['GET /copias', 'PUT /copias']), `y vuelve a guardarse sola (${delWorker(f, n).join(', ')})`);
       datos.L = `«${linea}» · se trae y vuelve a guardarse`;
+    });
+
+    // ── M (T164) ──────────────────────────────────────────────────────────────
+    await puerta('M', async () => {
+      const owner = (await anclar(fetchMadre('/js/features/history-data.js').then((r) => r.text()), { vueltas: VUELTAS })).match(/const HISTORY_OWNER_ID = '([^']+)';/)[1];
+      cuentaDe.m = owner;
+      for (const m of ['m1', 'm2', 'm3']) identidad[m] = owner;
+      const cargado = async () => (JSON.parse((await volcar())[`idb:local_${owner}_history_days`] || '{}').value || {}).generated_at;
+      const sinCuatro = (t) => t.replace(/\s+/g, ' ').trim();
+      let f = await marcoEn('m1', 'm', 'vacio', '&cuenta=owner&detalle=nuevo');
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      const kv = envDe('m1').COPIAS;
+      afirmar(/^Copia guardada/.test(msg(f)) && kv.datos.size === 1, `el primero guardó («${msg(f)}»)`);
+      f = await marcoEn('m2', 'm', 'vacio', '&cuenta=owner&detalle=viejo');
+      await abrirModal(f);
+      await conectar(f);
+      let n = win(f).__red.length;
+      await guardar(f);
+      afirmar(/^La copia del .+ trae un detalle por día más nuevo\. Tráela primero y después ya podrás guardar\.$/.test(msg(f)), `🔴 con el viejo: dice qué falta («${msg(f)}»)`);
+      afirmar(cuantas(delWorker(f, n), 'PUT /copias') === 0 && kv.datos.size === 1, `🔴 0 PUT (${delWorker(f, n).join(', ')})`);
+      $(f, '#nube-traer').click();
+      await esperarReal(() => $(f, '.import-todo-clases'), { que: 'M: la confirmación', vueltas: VUELTAS * 2 });
+      const conf = sinCuatro($(f, '.modal').textContent);
+      afirmar(conf.includes('Cambia una cosa: el detalle por día de la copia se cargó después que el tuyo y ocupa su lugar (el de la copia llega hasta el 9 ene 2027; el tuyo, hasta el 22 oct 2026).') && conf.includes('1 se cambia por la de la copia, que es más nueva') && !/ni se cambia nada/.test(conf), `🔴 la confirmación lo dice («${conf.slice(0, 500)}»)`);
+      afirmar(await cargado() === '2026-10-24T20:00:00.000Z', 'hasta confirmar, sigue el tuyo');
+      const caja = $(f, '.modal'), de = f.contentDocument.documentElement;
+      afirmar(caja.scrollWidth <= caja.clientWidth && de.scrollWidth <= win(f).innerWidth, `sin desborde (${caja.scrollWidth}/${caja.clientWidth})`);
+      $(f, '#modal-confirm').click();
+      await esperarReal(() => /Copia importada/.test($(f, '.modal h2')?.textContent || ''), { que: 'M: «Copia importada»', vueltas: VUELTAS * 2 });
+      const final = sinCuatro($(f, '.modal').textContent);
+      afirmar(final.includes('Se ha cambiado el detalle por día por el de la copia.') && !/No se ha borrado ni cambiado/.test(final), `el final también («${final.slice(0, 300)}»)`);
+      $(f, '#modal-confirm').click();
+      await esperarReal(() => { try { return win(f).__recargado; } catch { return false; } }, { que: 'M: la recarga', vueltas: VUELTAS });
+      afirmar(await cargado() === '2027-01-15T20:00:00.000Z', `🔴 queda el nuevo (${await cargado()})`);
+      f = await marcoEn('m3', 'm', 'recarga', '&cuenta=owner');
+      await abrirModal(f);
+      n = win(f).__red.length;
+      await guardar(f);
+      afirmar(/^Copia guardada/.test(msg(f)) && cuantas(delWorker(f, n), 'PUT /copias') === 1, `y vuelve a guardar («${msg(f)}»)`);
+      datos.M = 'no guarda, lo dice, se trae el nuevo y vuelve a guardar';
     });
 
     cerrarMarco();

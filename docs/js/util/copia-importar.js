@@ -8,6 +8,9 @@
 // 🔴 EL INVARIANTE, que es lo que se prueba: toda clave que existía antes del import sigue existiendo después, con un
 // valor que contiene todo lo que tenía. El plan solo AGREGA claves que faltan y UNE conjuntos, mapas, registros y
 // discografías; nunca borra una clave, y una clave que ya está y no se une se queda como está (`la tuya gana`).
+// ⚠️ UNA excepción, y solo esa (tanda 164): el detalle por día del owner (`local_<uid>_history_days`) se REEMPLAZA por el de
+// la copia si ese se cargó después (`copiaMasNueva()`). Sin esto, un navegador con el detalle viejo no lo cambiaba nunca, y
+// al guardarse solo dejaba las cinco copias de la nube con el viejo. Va en `resumen.claves.reemplazan` y la pantalla lo dice.
 //
 // 🔴 EL CENSO DECIDE OTRA VEZ, AL IMPORTAR. Que una clave venga en el archivo no la habilita: pasa por `entradaDe()`
 // del MISMO `CENSO` (importado). Si no está en el censo, si su fila dice que no entra, si es un secreto (clase 5) o
@@ -17,10 +20,10 @@
 // Cada `fusion` del censo (qué hace con una clave que ya está) está explicada en `copia-completa.js`, arriba del
 // `CENSO`, y la tabla entera con la forma de cada valor en `CLAUDE.md`, «Importar todo (v=334)».
 
-import { CENSO, CLASES, COPIA_VERSION, ULTIMO_USUARIO, entradaDe, esDelUsuario, uidDelValor } from './copia-completa.js?v=400';
-import { fusionarBases, esBaseValida } from './disco-base.js?v=400';
-import { CLAVE_MIGRADO } from './generos-artista.js?v=400';
-import { BORRADOS_LOG_MAX, ALBUMES_QUITADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js?v=400';
+import { CENSO, CLASES, COPIA_VERSION, ULTIMO_USUARIO, entradaDe, esDelUsuario, uidDelValor } from './copia-completa.js?v=401';
+import { fusionarBases, esBaseValida } from './disco-base.js?v=401';
+import { CLAVE_MIGRADO } from './generos-artista.js?v=401';
+import { BORRADOS_LOG_MAX, ALBUMES_QUITADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js?v=401';
 
 // El tope de cada registro, el de su dueño (importado, no copiado). Los dos de `#versions` entraron en v=337 (tanda 81):
 // hasta entonces eran un `20` literal en `features/versions.js` y el import los unía sin tope. Los cuatro ordenan por
@@ -164,16 +167,36 @@ function unir(c, tuyo, delArchivo, ahora) {
   }
 }
 
+// ── El detalle por día: gana el que se cargó después (tanda 164) ─────────────────────────────────────
+// `generated_at` (`history-processor.js`) dice cuándo se cargó el export, y es lo único que ordena dos detalles. No vale «el que
+// tiene más»: la copia limpia del export (tanda 158) tiene menos reproducciones que la entera y es la buena.
+const cargadoEn = (v) => {
+  const g = v?.value?.generated_at;
+  const t = typeof g === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(g) ? Date.parse(g) : NaN;
+  return Number.isNaN(t) ? null : t;
+};
+/** Hasta qué día llega un detalle (el mayor de sus `dias`), o `null` si no trae ninguno. */
+const hastaDia = (v) => {
+  const dias = v?.value?.dias;
+  return esPlano(dias) ? Object.keys(dias).reduce((a, b) => (a === null || b > a ? b : a), null) : null;
+};
+// Con la misma fecha, o si la de la copia no se puede leer o no trae ningún día, queda el de acá.
+function copiaMasNueva(tuyo, delArchivo) {
+  const suya = cargadoEn(delArchivo), mia = cargadoEn(tuyo);
+  if (suya === null || hastaDia(delArchivo) === null) return false;
+  return mia === null || suya > mia;
+}
+
 // ── El resumen ──────────────────────────────────────────────────────────────────────────────────
 const nombreClase = (c) => (c ? (CLASES[c.clase] || String(c.clase)) : 'sin censar');
 function nuevoResumen() {
   const porClase = {};
-  const claves = { agregan: [], unen: [], tuya: [], noEntran: [] };
-  const anotar = (tipo, c, donde, clave, motivo) => {
+  const claves = { agregan: [], unen: [], reemplazan: [], tuya: [], noEntran: [] };
+  const anotar = (tipo, c, donde, clave, motivo, extra) => {
     const n = nombreClase(c);
-    porClase[n] ??= { agregan: 0, unen: 0, tuya: 0, noEntran: 0 };
+    porClase[n] ??= { agregan: 0, unen: 0, reemplazan: 0, tuya: 0, noEntran: 0 };
     porClase[n][tipo]++;
-    claves[tipo].push(motivo ? { donde, clave, motivo } : { donde, clave });
+    claves[tipo].push({ donde, clave, ...(motivo ? { motivo } : {}), ...extra });
   };
   return { porClase, claves, anotar };
 }
@@ -244,7 +267,11 @@ export function planDeImport({ copia, idb = {}, ls = {}, uid = null, motivoOwner
           for (const k of claves) {
             if (k !== mio + DIAS) r.anotar('noEntran', c, donde, k, 'tu historial ya está en la app: de lo importado solo entra el detalle por día');
             else if (idb[k] === undefined) agregar(c, donde, k, deArchivo[k]);
-            else r.anotar('tuya', c, donde, k);
+            else if (copiaMasNueva(idb[k], deArchivo[k])) {
+              // Con su envoltorio (`storedAt`, `expiry`), tal cual. `{ copiaHasta, tuyoHasta }`: hasta qué día llega cada uno.
+              salida[donde].push([k, revivir(deArchivo[k])]);
+              r.anotar('reemplazan', c, donde, k, undefined, { copiaHasta: hastaDia(deArchivo[k]), tuyoHasta: hastaDia(idb[k]) });
+            } else r.anotar('tuya', c, donde, k);
           }
         } else if (Object.keys(idb).some((k) => k.startsWith(mio))) {
           for (const k of claves) r.anotar('noEntran', c, donde, k, 'ya tienes un historial en este navegador: dos historiales no se mezclan');
@@ -321,6 +348,7 @@ export function resumenEnPalabras(resumen) {
     const partes = [];
     if (s.agregan) partes.push(`${n(s.agregan)} ${s.agregan === 1 ? 'se agrega' : 'se agregan'}`);
     if (s.unen) partes.push(`${n(s.unen)} ${s.unen === 1 ? 'se une con lo tuyo' : 'se unen con lo tuyo'}`);
+    if (s.reemplazan) partes.push(`${n(s.reemplazan)} se cambia por la de la copia, que es más nueva`);
     if (s.tuya) partes.push(`${n(s.tuya)} ${s.tuya === 1 ? 'se queda como la tienes' : 'se quedan como las tienes'}`);
     if (s.noEntran) partes.push(`${n(s.noEntran)} no ${s.noEntran === 1 ? 'entra' : 'entran'}`);
     return { clase, titulo: NOMBRES[clase] || (clase === 'sin censar' ? 'Claves que esta versión no conoce' : clase), texto: partes.join(' · ') || 'nada' };

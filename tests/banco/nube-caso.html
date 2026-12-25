@@ -24,18 +24,25 @@
 //   ?tamano=ian          el perfil del tamaño de Ian (SEMBRADO, inventado)
 //   ?conservar=1         (tanda 157) una recarga de verdad: arranca la app sobre lo que dejó el marco anterior, sin sembrar
 //   ?perfil=vacio        (tanda 157) el otro navegador: la misma cuenta y nada más
-//   ?foto=sin|conectado|lista|error|unido|traer&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
+//   ?cuenta=owner        (tanda 164) la cuenta del owner, la única a la que un import le reemplaza el detalle por día. El id se lee del
+//                        fuente, y lo horneado (`/data/`) contesta 404: el banco no carga ni un dato de Ian
+//   ?detalle=viejo|nuevo (tanda 164) siembra el detalle por día INVENTADO de esa cuenta, con `vacio`
+//   ?foto=sin|conectado|lista|error|unido|traer|reemplazo&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
 //                        con su KV doblado, deja el modal en ese estado y marca `data-foto="listo"`
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
 import { sembrarPerfil } from '/banco/copia-completa-datos.mjs';
-import { HOST, UID_A } from '/banco/nube-datos.mjs';
+import { HOST, UID_A as UID_AMIGO } from '/banco/nube-datos.mjs';
 
 const q = new URLSearchParams(location.search);
 const MARCO = q.get('marco') || 'suelto';
 const MODO = q.get('modo') || '';
 const FOTO = q.get('foto') || '';
 const IAN = q.get('tamano') === 'ian';
+const OWNER = q.get('cuenta') === 'owner', DETALLE = q.get('detalle') || '';
+let UID_A = UID_AMIGO;   // la cuenta del marco: `arrancar()` pone la del owner si se pide
+const detalle = (cargado, hasta) => ({ value: { version: 1, generated_at: cargado, temas: [['t1', 'Tema inventado', 'Artista inventado']], dias: Object.fromEntries(['2026-01-02', hasta].map((d) => [d, { min: 3, crudas: 1, validas: 1, saltos: 0, temas: [[0, 3, 1]] }])) }, storedAt: 1, expiry: null });
+const DETALLES = { viejo: detalle('2026-10-24T20:00:00.000Z', '2026-10-22'), nuevo: detalle('2027-01-15T20:00:00.000Z', '2027-01-09') };
 const CONSERVAR = q.get('conservar') === '1', VACIO = q.get('perfil') === 'vacio';
 const $ = (s, r = document) => r.querySelector(s);
 
@@ -105,6 +112,8 @@ async function arrancar() {
     await anclar(idbHacer((s) => s.clear()), { vueltas: 20000 });
   }
 
+  if (OWNER) UID_A = (await anclar(window.__fetchOriginal?.('/js/features/history-data.js').then((r) => r.text()) ?? fetch('/js/features/history-data.js').then((r) => r.text()), { vueltas: 20000 })).match(/const HISTORY_OWNER_ID = '([^']+)';/)[1];
+
   const sim = instalarRedSimulada();
   window.__sim = sim;
   sim.ruta('GET', /^\/me$/, () => ({ id: UID_A, display_name: 'Banco nube' }));
@@ -124,6 +133,7 @@ async function arrancar() {
     }
     const mismo = abs.origin === location.origin;
     window.__red.push({ donde: mismo ? 'mismo' : abs.hostname === 'api.spotify.com' ? 'spotify' : 'externo', metodo, ruta: mismo ? abs.pathname : abs.hostname === 'api.spotify.com' ? abs.pathname.replace(/^\/v1/, '') + abs.search : abs.host + abs.pathname });
+    if (OWNER && mismo && abs.pathname.startsWith('/data/')) return new Response('{}', { status: 404 });
     return debajo(typeof entrada === 'string' || entrada instanceof Request ? entrada : abs.href, opciones);
   };
 
@@ -140,7 +150,7 @@ async function arrancar() {
   localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID_A, display_name: 'Banco nube' }));
   localStorage.setItem(`fonoteca_anim_v1__${UID_A}`, 'nunca');
   localStorage.setItem(`fonoteca_theme_v1__${UID_A}`, JSON.stringify(null));
-  await anclar(idbHacer((s) => { for (const [k, v] of idbPares) s.put(v, k); }), { vueltas: 40000 });
+  await anclar(idbHacer((s) => { for (const [k, v] of idbPares) s.put(v, k); if (DETALLES[DETALLE]) s.put(DETALLES[DETALLE], `local_${UID_A}_history_days`); }), { vueltas: 40000 });
 
   // La descarga, interceptada (no llega al disco).
   const blobs = new Map();
@@ -237,6 +247,14 @@ if (window.name === MARCA) {
       if (FOTO === 'unido' || FOTO === 'traer') {
         $('#nube-guardar').click();
         await esperarReal(() => /guardada/.test($('#nube-msg')?.textContent || '') && !$('#nube-guardar').disabled, { que: 'guardada', vueltas: 40000 });
+      }
+      if (FOTO === 'reemplazo') {
+        // La nube con la copia del nuevo (guardada recién), y este navegador de vuelta con el viejo.
+        $('#nube-guardar').click();
+        await esperarReal(() => /guardada/.test($('#nube-msg')?.textContent || '') && !$('#nube-guardar').disabled, { que: 'guardada', vueltas: 40000 });
+        await anclar(idbHacer((s) => s.put(DETALLES.viejo, `local_${UID_A}_history_days`)), { vueltas: 20000 });
+        $('#nube-traer').click();
+        await esperarReal(() => $('.import-todo-clases'), { que: 'la confirmación', vueltas: 40000 });
       }
       if (FOTO === 'traer') {
         // El otro navegador: sin nada de lo que trae la copia.

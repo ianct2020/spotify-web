@@ -3,7 +3,8 @@
 //
 // 🔴 El peligro que ordena todo: el Worker guarda las 5 copias más nuevas y borra el resto. Un navegador vacío o a medias que
 // guardara todos los días borraría en cinco días las copias buenas. Por eso:
-//   1. un navegador guarda solo si CONTIENE la última copia de la nube (`contiene`, sobre el plan de «Importar todo»);
+//   1. un navegador guarda solo si CONTIENE la última copia de la nube (`contiene`, sobre el plan de «Importar todo»). Un detalle
+//      por día más nuevo en la copia también es «falta traer» (T164);
 //   2. los me gusta van aparte, porque ese plan no los mira: si la última copia trae me gusta y este navegador no tiene su
 //      lista completa, no guarda (`faltanMeGusta`). Con la lista completa sí, aunque tenga menos: se pueden quitar;
 //   3. en lo automático, además, si de algo quedó menos de la mitad, no guarda (`faltanCosas`).
@@ -107,10 +108,16 @@ export function faltanMeGusta(medidasDeLaNube, listaCompleta) {
   return (medidasDeLaNube?.likes || 0) > 0 && !listaCompleta;
 }
 
+/** ¿Lo único que falta de la copia es su detalle por día, más nuevo que el de acá? (T164) */
+export function soloFaltaElDetalle(plan) {
+  const c = plan.resumen.claves;
+  return c.reemplazan.length > 0 && c.agregan.length === 0 && c.unen.length === 0;
+}
+
 /** ¿El navegador contiene la copia de este plan de «Importar todo»? (Los me gusta, aparte: `faltanMeGusta`.) */
 export function contiene(plan) {
   const c = plan?.resumen?.claves;
-  return !!c && !plan.rechazo && c.agregan.length === 0 && c.unen.length === 0;
+  return !!c && !plan.rechazo && c.agregan.length === 0 && c.unen.length === 0 && c.reemplazan.length === 0;
 }
 
 /** ¿Toca guardar? Con el reloj cambiado hacia atrás también, para no quedar años sin guardar. */
@@ -128,7 +135,9 @@ export const TEXTOS_AUTO = {
   SIN_UNIR: 'Este navegador todavía no se guarda solo. Si ya tienes una copia, tráela; si no, guarda la primera.',
   TRAYENDO: 'Trayendo la última copia…',
 };
-export const textoFaltaTraer = (fecha) => `La copia del ${fecha} tiene cosas que aquí faltan. Tráela primero: no borra nada, y después ya podrás guardar.`;
+export const textoFaltaTraer = (fecha, soloElDetalle = false) => (soloElDetalle
+  ? `La copia del ${fecha} trae un detalle por día más nuevo. Tráela primero y después ya podrás guardar.`
+  : `La copia del ${fecha} tiene cosas que aquí faltan. Tráela primero: no borra nada, y después ya podrás guardar.`);
 export const textoFaltanCosas = (faltan) => `Aquí faltan cosas que estaban en la última copia (${faltan.map((f) => f.que).join('; ')}). Si es lo que querías, guárdala con el botón.`;
 export const textoSinLeer = (n) => `No se ha podido leer todo lo de este navegador (${n.toLocaleString('es-ES')} ${n === 1 ? 'clave' : 'claves'}).`;
 export const textoAtrasada = (fecha, motivo) => `Tu copia en la nube es del ${fecha}: no se ha podido guardar otra. ${motivo}`;

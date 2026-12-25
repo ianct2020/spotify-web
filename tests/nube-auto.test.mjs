@@ -8,13 +8,16 @@
 //   node tests/nube-auto.test.mjs                    esta copia
 //   RAIZ_T157=<carpeta> node tests/nube-auto.test.mjs   otra (contra 92a58a7, rojo)
 //
+// El detalle por día (tanda 164) solo se reemplaza en la cuenta del owner, y la app memoiza quién es: ese caso corre en OTRO
+// proceso de este mismo archivo (`T164_OWNER=1`), con el id leído del fuente. Con «usuario-a» iría por la rama de los amigos.
+//
 // 🔴 Todo INVENTADO.
 
 import { register } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..');
 const RAIZ = process.env.RAIZ_T157 ? resolve(process.env.RAIZ_T157) : REPO;
@@ -30,9 +33,11 @@ function ok(cond, nombre) {
 const igual = (a, b, nombre) => ok(JSON.stringify(a) === JSON.stringify(b), `${nombre}${JSON.stringify(a) === JSON.stringify(b) ? '' : ` (vino ${JSON.stringify(a)}, se esperaba ${JSON.stringify(b)})`}`);
 const fin = () => { decir(`\n${pasaron} asserts OK · ${fallaron} fallaron`); process.exit(fallaron ? 1 : 0); };
 
+const COMO_OWNER = process.env.T164_OWNER === '1';
+
 // ── 8. Lo estático (primero: es lo que se puede mirar también en la versión de antes) ───────────────────────────────
-decir('· lo estático');
-{
+if (!COMO_OWNER) {
+  decir('· lo estático');
   const base = (p) => execFileSync('git', ['-C', REPO, 'show', `92a58a7:${p}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
   for (const p of ['worker/index.js', 'src/js/api.js', 'worker/LEEME.md']) ok(fuente(p) === base(p), `${p}, byte a byte como en 92a58a7`);
   const C = await import(u('src/js/util/copia-completa.js'));
@@ -75,7 +80,7 @@ const avisos = [];
 console.warn = (...a) => avisos.push(a.map((x) => String(x?.message ?? x)).join(' '));
 console.error = () => {};
 
-const UID = 'usuario-a';
+const UID = COMO_OWNER ? fuente('src/js/features/history-data.js').match(/const HISTORY_OWNER_ID = '([^']+)';/)[1] : 'usuario-a';
 const DB = await import(pathToFileURL(join(REPO, 'tests/banco/nube-datos.mjs')).href);
 const { sembrarPerfil } = await import(pathToFileURL(join(REPO, 'tests/banco/copia-completa-datos.mjs')).href);
 const C = await import(u('src/js/util/copia-completa.js'));
@@ -162,6 +167,54 @@ async function traer({ cancelar = false, alConfirmar = null } = {}) {
 /** Un navegador lleno, conectado y unido: guardó la primera con el botón. */
 async function unido() { const x = navegador({ lleno: true }); await cargar(x); await conectar(); await x.m.guardarEnNube(); return x; }
 
+// ── 9. 🔴 El detalle por día nuevo, con dos navegadores (tanda 164). En su propio proceso: ver la cabecera ───────────
+if (COMO_OWNER) {
+  const DETALLE = `local_${UID}_history_days`;
+  const detalle = (cargado, hasta) => ({ value: { version: 1, generated_at: cargado, temas: [], dias: { '2026-01-02': { min: 1 }, [hasta]: { min: 2 } } }, storedAt: 1, expiry: null });
+  const VIEJO = detalle('2026-10-24T20:00:00.000Z', '2026-10-22'), NUEVO = detalle('2027-01-15T20:00:00.000Z', '2027-01-09');
+  const cargadoEn = (x) => x.idb.kv.get(DETALLE)?.value.generated_at;
+  nuevaNube();
+  const a = navegador({ lleno: true }), b = navegador({ lleno: true });
+  for (const x of [a, b]) { x.idb.kv.set(DETALLE, structuredClone(VIEJO)); await cargar(x); await conectar(); await x.m.guardarEnNube(); pasar(1000); }
+  ok(!!base(a) && !!base(b), 'A y B, unidos, los dos con el detalle viejo');
+  pasar(21 * HORA); await cargar(a);
+  a.idb.kv.set(DETALLE, structuredClone(NUEVO));
+  igual(await ciclo(), 'guardada', 'A carga el nuevo y su copia se guarda sola');
+  const deA = (await enNube()).at(-1)[0];
+  let puts = 0; const hizo = [];
+  for (let dia = 1; dia <= 5; dia++) {
+    pasar(DIA); await cargar(b); agregarOculto(`b día ${dia}`);
+    const c = await contar(ciclo);
+    puts += n(c.red, 'PUT /copias'); hizo.push(c.r);
+  }
+  igual([puts, [...new Set(hizo)]], [0, ['falta-traer']], '🔴 B, con el viejo, cinco días seguidos: 0 PUT');
+  const e = await tira(b.m.guardarEnNube());
+  ok(e?.codigo === 'falta-traer' && /^La copia del .+ trae un detalle por día más nuevo\. Tráela primero y después ya podrás guardar\.$/.test(e.texto), `y con el botón dice qué falta («${e?.texto}»)`);
+  const t = await traer();
+  igual([t.r?.ok, cargadoEn(b)], [true, NUEVO.value.generated_at], '🔴 B trae la copia y queda con el nuevo');
+  ok(ocultos(b.ls.get(`discover_ocultos__${UID}`)).includes('b día 5'), 'sin perder lo suyo');
+  pasar(21 * HORA); await cargar(b); agregarOculto('b después');
+  igual(await ciclo(), 'guardada', 'y B vuelve a guardarse solo');
+  const despues = (await enNube()).filter(([f]) => f >= deA);
+  const conViejo = despues.filter(([, c]) => c.navegador.idb[DETALLE]?.value.generated_at !== NUEVO.value.generated_at).length;
+  igual([despues.length >= 2, conViejo], [true, 0], `🔴 en ninguna copia desde la de A está el viejo (${despues.length} copias)`);
+  // Al revés: la copia tiene el viejo y este navegador el nuevo. La contiene, y guarda el suyo.
+  const copiaVieja = JSON.parse(JSON.stringify((await enNube()).at(-1)[1]));
+  copiaVieja.navegador.idb[DETALLE] = VIEJO;
+  pasar(1000); await ponerEnNube(copiaVieja); pasar(1000);
+  const c = await contar(() => tira(b.m.guardarEnNube()));
+  ok(n(c.red, 'PUT /copias') === 1 && cargadoEn(b) === NUEVO.value.generated_at, 'una copia con uno más viejo no frena ni pisa');
+  ok(!red.some((x) => x.startsWith('AFUERA')), 'nada fuera del Worker y de `/me`');
+  fin();
+}
+decir('· 🔴 el detalle por día nuevo, con dos navegadores (cuenta del owner, en otro proceso)');
+{
+  const r = spawnSync(process.execPath, [fileURLToPath(import.meta.url)], { env: { ...process.env, T164_OWNER: '1' }, encoding: 'utf8', timeout: 120000 });
+  const lineas = (r.stdout || '').split('\n').filter((l) => /^  [✓✗] /.test(l));
+  for (const l of lineas) ok(l.startsWith('  ✓'), l.slice(4));
+  ok(lineas.length >= 8 && /asserts OK/.test(r.stdout || ''), `el proceso terminó (${lineas.length} asserts${r.stderr ? `; ${r.stderr.trim().split('\n').at(-1).slice(0, 200)}` : ''})`);
+}
+
 // ── 1. Lo puro ──────────────────────────────────────────────────────────────────────────────────────────────────────
 decir('· huella, medidas y faltanCosas');
 {
@@ -190,7 +243,10 @@ decir('· huella, medidas y faltanCosas');
   igual([f({ [k1]: 9 }, {}), f({ [k1]: 10 }, {})], [[], [k1]], 'con 9 elementos no se mira; con 10, sí');
   igual(f({ [k2]: 1 }, {}), [k2], 'una fila de clase 2 que pasa de 1 a 0, sí');
   igual([f({ likes: 40 }, { likes: 19 }), f({ likes: 40 }, { likes: 20 }), f(null, m)], [['likes'], [], []], 'los me gusta, y con `antes` en null, nada');
-  ok(P.contiene(null) === false && P.contiene({ rechazo: {}, resumen: { claves: { agregan: [], unen: [] } } }) === false && P.contiene({ resumen: { claves: { agregan: [], unen: [] } } }) === true, 'contiene(): sin plan o con rechazo, nunca');
+  // T164: los planes armados a mano llevan `reemplazan`, como los de verdad.
+  const claves = { agregan: [], unen: [], reemplazan: [] };
+  ok(P.contiene(null) === false && P.contiene({ rechazo: {}, resumen: { claves } }) === false && P.contiene({ resumen: { claves } }) === true, 'contiene(): sin plan o con rechazo, nunca');
+  ok(P.contiene({ resumen: { claves: { ...claves, reemplazan: [{}] } } }) === false, 'T164: con un detalle por día más nuevo en la copia, tampoco');
   const T0 = 1_800_000_000_000;
   igual([P.toca({ alDia: T0 }, T0 + 20 * HORA - 1), P.toca({ alDia: T0 }, T0 + 20 * HORA)], [false, true], 'toca(): a las 20 h');
 }

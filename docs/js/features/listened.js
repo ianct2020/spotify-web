@@ -1,22 +1,22 @@
-import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=400';
-import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=400';
-import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=400';
-import { esEPoAlbum } from '../util/release-size.js?v=400';
-import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=400';
-import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=400';
-import { showToast } from '../ui/toast.js?v=400';
-import { isJunkTrack } from '../util/junk.js?v=400';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=400';
-import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=400';
-import { openAlbumCard } from './album-card.js?v=400';
-import { openLimpiarBiblioteca } from './limpiar-biblioteca.js?v=400';
-import { prefKey, migratePrefKey } from '../storage.js?v=400';
-import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=400';
-import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=400';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=400';
-import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=400';
-import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=400';
-import { tapaParaCelda } from '../util/cover-size.js?v=400';
+import { getAllPlaylistItems, getBestAvailableLikes, addTracksToPlaylist, removeTracksFromPlaylist, getAllUserPlaylists, getCurrentUserId, getSavedAlbums, getAlbumTracks } from '../api.js?v=401';
+import { indiceDelRegistro, estaRegistrado, leerPorEscuchar, marcarEscuchado, cabeceraPorEscuchar, TEXTO_FALLO_POR_ESCUCHAR } from '../util/registro-escuchados.js?v=401';
+import { cargarEtiquetas, getCachedTags } from '../api/lastfm.js?v=401';
+import { esEPoAlbum } from '../util/release-size.js?v=401';
+import { idbGetCached, idbSetCached, idbGetTimestamp } from '../idb.js?v=401';
+import { escapeHtml, confirmModal, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=401';
+import { showToast } from '../ui/toast.js?v=401';
+import { isJunkTrack } from '../util/junk.js?v=401';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=401';
+import { getListenedPlaylist, groupItemsByAlbum, openListenedAlbumsPicker, albumKey, baseName, norm } from './listened-shared.js?v=401';
+import { openAlbumCard } from './album-card.js?v=401';
+import { openLimpiarBiblioteca } from './limpiar-biblioteca.js?v=401';
+import { prefKey, migratePrefKey } from '../storage.js?v=401';
+import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=401';
+import { idsDeBiblioteca, filtrarPorBiblioteca } from '../util/solo-biblioteca.js?v=401';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=401';
+import { indexarLikes, cancionesDeLaObra } from '../util/likes-de-la-obra.js?v=401';
+import { coincide, ordenar, textoCuenta, ORDEN_POR_DEFECTO, coincideTipo, cuentasPorTipo, TIPOS_POR_ESCUCHAR, TIPO_POR_DEFECTO, ROTULOS_TIPO } from '../util/por-escuchar-vista.js?v=401';
+import { tapaParaCelda } from '../util/cover-size.js?v=401';
 
 const SORT_KEY = 'listened_sort_mode';
 const VALID_SORTS = new Set(['recent', 'year-desc', 'year-asc', 'artist-asc', 'likes-desc', 'name-asc']);
@@ -84,7 +84,7 @@ function dismissHistory(key) {
 // Solo lo bajamos si el user logueado es el dueño (Ian): son sus datos personales.
 async function loadHistoryData() {
   if (historyAlbums) return historyAlbums;
-  const { isOwner } = await import('./history-data.js?v=400');
+  const { isOwner } = await import('./history-data.js?v=401');
   if (!(await isOwner())) { historyAlbums = []; return historyAlbums; }
   try {
     const cached = await idbGetCached(HISTORY_CACHE_KEY);

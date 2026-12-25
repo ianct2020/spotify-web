@@ -14,9 +14,9 @@
 // 🔴 `contradice`: nadie escucha un disco antes de que salga. Si el año elegido es posterior al de la
 // primera escucha, se eligió otro disco y el dato no vale.
 
-import { albumKey } from './album-key.js?v=400';
-import { baseDeEdicion, tieneAgregadoDeEdicion } from './edition-suffix.js?v=400';
-import { normalizarNombre } from './mb-pais.js?v=400';
+import { albumKey } from './album-key.js?v=401';
+import { baseDeEdicion, tieneAgregadoDeEdicion } from './edition-suffix.js?v=401';
+import { normalizarNombre } from './mb-pais.js?v=401';
 
 // MusicBrainz escribe ’ y ‐ donde Spotify pone ' y - (tanda 166). Se igualan acá y no en `album-key.js`,
 // `edition-suffix.js` ni `mb-pais.js`: los usan otras vistas y hay claves guardadas con ellos.

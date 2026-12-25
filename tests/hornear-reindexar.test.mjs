@@ -115,5 +115,12 @@ try {
 } catch (e) { ok(false, 'la sección 3 corre', e.stack); }
 finally { rmSync(dir, { recursive: true, force: true }); }
 
+// ── 4. Last.fm sin pagar (T164): el código 33 es de la key y frena todo ─────
+{
+  const c = (status, error) => H.clasificar({ status, datos: { error, message: 'inventado' } });
+  ok(c(403, 33) === 'key', '🔴 403 con código 33: frena el escaneo, no pide uno fallido por cada artista nuevo', String(c(403, 33)));
+  ok(igual([c(403, 10), c(200, 26), c(200, 6), c(200, 29), c(400, 7)], ['key', 'key', 'definitiva', 'reintentar', 'del-artista']), 'los demás códigos, como estaban');
+}
+
 console.log(`\nOK hornear-reindexar: ${pasaron} de ${pasaron + fallaron}`);
 process.exit(fallaron ? 1 : 0);

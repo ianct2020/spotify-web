@@ -17,7 +17,7 @@ import { fmtDiaCorto } from '../util/fecha.js';
 import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js';
 import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js';
 import {
-  NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, toca,
+  NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, soloFaltaElDetalle, toca,
   textoFaltaTraer, textoFaltanCosas, textoSinLeer, textoAtrasada, textoVuelvenMeGusta, lineasDeEstado,
 } from '../util/nube-auto.js';
 
@@ -63,7 +63,7 @@ async function comprobarRegla(s, base, { uid = null, sinRepetir = false } = {}) 
   const nueva = laMasNueva(lista, base);
   if (!nueva) return base;
   if (base && nueva <= base.fecha) return base.vista ? escribirBase(s, { ...base, vista: null }) : base;
-  const falta = () => new ErrorNube('falta-traer', textoFaltaTraer(fechaDe(nueva)));
+  const falta = (plan) => new ErrorNube('falta-traer', textoFaltaTraer(fechaDe(nueva), !!plan && soloFaltaElDetalle(plan)));
   if (sinRepetir && base?.vista === nueva) throw falta();
   let texto;
   try {
@@ -79,7 +79,7 @@ async function comprobarRegla(s, base, { uid = null, sinRepetir = false } = {}) 
   if (plan.rechazo) throw new ErrorNube('ilegible', plan.rechazo.texto);
   if (!contiene(plan)) {
     if (base) escribirBase(s, { ...base, vista: nueva });
-    throw falta();
+    throw falta(plan);
   }
   const copia = JSON.parse(texto);
   return escribirBase(s, {

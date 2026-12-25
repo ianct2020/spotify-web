@@ -28,11 +28,11 @@
 // que mantiene separados American Football LP2/LP3, Crystal Castles I/II y el
 // ÷/=/+ de Ed Sheeran. Lo que cambia es a QUÉ id de Spotify apunta esa clave.
 
-import { spotifyFetch } from '../api.js?v=400';
-import { limpiaParaQuery, normText } from './track-match.js?v=400';
-import { albumKey } from './album-key.js?v=400';
-import { firstArtistName, artistNames, resolveArtistName } from './artist-name.js?v=400';
-import { candidatoTraeVersionDeMas } from './album-version-guard.js?v=400';
+import { spotifyFetch } from '../api.js?v=401';
+import { limpiaParaQuery, normText } from './track-match.js?v=401';
+import { albumKey } from './album-key.js?v=401';
+import { firstArtistName, artistNames, resolveArtistName } from './artist-name.js?v=401';
+import { candidatoTraeVersionDeMas } from './album-version-guard.js?v=401';
 
 // ⚠️ SOLO ÉXITOS. Un fracaso memoizado se lee después como un éxito de que «no
 // hay álbum» y se queda pegado hasta recargar la página: si Spotify estaba

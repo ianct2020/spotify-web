@@ -16,6 +16,8 @@
 //   7. el id de una playlist espejo nunca se pisa;
 //   8. IndexedDB que falla → 0 escrituras en `localStorage`; una cuota de `localStorage` → para y nombra lo que faltó;
 //   9. 0 `fetch` en todo el import;
+//   (T164) el detalle por día del owner, lo único que un import reemplaza: gana el que se cargó después. La regla, lo que se lee
+//      en pantalla (el `cargarCopia` REAL, sacado del fuente) y, en la fuerza bruta, que sea la única excepción al invariante;
 //  10. la lectura estática: `copia-importar.js` no escribe; en el enchufe, UNA `idbSetVarios` y los `setItem` del plan.
 //
 // 🔴 Todo INVENTADO: el repo es público. Corre el `api.js` REAL con `idb.js` y `toast.js` doblados
@@ -29,7 +31,7 @@ import { dirname, join } from 'node:path';
 
 register('./dobles/loader-copia.mjs', pathToFileURL(import.meta.filename));
 
-const raiz = join(dirname(fileURLToPath(import.meta.url)), '..');
+const raiz = process.env.RAIZ_T164 || join(dirname(fileURLToPath(import.meta.url)), '..');   // otra copia, para el rojo
 let pasaron = 0, fallaron = 0;
 function ok(cond, nombre) {
   if (cond) { pasaron++; console.log(`  ✓ ${nombre}`); }
@@ -240,6 +242,70 @@ console.log('· la guarda del owner y el bloque de un amigo');
   ok(pA2.idb.length === 0 && pA2.resumen.claves.noEntran.filter((x) => x.clave.startsWith('local_')).length === 8, 'un amigo con UNA de las ocho ya puesta: no entra ninguna (dos historiales no se mezclan)');
 }
 
+// ── 5 bis. El detalle por día: gana el que se cargó después (T164) ──────────────────────────────────
+console.log('· 🔴 el detalle por día del owner: gana el que se cargó después');
+const KD = `local_${UID}_history_days`;
+const det = (cargado, dias = ['2026-01-02', '2026-10-22'], extra = {}) => ({ value: { version: 1, ...(cargado === undefined ? {} : { generated_at: cargado }), temas: [], ...(dias ? { dias: Object.fromEntries(dias.map((d) => [d, { min: 1 }])) } : {}), ...extra }, storedAt: 1_760_000_000_000, expiry: null });
+const DIAS_NUEVO = ['2027-01-09', '2026-01-02'];   // desordenados: el último es el mayor, no el de más abajo
+{
+  const V = '2026-10-24T20:00:00.000Z', N = '2027-01-15T20:00:00.000Z';
+  const con = (mio, suyo, motivoOwner = 'owner') => plan(copiaDe({ idb: { [KD]: suyo } }), { [KD]: mio }, {}, { motivoOwner });
+  const cl = (p, t) => (p.resumen.claves[t] || []).map((x) => x.clave);
+  const cambia = (mio, suyo, que) => { const p = con(mio, suyo); ok(J(enPlan(p, 'idb', KD)?.[1]) === J(suyo) && J(cl(p, 'reemplazan')) === J([KD]) && !cl(p, 'tuya').length, que); return p; };
+  const queda = (mio, suyo, que, m) => { const p = con(mio, suyo, m); ok(p.idb.length === 0 && !cl(p, 'reemplazan').length, que); return p; };
+  const suyo = { ...det(N, DIAS_NUEVO), storedAt: 1_800_000_000_000, expiry: 1_900_000_000_000 };
+  const p = cambia(det(V), suyo, 'más nuevo en la copia: va el suyo, con su envoltorio tal cual');
+  const r0 = p.resumen.claves.reemplazan?.[0];
+  ok(r0?.copiaHasta === '2027-01-09' && r0?.tuyoHasta === '2026-10-22', `y dice hasta qué día llega cada uno (${r0?.copiaHasta}, ${r0?.tuyoHasta})`);
+  ok(I.resumenEnPalabras(p.resumen).some((l) => l.texto === '1 se cambia por la de la copia, que es más nueva'), 'en palabras: «1 se cambia por la de la copia, que es más nueva»');
+  ok(cl(queda(det(N), det(V), 'más viejo en la copia: queda el tuyo'), 'tuya').includes(KD), 'y se cuenta como «se queda como la tienes»');
+  queda(det(N, ['2026-01-02']), det(V, ['2026-01-02', '2026-05-05', '2026-10-22']), 'aunque el viejo traiga más días');
+  queda(det(V), det(V, DIAS_NUEVO), 'la misma fecha: queda el tuyo');
+  cambia(det(undefined), det(V), 'sin fecha el tuyo: va el de la copia');
+  cambia(det('ayer'), det(V), 'con una fecha ilegible el tuyo: también');
+  queda(det(V), det(undefined, DIAS_NUEVO), 'sin fecha el de la copia: queda el tuyo');
+  queda(det(V), det('mañana', DIAS_NUEVO), 'con una fecha ilegible el de la copia: queda el tuyo');
+  queda(det(undefined), det(undefined, DIAS_NUEVO), 'sin fecha los dos: queda el tuyo');
+  queda(det(V), det(N, null), 'más nuevo pero sin `dias`: queda el tuyo');
+  queda(det(V), det(N, []), 'más nuevo pero sin ningún día: queda el tuyo');
+  const amigo = queda(det(V), det(N, DIAS_NUEVO), 'un amigo: queda el suyo, como hasta ahora', null);
+  ok(cl(amigo, 'noEntran').includes(KD), 'y se nombra entre lo que no entra (dos historiales no se mezclan)');
+  const pf = plan(copiaDe({ idb: { [KD]: det(N) } }), {}, {}, { motivoOwner: 'owner' });
+  ok(J(cl(pf, 'agregan')) === J([KD]) && !cl(pf, 'reemplazan').length, 'si no tienes ninguno, se agrega: no es un reemplazo');
+}
+console.log('· lo que se lee en pantalla: el `cargarCopia` REAL');
+{
+  const dash = fuente('src/js/features/dashboard.js');
+  const cuerpo = (dash.match(/async function cargarCopia\([^\n]*\{\n[\s\S]*?\n}\n/) || [''])[0];
+  const { fmtDia } = await import(pathToFileURL(join(raiz, 'src/js/util/fecha.js')).href);
+  const ver = async (mio, suyo, resultado) => {
+    const p = plan(copiaDe({ idb: { [KD]: suyo } }), { [KD]: mio }, {}, { motivoOwner: 'owner' });
+    const modales = [];
+    const deps = {
+      importarCopiaCompleta: async () => ({ plan: p }), aplicarPlan: async () => ({ ok: true, idb: p.idb.length, ls: 0, resumen: p.resumen, ...resultado }),
+      alertModal: async (t, html) => { modales.push(html); return true; }, infoModal: async () => {}, showToast: () => {}, showProgress: () => {}, hideProgress: () => {},
+      escapeHtml: (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;'), resumenEnPalabras: I.resumenEnPalabras, importEscribio: I.importEscribio,
+      fmtDia, OCULTOS_CUANDO: 'ocultos', location: { reload: () => {} }, console: { warn: () => {} },
+    };
+    await new Function('d', `const { ${Object.keys(deps).join(', ')} } = d;\n${cuerpo}\nreturn cargarCopia;`)(deps)('x');
+    return modales;
+  };
+  const V = det('2026-10-24T20:00:00.000Z'), N = det('2027-01-15T20:00:00.000Z', DIAS_NUEVO);
+  const PROMESA = '<p>Solo se agrega lo que te falta y se unen las listas: no se borra ni se cambia nada de lo que ya tienes.</p>';
+  const FINAL = 'No se ha borrado ni cambiado nada de lo que ya tenías.';
+  let [conf, fin1] = await ver(V, N);
+  ok(conf.includes('<p>Solo se agrega lo que te falta y se unen las listas. Cambia una cosa: el detalle por día de la copia se cargó después que el tuyo y ocupa su lugar (el de la copia llega hasta el 9 ene 2027; el tuyo, hasta el 22 oct 2026).</p>') && !conf.includes('ni se cambia nada'), '🔴 la confirmación dice que cambia, y hasta qué día llega cada uno');
+  ok(fin1.includes('Se ha cambiado el detalle por día por el de la copia.') && !fin1.includes(FINAL), '🔴 y el final también');
+  [conf, fin1] = await ver(N, V);
+  ok(conf.includes(PROMESA) && fin1.includes(`con lo tuyo. ${FINAL}</p>`), 'sin reemplazo, los dos letra por letra como antes');
+  const medias = { ok: false, motivo: 'ls', error: 'cuota', idb: 1, ls: 0, faltaron: ['x'] };
+  ok((await ver(V, N, medias))[1].includes('El detalle por día ya es el de la copia. Lo demás que tenías sigue entero.'), 'a medias y con el detalle ya cambiado: no dice que lo tuyo sigue entero');
+  ok((await ver(N, V, medias))[1].includes('<p>Lo que ya tenías sigue entero.</p>'), 'a medias sin reemplazo, como antes');
+  const T = (await import(pathToFileURL(join(raiz, 'src/js/util/nube-auto.js')).href)).textoFaltaTraer;
+  ok(T('9 ene', true) === 'La copia del 9 ene trae un detalle por día más nuevo. Tráela primero y después ya podrás guardar.', '`textoFaltaTraer`, cuando solo falta el detalle');
+  ok(T('9 ene') === 'La copia del 9 ene tiene cosas que aquí faltan. Tráela primero: no borra nada, y después ya podrás guardar.', 'y si no, letra por letra como antes');
+}
+
 // ── 6. Un archivo editado a mano ─────────────────────────────────────────────────────────────────
 console.log('· un archivo editado: un token, la key de Last.fm y una clave inventada');
 {
@@ -261,6 +327,7 @@ console.log('· 🔴 el invariante, por fuerza bruta');
   const uno = (xs) => xs[Math.floor(azar() * xs.length)];
   const algunos = (xs, p = 0.5) => xs.filter(() => azar() < p);
   const LETRAS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 1, 2];
+  const CARGAS = ['2026-10-01T10:00:00.000Z', '2026-10-24T10:00:00.000Z', '2027-01-15T10:00:00.000Z', 'ayer', undefined];
   const FECHAS = Array.from({ length: 12 }, (_, i) => `2026-0${1 + (i % 9)}-1${i % 10}T00:00:00Z`);
   const roto = () => uno(['{roto', '"texto"', '[1,{}]', 'null', '{"a":1}']);
   const conj = () => (azar() < 0.1 ? roto() : J(algunos(LETRAS).sort(() => azar() - 0.5)));
@@ -280,7 +347,8 @@ console.log('· 🔴 el invariante, por fuerza bruta');
   const IDB = [
     ['discover_disco_base_v1_0aAaAaAaAaAaAaAaAaAaAa', disco], ['discover_disco_base_v1_1bBbBbBbBbBbBbBbBbBbBb', disco],
     ['mapa_area_v1_area-1', () => envolver({ pais: uno(['XX', 'YY']) })], [`generos_artista_v1_${UID}_artista inventado`, () => ({ uid: UID, nombre: 'artista inventado', fuentes: { lastfm: { tags: [{ name: uno(['g1', 'g2']), count: 1 }], fecha: 1 } } })],
-    [`local_${UID}_history_days`, () => envolver({ d: uno([1, 2]) })], [`local_${UID}_history_stats`, () => envolver({ s: uno([1, 2]) })],
+    // T164: con fechas, para que el del archivo sea a veces más nuevo; y a veces sin fecha o sin `dias`.
+    [`local_${UID}_history_days`, () => envolver({ d: uno([1, 2]), generated_at: uno(CARGAS), dias: uno([{ '2026-01-01': {} }, { '2026-01-02': {} }, undefined]) })], [`local_${UID}_history_stats`, () => envolver({ s: uno([1, 2]) })],
     ['mosaico_colores_v1', () => envolver({ datos: Uint8Array.from([uno([1, 2]), 3, 4]) })], ['generos_artista_migrado_v1', () => ({ uid: UID, fecha: 1, entradas: 0 })],
   ];
   function estadoAlAzar(archivo) {
@@ -305,6 +373,10 @@ console.log('· 🔴 el invariante, por fuerza bruta');
     }
     return { idb, ls };
   }
+  const KDIAS = `local_${UID}_history_days`;
+  // La excepción, escrita acá aparte de la app: owner, el del archivo con fecha y con días, y más nuevo que el tuyo (o el tuyo sin fecha).
+  const seReemplaza = (owner, mio, suyo) => owner && !!mio && !!suyo?.value.dias && /^2/.test(suyo.value.generated_at || '')
+    && (!/^2/.test(mio.value.generated_at || '') || suyo.value.generated_at > mio.value.generated_at);
   const NE = 150, NC = 150;
   const estados = Array.from({ length: NE }, () => estadoAlAzar(false));
   const copias = Array.from({ length: NC }, () => { const { idb, ls } = estadoAlAzar(true); return C.serializar(copiaDe({ idb, ls })); });   // como sale del export
@@ -347,6 +419,7 @@ console.log('· 🔴 el invariante, por fuerza bruta');
     }
     return false;   // 'la tuya gana': solo vale igual
   }
+  let reemplazos = 0;
   let casos = 0, conEscritura = 0, uniones = 0, agregados = 0, fallas = [];
   for (const est of estados) {
     for (const texto of copias) {
@@ -363,6 +436,12 @@ console.log('· 🔴 el invariante, por fuerza bruta');
       uniones += p.resumen.claves.unen.length; agregados += p.resumen.claves.agregan.length;
       for (const donde of ['idb', 'ls']) {
         for (const [k, v] of Object.entries(est[donde])) {
+          if (k === KDIAS && seReemplaza(motivoOwner === 'owner', v, copia.navegador.idb[k])) {
+            reemplazos++;
+            if (ser(despues.idb[k]) !== ser(copia.navegador.idb[k])) fallas.push('el detalle más nuevo no reemplazó');
+            if (p.resumen.claves.reemplazan?.map((x) => x.clave).join() !== k) fallas.push('un reemplazo sin decir');
+            continue;
+          }
           if (!contiene(C.entradaDe(donde, k), v, despues[donde][k])) fallas.push(`${donde}:${k}`);
         }
       }
@@ -378,6 +457,7 @@ console.log('· 🔴 el invariante, por fuerza bruta');
   console.log(`    semilla 0x${SEMILLA.toString(16)} · ${NE} estados × ${NC} copias = ${casos.toLocaleString('es-ES')} casos · con escritura ${conEscritura.toLocaleString('es-ES')} · ${agregados.toLocaleString('es-ES')} claves agregadas · ${uniones.toLocaleString('es-ES')} unidas`);
   globalThis.__FUERZA_BRUTA = { semilla: SEMILLA, casos, conEscritura, agregados, uniones };
   ok(casos === NE * NC && uniones > 1000 && agregados > 1000, `la fuerza bruta corrió de verdad (${casos} casos, ${uniones} uniones, ${agregados} agregados)`);
+  ok(reemplazos > 100, `T164: con reemplazos del detalle por día de verdad (${reemplazos})`);
   ok(fallas.length === 0, `🔴 el invariante: toda clave de antes sigue y contiene lo que tenía (fallas: ${fallas.length}${fallas.length ? ' · ' + [...new Set(fallas)].slice(0, 6).join(' · ') : ''})`);
 }
 
@@ -518,7 +598,7 @@ console.log('· lectura estática');
   const trasModal = handler.match(/cancelText: null, variant: '(info|warning)' \}\);\s*location\.reload\(\);/g) || [];
   ok(/cancelText: null, variant: 'info' \}\);\s*location\.reload\(\);\s*\}\s*$/.test(handler) && recargas.length === 2 && trasModal.length === 2, 'la recarga es obligada: cada location.reload (el entero y el a medias), sin condición, después de su modal sin «Cerrar»');
   ok(/data-act="export-todo"[^\n]*\n\s*<button class="dash-cog-item" data-act="import-todo" role="menuitem">Importar todo <span class="dash-cog-hint">cargar una copia<\/span><\/button>/.test(fuente('src/js/features/dashboard.js')), '«Importar todo» con la pista «cargar una copia», debajo de «Exportar todo»');
-  ok(C.LEEME['cómo se vuelve a cargar'] === '⚙ del Dashboard → “Importar todo”. Solo agrega lo que falta y une las listas: nunca borra ni cambia lo que ya tienes.', '_leeme dice cómo se vuelve a cargar');
+  ok(C.LEEME['cómo se vuelve a cargar'] === '⚙ del Dashboard → “Importar todo”. Solo agrega lo que falta y une las listas. Nunca borra lo que ya tienes, y solo cambia una cosa: el detalle por día, si el de la copia se cargó después.', '_leeme dice cómo se vuelve a cargar (T164: y lo único que cambia)');
   ok(C.CENSO.filter((c) => c.entra).every((c) => ['conjunto', 'mapa', 'registro', 'discografia', 'la tuya gana'].includes(c.fusion)) && C.CENSO.filter((c) => !c.entra).every((c) => !c.fusion), 'cada fila que entra tiene su `fusion`; las que no, no');
   ok(C.CENSO.filter((c) => c.fusion === 'registro').every((c) => c.fechaCampo), 'cada registro dice su campo de fecha');
   const topes = fuente('src/js/util/topes-registros.js');

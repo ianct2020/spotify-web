@@ -20,8 +20,8 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=400';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=400';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=401';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=401';
 
 export const COPIA_VERSION = 3;
 export const CENSO_VERSION = '2026-12-24';   // (tanda 162) + lo que sacaste de tu biblioteca
@@ -312,7 +312,7 @@ async function etiquetasDe(idb, ls, uid, ahora) {
 // En castellano de España: es lo que lee quien abra el archivo sin la app.
 export const LEEME = {
   'qué es': 'Copia de seguridad de lo que Fonoteca guarda en tu navegador. Es JSON plano: se puede abrir con cualquier editor de texto. No lleva tu sesión de Spotify (ni el token ni nada que sirva para entrar en tu cuenta).',
-  'cómo se vuelve a cargar': '⚙ del Dashboard → “Importar todo”. Solo agrega lo que falta y une las listas: nunca borra ni cambia lo que ya tienes.',
+  'cómo se vuelve a cargar': '⚙ del Dashboard → “Importar todo”. Solo agrega lo que falta y une las listas. Nunca borra lo que ya tienes, y solo cambia una cosa: el detalle por día, si el de la copia se cargó después.',
   _format: 'Siempre «spotify-tools-data». Los mismos campos del «Exportar JSON» de siempre (versión 2), con _version 3.',
   _exportedAt: 'Cuándo se hizo la copia (UTC).',
   spotifyUserId: 'Tu usuario de Spotify, el de la sesión con la que se hizo la copia.',

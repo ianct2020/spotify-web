@@ -10,16 +10,16 @@
 // el resto: sin esto, un navegador vacío borraría las buenas en cinco días. No hay forma de forzarlo, a propósito. Si la bajada o
 // el plan fallan, tampoco se guarda: nunca «contiene» por descarte.
 
-import { prefKey } from '../storage.js?v=400';
-import { exportarCopiaCompleta, importarCopiaCompleta, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=400';
-import { showToast } from '../ui/toast.js?v=400';
-import { fmtDiaCorto } from '../util/fecha.js?v=400';
-import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=400';
-import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=400';
+import { prefKey } from '../storage.js?v=401';
+import { exportarCopiaCompleta, importarCopiaCompleta, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=401';
+import { showToast } from '../ui/toast.js?v=401';
+import { fmtDiaCorto } from '../util/fecha.js?v=401';
+import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=401';
+import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=401';
 import {
-  NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, toca,
+  NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, soloFaltaElDetalle, toca,
   textoFaltaTraer, textoFaltanCosas, textoSinLeer, textoAtrasada, textoVuelvenMeGusta, lineasDeEstado,
-} from '../util/nube-auto.js?v=400';
+} from '../util/nube-auto.js?v=401';
 
 const cuentaAhora = () => localStorage.getItem('fonoteca_last_user_id');
 const fechaDe = (x) => { const iso = new Date(x).toISOString(); return `${fmtDiaCorto(iso)}, ${horaLocal(iso)}`; };
@@ -63,7 +63,7 @@ async function comprobarRegla(s, base, { uid = null, sinRepetir = false } = {}) 
   const nueva = laMasNueva(lista, base);
   if (!nueva) return base;
   if (base && nueva <= base.fecha) return base.vista ? escribirBase(s, { ...base, vista: null }) : base;
-  const falta = () => new ErrorNube('falta-traer', textoFaltaTraer(fechaDe(nueva)));
+  const falta = (plan) => new ErrorNube('falta-traer', textoFaltaTraer(fechaDe(nueva), !!plan && soloFaltaElDetalle(plan)));
   if (sinRepetir && base?.vista === nueva) throw falta();
   let texto;
   try {
@@ -79,7 +79,7 @@ async function comprobarRegla(s, base, { uid = null, sinRepetir = false } = {}) 
   if (plan.rechazo) throw new ErrorNube('ilegible', plan.rechazo.texto);
   if (!contiene(plan)) {
     if (base) escribirBase(s, { ...base, vista: nueva });
-    throw falta();
+    throw falta(plan);
   }
   const copia = JSON.parse(texto);
   return escribirBase(s, {

@@ -29,13 +29,19 @@
 //     `similarartists` (aunque traiga 0) y el error 6 (no encontrado, con HTTP 200). Un 29, un 5xx,
 //     un 429, un corte de red (o 30 s sin respuesta), los temporales 8/11/16 o un 200 sin
 //     `similarartists` se reintentan con el MISMO artista tras `esperaTrasFallo` del mapa (10, 20,
-//     40, 80 y 80 fijos); 8 seguidos paran el escaneo sin descartar nada. Un 10 o un 26 (la key)
+//     40, 80 y 80 fijos); 8 seguidos paran el escaneo sin descartar nada. Un 10, un 26 o un 33 (la key)
 //     paran todo. Cualquier otro código es del artista: se anota y se sigue.
 //   · Retomable: al arrancar se lee el avance y no se le pide a nadie que ya tenga respuesta
 //     definitiva. El tope (`TOPE`) es de la tanda entera y cuenta TODAS las líneas del avance,
 //     también las de otros métodos que se hayan anotado ahí.
 //
-// REINDEXAR (tanda 95). Sin red. Con cada export nuevo, ANTES de `escanear`: el avance guarda cada
+// 🔴 CON UN EXPORT NUEVO YA NO SE ESCANEA (tanda 164). Desde el 1/12/2026 Last.fm no contesta sin pagar (403, código 33), y los
+// términos de Deezer no dejan guardar sus parecidos. El camino es `reindexar` y `hornear`, sin `escanear`: los artistas nuevos
+// entran igual, porque las respuestas guardadas de los demás ya los nombran (con los 60 de octubre, sin su propia respuesta: 53
+// conectados y 7 sueltos; con ella, 57 y 3). `hornear` pide respuesta del 95 % del universo: con las 2.332 de hoy aguanta 122
+// artistas nuevos. Si hay más, no se baja el mínimo: el mapa queda como está. Subir `TOPE` no sirve de nada.
+//
+// REINDEXAR (tanda 95). Sin red. Con cada export nuevo, ANTES de `hornear`: el avance guarda cada
 // respuesta por `indice` del universo de cuando se escaneó, y con artistas nuevos metidos por minutos
 // los índices quedan corridos. `definitivas()` tira y `escanear` (que salta por índice, no por
 // nombre) le pediría a los artistas equivocados. `reindexar` copia el avance a un archivo NUEVO con
@@ -120,7 +126,7 @@ export function leerAvance(archivo) {
 
 // Qué hacer con una respuesta. `clasificar` de `util/generos-escaneo.js` mira `toptags`; acá es
 // `similarartists`, con las mismas salidas.
-const CODIGOS_KEY = [10, 26];
+const CODIGOS_KEY = [10, 26, 33];   // 33 (T164): Last.fm dejó de contestar sin pagar; es de la key, no del artista
 const CODIGOS_REINTENTAR = [8, 11, 16, 29];
 export function clasificar({ status, datos }) {
   const codigo = datos && typeof datos === 'object' && Number.isFinite(datos.error) ? datos.error : null;

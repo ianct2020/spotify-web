@@ -1,5 +1,26 @@
 # spotify-web — Notas técnicas
 
+## El detalle por día entre navegadores, y el control del export nuevo (tanda 164, v=401)
+
+Todo listo para el export de enero, sin tenerlo. No se horneó nada: los números de la app son los mismos. Los pasos, en `EXPORT-NUEVO.md` del repo privado.
+
+- 🔴 **Al traer o importar una copia, el detalle por día (`local_<uid>_history_days`) es lo único que se REEMPLAZA**, y solo en la cuenta del owner: gana el
+  que se cargó después (`value.generated_at`), en `planDeImport()`. Es la única excepción a «lo que ya tienes no cambia». Hasta v=400 un segundo navegador
+  se quedaba con el viejo, `contiene()` lo daba por bueno y a los cinco días sus copias habían sacado al nuevo de la nube.
+- **Por qué el más nuevo y no el más grande**: sacar artistas excluidos achica el detalle, y ese es el bueno. Sin fecha de un lado, no se reemplaza.
+- `contiene()` exige además que no haya nada por reemplazar: con el viejo no se guarda, y el aviso dice «trae un detalle por día más nuevo».
+- La confirmación dice qué cambia y hasta qué día llega cada uno; el final y el aviso «a medias» también. Un amigo sigue igual que antes.
+- **`verificar-rehorneado.py --export-nuevo`**: con un export más largo, no falta, baja ni cambia nada de lo que ya estaba. `--respaldo` es el export VIEJO
+  horneado con la lista de hoy. Excepciones: `'p'` (pendiente) puede resolverse, los récords pueden cambiar y una tapa que faltaba puede aparecer. Un artista
+  «nuevo» con fecha vieja da rojo: puede ser un excluido renombrado. El modo de siempre suma `history-days-local.json`.
+- 🔴 **El mapa de artistas ya no se escanea**: `reindexar` y `hornear`. El 33 de Last.fm es de la key y frena todo (`CODIGOS_KEY`).
+- **`#similar`**: si Spotify deja de contestar mientras resuelve los temas, para en el primer error y lo dice arriba, como `#rabbit`; antes los pintaba
+  «sin match» y seguía pidiendo. Su búsqueda no es `resolverTemaEnSpotify()`: esa no trae `albumTotal`.
+- **No medido**: el Worker de verdad con dos navegadores, y el export de enero.
+
+Guardas: `nube-auto`, `copia-importar`, `verificar-rehorneado`, `similar-corte`, `hornear-reindexar` y la puerta M del banco `nube` (con `?cuenta=owner`:
+`/data/` contesta 404 y no carga un dato real).
+
 ## Géneros desde MusicBrainz y Rabbit hole sin Last.fm (tanda 168, v=400)
 
 Desde el 1/12/2026 Last.fm no da etiquetas. Los géneros nuevos salen ahora de **MusicBrainz** en `#generos`, `#genre` y «Agrupar por estilo» de `#recs`,
@@ -224,6 +245,7 @@ La copia de «☁️ La copia en la nube (v=391; hecha en la tanda 123)» ahora 
   de la 155). Si algún día corta uno, falla ese guardado, no pisa nada y la app lo dice.
 - **Lo que NO hace**: no sincroniza borrados (lo quitado en un navegador puede volver desde el otro); lo que está en los dos con contenido
   distinto y no se une (preferencias, detalle por día, base de colores) se queda como lo tiene este navegador; no trae sin preguntar.
+  🔴 **Cambió en la tanda 164 (v=401): el detalle por día del owner sí se reemplaza, si el de la copia se cargó después.**
 - ⚠️ Una cuenta sin NINGÚN me gusta se ve igual que una caché sin cargar: si la nube los trae, queda frenada hasta traerlos. Y algo de la
   copia que el import no deja entrar por su forma puede frenar lo automático («faltan cosas»); el botón «Guardar» sigue andando.
 - ⚠️ `carga` es un objeto y no dos `let` a propósito: `cache-solo-exitos` prohíbe asignar un `let` de módulo en un `catch`.

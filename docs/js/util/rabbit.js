@@ -7,9 +7,9 @@
 // 🔴 No es «el top del género»: el parecido de un artista de shoegaze puede ser de otra cosa. Por eso los títulos
 // dicen «Parecidos a tus artistas de…».
 
-import { claveEscritura } from './autocorrect-lastfm.js?v=400';
-import { canonico } from './generos-regla.js?v=400';
-import { juntarRecomendados } from './recs-similares.js?v=400';
+import { claveEscritura } from './autocorrect-lastfm.js?v=401';
+import { canonico } from './generos-regla.js?v=401';
+import { juntarRecomendados } from './recs-similares.js?v=401';
 
 export const GENEROS_A_LA_VISTA = 18;
 export const MIOS_POR_GENERO = 8;

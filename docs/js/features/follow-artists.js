@@ -1,15 +1,15 @@
-import { getBestAvailableLikes, consultarSeguimientoArtistas, seguirArtistas, ARTISTAS_POR_LOTE } from '../api.js?v=400';
-import { idbEntriesByPrefix } from '../idb.js?v=400';
-import { DISCO_BASE_PREFIX } from '../util/disco-base.js?v=400';
-import { artistasDeBases } from '../util/seguir-artistas.js?v=400';
-import { controlesSeleccionArtistasHtml, conectarSeleccionArtistas } from './discover-common.js?v=400';
-import { hasSpotifyScope, loginWithSpotify } from '../auth.js?v=400';
-import { pageHeader, escapeHtml, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=400';
-import { showToast } from '../ui/toast.js?v=400';
+import { getBestAvailableLikes, consultarSeguimientoArtistas, seguirArtistas, ARTISTAS_POR_LOTE } from '../api.js?v=401';
+import { idbEntriesByPrefix } from '../idb.js?v=401';
+import { DISCO_BASE_PREFIX } from '../util/disco-base.js?v=401';
+import { artistasDeBases } from '../util/seguir-artistas.js?v=401';
+import { controlesSeleccionArtistasHtml, conectarSeleccionArtistas } from './discover-common.js?v=401';
+import { hasSpotifyScope, loginWithSpotify } from '../auth.js?v=401';
+import { pageHeader, escapeHtml, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=401';
+import { showToast } from '../ui/toast.js?v=401';
 import {
   artistasOcultos, artistaEstaOculto, alternarArtistaOculto,
   botonMenuArtistaHtml, botonArtistasOcultosHtml, conectarMenuArtista,
-} from './artistas-ocultos.js?v=400';
+} from './artistas-ocultos.js?v=401';
 
 const EXPLICACION = 'Seguir artistas no cambia nada en Fonoteca. «Novedades» y «Sin escuchar» se basan en tus me gusta y en las discografías guardadas, no en a quién sigues. Sirve para que Spotify tenga en cuenta a estos artistas en sus recomendaciones y avisos de música nueva; las notificaciones dependen de tus ajustes en Spotify.';
 let session = null;

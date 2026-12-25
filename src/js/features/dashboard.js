@@ -24,7 +24,7 @@ import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from
 import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js';
 import { TEXTOS_AUTO } from '../util/nube-auto.js';
 import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js';
-import { fmtDiaCorto } from '../util/fecha.js';
+import { fmtDiaCorto, fmtDia } from '../util/fecha.js';
 import { semanaEnHoraLocal } from '../util/hora-local.js';
 
 let charts = [];
@@ -695,7 +695,8 @@ function abrirNube() {
 }
 
 // «Importar todo» (v=334): vuelve a cargar una copia de «Exportar todo» (`util/copia-importar.js`). Solo agrega lo que
-// falta y une las listas; nunca borra ni cambia lo que ya hay. Nada se escribe hasta «Importar», y «Cancelar» no escribe
+// falta y une las listas; nunca borra, y lo único que cambia de lo que ya hay es el detalle por día, si el de la copia se cargó
+// después (T164: la confirmación lo dice). Nada se escribe hasta «Importar», y «Cancelar» no escribe
 // nada. Si escribió algo, aunque sea a medias, la página se recarga (v=335; a medias, desde v=336): ver abajo.
 // Cuándo suben a Spotify los ocultos que trae una copia: la próxima vez que se abre una de las siete vistas que
 // sincronizan su almacén al abrirse (`hiddenStore.ready()` en el camino de su `render()`; comprobadas en la tanda 80:
@@ -744,9 +745,15 @@ async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
   const fecha = plan.meta.exportadoEn ? new Date(plan.meta.exportadoEn).toLocaleString('es-ES', { dateStyle: 'long', timeStyle: 'short' }) : 'sin fecha';
   const clases = (resumen) => `<ul class="import-todo-clases">${resumenEnPalabras(resumen).map(l => `<li><strong>${escapeHtml(l.titulo)}</strong>: ${escapeHtml(l.texto)}.</li>`).join('')}</ul>`;
   const fuera = plan.resumen.claves.noEntran;
+  // T164: el detalle por día es lo único que un import reemplaza. Sin reemplazo, los textos son los de siempre.
+  const [cambia] = plan.resumen.claves.reemplazan;
+  const promesa = !cambia
+    ? 'Solo se agrega lo que te falta y se unen las listas: no se borra ni se cambia nada de lo que ya tienes.'
+    : 'Solo se agrega lo que te falta y se unen las listas. Cambia una cosa: el detalle por día de la copia se cargó después que el tuyo y ocupa su lugar '
+      + `(el de la copia llega hasta el ${fmtDia(cambia.copiaHasta)}; ${cambia.tuyoHasta ? `el tuyo, hasta el ${fmtDia(cambia.tuyoHasta)}` : 'el tuyo no tiene ningún día'}).`;
   const ok = await alertModal('Importar todo', `
     <p>Copia del <strong>${escapeHtml(fecha)}</strong>, del usuario <strong>${escapeHtml(plan.meta.usuario || '')}</strong>.</p>
-    <p>Solo se agrega lo que te falta y se unen las listas: no se borra ni se cambia nada de lo que ya tienes.</p>
+    <p>${escapeHtml(promesa)}</p>
     ${clases(plan.resumen)}${nota ? `<p class="import-todo-nota">${escapeHtml(nota)}</p>` : ''}
     <p class="import-todo-ocultos">${OCULTOS_CUANDO}</p>
     ${fuera.length ? `<details class="import-todo-fuera"><summary>Lo que no entra (${fuera.length.toLocaleString('es-ES')})</summary><ul>${fuera.map(f => `<li><code>${escapeHtml(f.clave)}</code>: ${escapeHtml(f.motivo)}</li>`).join('')}</ul></details>` : ''}
@@ -775,7 +782,7 @@ async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
       ${faltaron.length
         ? `<p>Faltan ${n(faltaron.length)} de localStorage (${causa}): ${faltaron.map(escapeHtml).join(', ')}.</p>`
         : `<p>No se ha llegado a escribir en localStorage (${causa}).</p>`}
-      <p>Lo que ya tenías sigue entero.</p>
+      <p>${cambia && r.idb ? 'El detalle por día ya es el de la copia. Lo demás que tenías sigue entero.' : 'Lo que ya tenías sigue entero.'}</p>
       <p>La página se recarga ahora para que todas las vistas vean lo que sí se ha escrito. Puedes volver a importar la misma copia después: lo que ya entró no se duplica.</p>
     `, { confirmText: 'Recargar ahora', cancelText: null, variant: 'warning' });
     location.reload();
@@ -800,7 +807,7 @@ async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
   // Escape, clic afuera, un cambio de ruta), recarga. Las OTRAS pestañas ya
   // recibieron el aviso de `aplicarPlan` (`util/canal-copia.js`).
   await alertModal('Copia importada', `
-    <p>Hecho: ${s.agregan.length.toLocaleString('es-ES')} ${s.agregan.length === 1 ? 'clave agregada' : 'claves agregadas'} y ${s.unen.length.toLocaleString('es-ES')} ${s.unen.length === 1 ? 'unida' : 'unidas'} con lo tuyo. No se ha borrado ni cambiado nada de lo que ya tenías.</p>
+    <p>Hecho: ${s.agregan.length.toLocaleString('es-ES')} ${s.agregan.length === 1 ? 'clave agregada' : 'claves agregadas'} y ${s.unen.length.toLocaleString('es-ES')} ${s.unen.length === 1 ? 'unida' : 'unidas'} con lo tuyo. ${s.reemplazan.length ? 'Se ha cambiado el detalle por día por el de la copia.' : 'No se ha borrado ni cambiado nada de lo que ya tenías.'}</p>
     ${clases(r.resumen)}${aviso ? `<p class="import-todo-nota">${escapeHtml(aviso)}</p>` : ''}
     <p>La página se recarga ahora para que todas las vistas lo vean: hasta entonces, algunas siguen con lo de antes en memoria, y si cambias algo en ellas podrían no contar lo importado.</p>
   `, { confirmText: 'Recargar ahora', cancelText: null, variant: 'info' });

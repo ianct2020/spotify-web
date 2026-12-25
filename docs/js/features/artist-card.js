@@ -2,26 +2,26 @@
 // primer/último año, top tracks del artista, hover-play, y plays actuales
 // vía Stats.fm si aplica. Se abre desde cualquier feature con openArtistCard({ name }).
 
-import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=400';
-import { escapeHtml } from '../ui/components.js?v=400';
-import { getPreview } from '../api/preview-providers.js?v=400';
-import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=400';
-import { iconoPlay, iconoPausa } from '../ui/icons.js?v=400';
-import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=400';
-import { openTrackCard } from './track-card.js?v=400';
-import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=400';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=400';
-import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=400';
-import { coverUrl } from '../util/cover-size.js?v=400';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=400';
-import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=400';
-import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=400';
-import { horarioDeArtista } from '../util/horario-artista.js?v=400';
-import { albumsDeArtista } from '../util/artist-albums.js?v=400';
-import { openAlbumCard } from './album-card.js?v=400';
-import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=400';
-import { sinTildes } from '../util/texto.js?v=400';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=400';
+import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=401';
+import { escapeHtml } from '../ui/components.js?v=401';
+import { getPreview } from '../api/preview-providers.js?v=401';
+import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=401';
+import { iconoPlay, iconoPausa } from '../ui/icons.js?v=401';
+import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=401';
+import { openTrackCard } from './track-card.js?v=401';
+import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=401';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=401';
+import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=401';
+import { coverUrl } from '../util/cover-size.js?v=401';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=401';
+import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=401';
+import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=401';
+import { horarioDeArtista } from '../util/horario-artista.js?v=401';
+import { albumsDeArtista } from '../util/artist-albums.js?v=401';
+import { openAlbumCard } from './album-card.js?v=401';
+import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=401';
+import { sinTildes } from '../util/texto.js?v=401';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=401';
 
 // Cache de imágenes de artistas resueltas por Spotify search. TTL 30 días.
 // Se persiste el hit y la falta (null) para no reintentar contra tracks
