@@ -17,21 +17,21 @@
 //
 // 🔴 TODA escritura de la base conserva `foto` y `quitados` (lo hace `escribirBase()`): si se pierden, lo quitado vuelve.
 
-import { prefKey } from '../storage.js?v=405';
-import { exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=405';
-import { idbGet, idbSet, idbAllKeys } from '../idb.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { mostrarAvisoDeCopia, DE_LA_NUBE } from '../ui/aviso-copia.js?v=405';
-import { unirLoDeLaCopia } from '../util/hidden-sync.js?v=405';
-import { importEscribio } from '../util/copia-importar.js?v=405';
-import { PREFIJO_TESTIGO, NO_ENTRA, esFoto, foto, unirFotos, nuevosQuitados, fotoParaGuardar, sinLoQuitado, tienePropio } from '../util/nube-sombra.js?v=405';
-import { fmtDiaCorto } from '../util/fecha.js?v=405';
-import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=405';
-import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=405';
+import { prefKey } from '../storage.js?v=406';
+import { exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=406';
+import { idbGet, idbSet, idbAllKeys } from '../idb.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { mostrarAvisoDeCopia, DE_LA_NUBE } from '../ui/aviso-copia.js?v=406';
+import { unirLoDeLaCopia } from '../util/hidden-sync.js?v=406';
+import { importEscribio } from '../util/copia-importar.js?v=406';
+import { PREFIJO_TESTIGO, NO_ENTRA, esFoto, foto, unirFotos, nuevosQuitados, fotoParaGuardar, sinLoQuitado, tienePropio } from '../util/nube-sombra.js?v=406';
+import { fmtDiaCorto } from '../util/fecha.js?v=406';
+import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=406';
+import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=406';
 import {
   NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, soloFaltaElDetalle, toca, trajoAlgoQueSeVe,
   textoFaltaTraer, textoFaltanCosas, textoSinLeer, textoAtrasada, textoVuelvenMeGusta, textoVuelveLoQuitado, textoNoEntro, lineasDeEstado,
-} from '../util/nube-auto.js?v=405';
+} from '../util/nube-auto.js?v=406';
 
 const cuentaAhora = () => localStorage.getItem('fonoteca_last_user_id');
 const fechaDe = (x) => { const iso = new Date(x).toISOString(); return `${fmtDiaCorto(iso)}, ${horaLocal(iso)}`; };
@@ -189,7 +189,7 @@ async function traerSola(s, { entera, plan, quitadosAhora }) {
 }
 
 // El mosaico guarda su base ENTERA desde la memoria mientras la arma: traer en ese rato se perdería. Se deja para la próxima carga.
-const construyendoColores = async () => (await import('../features/mosaico-colores.js?v=405')).construyendo();
+const construyendoColores = async () => (await import('../features/mosaico-colores.js?v=406')).construyendo();
 const masTarde = () => new ErrorNube('mas-tarde', TEXTOS_AUTO.OCUPADO);
 const otraCuenta = () => new ErrorNube('otra-cuenta', TEXTOS_AUTO.OTRA_CUENTA);
 
@@ -280,8 +280,8 @@ async function vuelta(uid, ahora) {
 }
 
 // El token propio dura 30 días y se renueva solo cuando le quedan menos de 7. La base ya garantiza que la dirección es la
-// guardada. ⚠️ Solo con la sesión de Spotify vigente: renovarla puede fallar por la red, y `getValidToken()` entonces cierra la
-// sesión y recarga la página; algo de fondo no puede hacer eso. Si no está vigente, se deja para otra vuelta.
+// guardada. ⚠️ Solo con la sesión de Spotify vigente: si Spotify la da por caducada al renovarla, `getValidToken()` borra los
+// tokens y recarga la página; algo de fondo no puede hacer eso. (T172: un fallo pasajero ya no lo hace.) Si no está vigente, otra vuelta.
 async function tokenListo(s, ahora) {
   const { conexion } = leerConexion();
   if (conexion && Date.parse(conexion.vence) - ahora >= RENOVAR_MS) return true;

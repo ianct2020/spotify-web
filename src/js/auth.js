@@ -1,5 +1,6 @@
 import { prefKey } from './storage.js';
 import { NUBE_TOKEN_KEY } from './util/nube.js';
+import { empezarSesion, olvidarSesion } from './util/sesion-confirmada.js';
 
 const AUTH = {
   CLIENT_ID: '0c8c92ad128e4b89be7097c6b8082797',
@@ -111,6 +112,7 @@ async function handleCallback() {
   }
 
   const data = await response.json();
+  empezarSesion();   // (T172) 🔴 antes de los tokens: lo confirmado con la entrada anterior ya no vale
   saveTokens(data);
   localStorage.removeItem(AUTH.VERIFIER_KEY);
   return data;
@@ -118,34 +120,96 @@ async function handleCallback() {
 
 let _refreshPromise = null;
 
-async function refreshAccessToken() {
+// ── Renovar la sesión (T172) ────────────────────────────────────────────────
+//
+// El permiso vence cada hora. Hasta v=405 cualquier fallo al renovar (la red cortada, un 503) borraba los tokens y mandaba al
+// login. 🔴 Sesión muerta es SOLO: Spotify contesta `invalid_grant`, o no hay refresh token guardado (`e.sesionMuerta`). Todo lo
+// demás es pasajero (`e.pasajero`, con `e.causa`: 'red' | 'tope' | 'servidor' | 'limite'): los tokens se quedan.
+const TOPE_RENOVAR_MS = 10000;
+const ESPERAS_RENOVAR_MS = [1000, 3000];
+const VUELTAS_RENOVAR = 2;
+const TEXTO_SIN_RENOVAR = 'No se ha podido renovar la sesión con Spotify. Revisa tu conexión y vuelve a intentarlo.';
+
+function errorSesionMuerta(motivo) {
+  const e = new Error(`La sesión con Spotify ha caducado (${motivo}).`);
+  e.sesionMuerta = true;
+  return e;
+}
+
+const errorSinRenovar = (causa) => Object.assign(new Error(TEXTO_SIN_RENOVAR), { pasajero: true, causa });
+
+const tokenVigente = () => Date.now() < parseInt(localStorage.getItem(AUTH.EXPIRY_KEY) || '0');
+
+/** El pedido, con su tope y hasta dos reintentos. Un tope vencido y un 4xx que no es 429 no se reintentan. */
+async function pedirRenovacion(refreshToken) {
+  for (let intento = 0; ; intento++) {
+    let causa, crudo, reintentable = true;
+    const tope = AbortSignal.timeout(TOPE_RENOVAR_MS);   // cubre también el cuerpo
+    try {
+      const r = await fetch('https://accounts.spotify.com/api/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          client_id: AUTH.CLIENT_ID,
+          grant_type: 'refresh_token',
+          refresh_token: refreshToken,
+        }),
+        signal: tope,
+      });
+      const texto = await r.text();
+      let data = null;
+      try { data = JSON.parse(texto); } catch { /* no es JSON: cae abajo, como respuesta sin token */ }
+      if (r.ok && data?.access_token) return data;
+      crudo = `${r.status} ${texto.slice(0, 100)}`;
+      if (!r.ok && data?.error === 'invalid_grant') {
+        console.warn('[sesión] Spotify da la sesión por caducada:', crudo);
+        throw errorSesionMuerta('invalid_grant');
+      }
+      causa = r.status === 429 ? 'limite' : 'servidor';
+      reintentable = r.ok || r.status === 429 || r.status >= 500;
+    } catch (e) {
+      if (e.sesionMuerta) throw e;
+      causa = tope.aborted ? 'tope' : 'red';
+      crudo = e.message;
+      reintentable = !tope.aborted;
+    }
+    console.warn(`[sesión] no se pudo renovar (intento ${intento + 1}):`, crudo);
+    if (!reintentable || intento >= ESPERAS_RENOVAR_MS.length) throw errorSinRenovar(causa);
+    await new Promise((r) => setTimeout(r, ESPERAS_RENOVAR_MS[intento]));
+  }
+}
+
+/** Con el candado en la mano. `viejo`: el token que ya no sirve; si hay otro vigente, lo dejó otra pestaña y se usa ese. */
+async function renovarConCandado(viejo) {
+  for (let vuelta = 0; vuelta <= VUELTAS_RENOVAR; vuelta++) {
+    const guardado = localStorage.getItem(AUTH.TOKEN_KEY);
+    if (guardado && guardado !== viejo && tokenVigente()) return { access_token: guardado };
+    const refreshToken = localStorage.getItem(AUTH.REFRESH_KEY);
+    if (!refreshToken) throw errorSesionMuerta('no hay refresh token');
+    let data = null, muerta = null;
+    try { data = await pedirRenovacion(refreshToken); } catch (e) { if (!e.sesionMuerta) throw e; muerta = e; }
+    // 🔴 Antes de guardar (o de dar la sesión por muerta): ¿sigue siendo la misma? Si en el medio cerraron sesión en otra
+    // pestaña, no se la revive; si entraron de nuevo o la renovó otra, se vuelve a empezar con la de ahora.
+    const ahora = localStorage.getItem(AUTH.REFRESH_KEY);
+    if (ahora === refreshToken) {
+      if (muerta) throw muerta;
+      saveTokens(data);
+      return data;
+    }
+    if (!ahora) throw errorSesionMuerta('se cerró la sesión en otra pestaña');
+  }
+  throw errorSinRenovar('servidor');
+}
+
+/** `rechazado`: el token al que Spotify le contestó 401. Sin él, el guardado. */
+async function refreshAccessToken(rechazado) {
   if (_refreshPromise) return _refreshPromise;
 
-  _refreshPromise = (async () => {
-    const refreshToken = localStorage.getItem(AUTH.REFRESH_KEY);
-    if (!refreshToken) {
-      throw new Error('No refresh token available');
-    }
-
-    const response = await fetch('https://accounts.spotify.com/api/token', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: new URLSearchParams({
-        client_id: AUTH.CLIENT_ID,
-        grant_type: 'refresh_token',
-        refresh_token: refreshToken,
-      }),
-    });
-
-    if (!response.ok) {
-      const text = await response.text().catch(() => '');
-      throw new Error(`Token refresh failed: ${response.status} ${text.slice(0, 100)}`);
-    }
-
-    const data = await response.json();
-    saveTokens(data);
-    return data;
-  })();
+  const viejo = rechazado || localStorage.getItem(AUTH.TOKEN_KEY);
+  const tarea = () => renovarConCandado(viejo);
+  // Un pedido entre todas las pestañas. Sin `navigator.locks`, cada una pide el suyo, como hasta v=405.
+  const candado = globalThis.navigator?.locks;
+  _refreshPromise = candado?.request ? candado.request('fonoteca-sesion', tarea) : tarea();
 
   try {
     return await _refreshPromise;
@@ -165,12 +229,13 @@ function saveTokens(data) {
 }
 
 async function getValidToken() {
-  const expiry = parseInt(localStorage.getItem(AUTH.EXPIRY_KEY) || '0');
-  if (Date.now() >= expiry) {
+  if (!tokenVigente()) {
     try {
       await refreshAccessToken();
     } catch (e) {
+      if (!e.sesionMuerta) throw e;   // (T172) pasajero: no se borra nada
       console.warn('Refresh failed, forcing re-login:', e.message);
+      olvidarSesion();
       localStorage.removeItem(AUTH.TOKEN_KEY);
       localStorage.removeItem(AUTH.REFRESH_KEY);
       localStorage.removeItem(AUTH.EXPIRY_KEY);
@@ -193,6 +258,7 @@ function hasSpotifyScope(scope) {
 /** Lo que borra «Cerrar sesión», sin recargar: lo comparten `logout()` y `entrarConOtraCuenta()` (T171). */
 function borrarSesion() {
   localStorage.removeItem('sp_granted_scopes');
+  olvidarSesion();   // (T172)
   localStorage.removeItem(AUTH.TOKEN_KEY);
   localStorage.removeItem(AUTH.REFRESH_KEY);
   localStorage.removeItem(AUTH.EXPIRY_KEY);

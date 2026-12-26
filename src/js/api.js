@@ -13,6 +13,7 @@ import { MARCA_DESDE_COPIA, leerMarca, marcaTrasImport } from './util/ocultos-de
 import { avisarCopiaImportada } from './util/canal-copia.js';
 import { BORRADOS_LOG_MAX } from './util/topes-registros.js';
 import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './util/likes-de-otro.js';
+import { sesionActual, confirmarIdentidad, identidadConfirmada } from './util/sesion-confirmada.js';
 
 const BASE = 'https://api.spotify.com/v1';
 const MIN_RETRY_WAIT = 5000;
@@ -25,6 +26,13 @@ const MIN_RETRY_WAIT = 5000;
 // ráfagas cortas de Spotify y por debajo de donde uno da la app por muerta.
 const MAX_RETRY_WAIT = 60000;
 const DEFAULT_MAX_RETRIES = 5;
+// (T172) Tope de cada GET, cuerpo incluido; vencido, UN reintento. Es una elección: los pedidos medidos andan por 0,5 a 1,2 s.
+// 🔴 Solo GET: cortar un POST, PUT o DELETE puede repetirlo o dar por fallado uno que se hizo.
+const TOPE_GET_MS = 20000;
+const TEXTO_NO_CONTESTA = 'Spotify no contesta. Vuelve a intentarlo en un rato.';
+// Un fallo que se arregla solo. Lo que no lleva `pasajero` (401, 403, sesión caducada) nunca se tapa con lo guardado.
+const errorPasajero = (causa, texto) => Object.assign(new Error(texto), { pasajero: true, causa });
+const SIN_LEER_CUERPO = [204, 401, 429, 500, 502, 503, 504];   // los que `spotifyFetch` resuelve por el estado
 // NO cambiar este nombre para forzar recargas. Se probó en v=127 ponerle _v2
 // (para que la caché vieja, guardada con un slimTrack sin album_type, dejara de
 // usarse) y el resultado fue que getBestAvailableLikes devolvía source:"empty":
@@ -89,6 +97,7 @@ async function spotifyFetch(endpoint, options = {}) {
 
   let rateLimitRetries = 0;
   let networkRetries = 0;
+  let topesVencidos = 0;
 
   for (let attempt = 0; attempt <= maxRetries; attempt++) {
     const token = await getValidToken();
@@ -102,16 +111,27 @@ async function spotifyFetch(endpoint, options = {}) {
     }
 
     let response;
+    let textoGet = null;
+    const tope = method === 'GET' ? AbortSignal.timeout(TOPE_GET_MS) : null;
+    const signal = tope && options.signal ? AbortSignal.any([options.signal, tope]) : (tope || options.signal);
     try {
-      response = await fetch(url, { ...options, headers });
+      response = await fetch(url, { ...options, headers, ...(signal ? { signal } : {}) });
       // Volvió una respuesta, o sea que salió a la red: gastó cuota (un 429 también).
       if (cuota) contadorCuota.peticion(cuota, response.status);
+      // El cuerpo de un GET se lee acá, adentro del tope.
+      if (tope && !SIN_LEER_CUERPO.includes(response.status)) textoGet = await response.text();
     } catch (netErr) {
+      if (tope?.aborted && !options.signal?.aborted) {   // el aborto del llamador sigue el camino de siempre
+        topesVencidos++;
+        console.warn(`${endpoint}: ${netErr.message} (${topesVencidos})`);
+        if (topesVencidos > 1 || attempt >= maxRetries) throw errorPasajero('tope', TEXTO_NO_CONTESTA);
+        continue;
+      }
       // Error de red sin respuesta HTTP: "Failed to fetch", conexión cortada,
       // rate-limit enmascarado como CORS, etc. Reintentamos con backoff.
       networkRetries++;
       if (networkRetries > maxRetries) {
-        throw new Error(`No se pudo conectar con Spotify (${netErr.message}). Revisa tu conexión y vuelve a intentarlo.`);
+        throw errorPasajero('red', `No se pudo conectar con Spotify (${netErr.message}). Revisa tu conexión y vuelve a intentarlo.`);
       }
       const wait = Math.min(4000, 800 * networkRetries);
       console.warn(`fetch de red falló en ${endpoint} (${netErr.message}), reintento ${networkRetries}/${maxRetries} en ${(wait / 1000).toFixed(1)}s`);
@@ -122,7 +142,8 @@ async function spotifyFetch(endpoint, options = {}) {
     if (response.status === 401) {
       if (attempt < 2) {
         console.warn(`401 on ${endpoint}, forcing token refresh`);
-        await refreshAccessToken();
+        // (T172) `con401`: Spotify rechazó el token. Que después falle la renovación no lo vuelve un simple corte para la identidad.
+        try { await refreshAccessToken(token); } catch (e) { e.con401 = true; throw e; }
         continue;
       }
       throw new Error('No se pudo autenticar después de refrescar el token');
@@ -154,6 +175,8 @@ async function spotifyFetch(endpoint, options = {}) {
           ? 'Spotify ha cortado por exceso de peticiones (429).'
           : `Rate limited después de ${max429} reintentos. Espera unos minutos y recarga.`);
         err.status = 429;
+        err.pasajero = true;   // (T172)
+        err.causa = 'limite';
         throw err;
       }
       // ⚠️ `Retry-After` NO es legible desde el navegador: Spotify no lo incluye
@@ -181,7 +204,7 @@ async function spotifyFetch(endpoint, options = {}) {
     if ([500, 502, 503, 504].includes(response.status)) {
       networkRetries++;
       if (networkRetries > maxRetries) {
-        throw new Error(`Spotify ${response.status}: el servicio no responde después de ${maxRetries} reintentos. Prueba de nuevo en un rato.`);
+        throw errorPasajero('servidor', `Spotify ${response.status}: el servicio no responde después de ${maxRetries} reintentos. Prueba de nuevo en un rato.`);
       }
       const wait = Math.min(8000, 500 * Math.pow(2, networkRetries - 1));
       console.warn(`Spotify ${response.status} en ${endpoint}, backoff ${(wait / 1000).toFixed(1)}s (retry ${networkRetries}/${maxRetries})`);
@@ -193,7 +216,7 @@ async function spotifyFetch(endpoint, options = {}) {
       return null;
     }
 
-    const text = await response.text();
+    const text = textoGet ?? await response.text();
 
     if (!response.ok) {
       let msg;
@@ -1403,17 +1426,35 @@ async function getUserProfile() {
 
 let _cachedUserId = null;
 let _userIdEnVuelo = null;
+// (T172) La app abrió sin `/me`: con la identidad confirmada no se vuelve a preguntar en cada vista (cada una esperaría los
+// reintentos enteros). La pone y la saca `app.js`.
+let _arranqueDegradado = false;
+function marcarArranqueDegradado(si) { _arranqueDegradado = si; }
 const LAST_USER_KEY = 'fonoteca_last_user_id';
 // (v=345) La promesa del `/me` + la revisión va guardada: dos llamadas a la vez con el memo frío piden UN `/me`, no dos
 // (lo vio la tanda 90). Un fracaso no se memoiza: si el `/me` falla, la promesa se suelta y la llamada siguiente vuelve
 // a pedir. `_cachedUserId` se escribe DESPUÉS de la revisión: quien recibe el id ya encuentra la marca puesta (o la
 // caché borrada). Sigue tirando SOLO cuando falla el `/me`, como siempre.
+// (T172) Si `/me` falla por algo PASAJERO y esta misma sesión ya estaba confirmada, devuelve ese id sin memoizarlo. 🔴 Con 401,
+// 403 o la sesión caducada tira: es alguien sin permiso. De acá sale lo que responde el candado del historial.
 async function getCurrentUserId() {
   if (_cachedUserId) return _cachedUserId;
+  if (_arranqueDegradado) {
+    const id = identidadConfirmada();
+    if (id) return id;
+  }
   if (!_userIdEnVuelo) {
     _userIdEnVuelo = (async () => {
-      const me = await spotifyFetch('/me');
+      const sesion = sesionActual();
+      let me;
+      try { me = await spotifyFetch('/me'); } catch (e) {
+        const id = e?.pasajero && !e.con401 ? identidadConfirmada() : null;
+        if (!id) throw e;
+        console.warn('[identidad] /me no contesta; sigo con la ya confirmada en esta sesión:', e.message);
+        return id;
+      }
       await revisarCambioDeUsuario(me.id);
+      confirmarIdentidad(me.id, sesion);
       _cachedUserId = me.id;
       return _cachedUserId;
     })().finally(() => { _userIdEnVuelo = null; });
@@ -2279,6 +2320,7 @@ export {
   getMyTop,
   getUserProfile,
   getCurrentUserId,
+  marcarArranqueDegradado,
   revisarCambioDeUsuario,
   addTracksToPlaylist,
   removeTracksFromPlaylist,

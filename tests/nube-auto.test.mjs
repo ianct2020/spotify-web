@@ -50,13 +50,16 @@ if (!COMO_OWNER && !process.env.T170_SIM) {
   const base = (p) => execFileSync('git', ['-C', REPO, 'show', `92a58a7:${p}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
   // T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. Se fija por su sha256;
   // hasta v=402 era el de 92a58a7.
-  ok(createHash('sha256').update(fuente('src/js/api.js')).digest('hex') === '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad', 'src/js/api.js, el sha256 de T169');
+  // T172 (v=406): api.js suma el tope de 20 s de cada GET, la marca `pasajero` en sus errores y la identidad ya confirmada en `getCurrentUserId()`.
+  ok(createHash('sha256').update(fuente('src/js/api.js')).digest('hex') === 'ab771f599b7b417e78b46c997414df3fbbf00fc0582c9f9c757d56fec5f9fdea', 'src/js/api.js, el sha256 de T172');
   for (const p of ['worker/index.js', 'worker/LEEME.md']) ok(fuente(p) === base(p), `${p}, byte a byte como en 92a58a7`);
   const C = await import(u('src/js/util/copia-completa.js'));
   const fila = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_base_v1');
   ok(fila.length === 1 && fila[0].donde === 'ls' && fila[0].clase === 4 && fila[0].entra === false && fila[0].porUsuario === 'pref', 'la base está en el CENSO, clase 4, por usuario, y no entra');
   const app = fuente('src/js/app.js');
-  ok((app.match(/showApp\(profile\);\s*arrancarNube\(profile\.id\);/g) || []).length === 2 && (app.match(/arrancarNube\(/g) || []).length === 3, 'app.js arranca el ciclo en los dos caminos con `/me` contestado');
+  // T172 (v=406): suma un tercero, cuando Spotify vuelve después de abrir en modo degradado. Hasta v=405 esa carga no guardaba nunca.
+  ok((app.match(/showApp\(profile\);\s*arrancarNube\(profile\.id\);/g) || []).length === 2 && (app.match(/arrancarNube\(/g) || []).length === 4, 'app.js arranca el ciclo en los dos caminos con `/me` contestado');
+  ok(/mostrarBannerDegradado\(causa, async \(profile, entrada\) => \{[\s\S]{0,900}confirmarIdentidad\(profile\.id, entrada\);[\s\S]{0,600}arrancarNube\(profile\.id\);/.test(app), 'y al volver Spotify, con la identidad ya confirmada');
   ok(/showApp\(deEmergencia\);(?![\s\S]{0,700}arrancarNube)/.test(app.slice(0, app.indexOf('return;', app.indexOf('showApp(deEmergencia)')))) && !/^import[^\n]*nube-auto/m.test(app), 'el modo degradado no lo arranca, y el módulo se carga recién ahí (`import()`)');
   const todos = ['features/calendario.js', 'features/lluvia.js', 'features/import-history.js'].map((f) => fuente(`src/js/${f}`));
   ok(!todos.some((t) => /nunca sale de tu ordenador|no viaja a ninguna parte/.test(t)), 'ningún texto dice que el detalle por día no sale del navegador');

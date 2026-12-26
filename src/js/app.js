@@ -1,5 +1,5 @@
 import { isLoggedIn, loginWithSpotify, entrarConOtraCuenta, logout } from './auth.js';
-import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js';
+import { spotifyFetch, onRateLimit, revisarCambioDeUsuario, marcarArranqueDegradado } from './api.js';
 import { getValidToken } from './auth.js';
 import { cacheClearAll } from './storage.js';
 import { idbClearAll } from './idb.js';
@@ -11,6 +11,7 @@ import { installCrashGuard } from './ui/crash-guard.js';
 import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js';
 import { getStack } from './ui/modal-stack.js';
 import { installBackToTop } from './ui/back-to-top.js';
+import { sesionActual, confirmarIdentidad, identidadConfirmada } from './util/sesion-confirmada.js';
 import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js';
 import { escucharAvisoDeCopia } from './ui/aviso-copia.js';
 
@@ -185,24 +186,34 @@ function segundosDeEspera(res) {
 // tiene sentido hacer esperar cinco minutos.
 const BACKOFF_SEGUNDOS = [30, 60, 120, 240, 300];
 
-function mostrarBannerDegradado(onRecuperado) {
+// (T172) Por qué no se pudo preguntar quién eres: 'limite' (429) | 'servidor' (5xx) | 'tope' | 'red'.
+const FRASE_DEL_CORTE = {
+  limite: 'Spotify está limitando las peticiones.',
+  servidor: 'Spotify no contesta.',
+  tope: 'Spotify no contesta.',
+  red: 'No hay conexión.',
+};
+function textoDeLaFranja(causa) {
+  return `<strong>${FRASE_DEL_CORTE[causa] || FRASE_DEL_CORTE.servidor}</strong> La app funciona con lo que tenías guardado.`
+    + (identidadConfirmada() ? '' : ' Tu historial queda oculto hasta poder comprobar quién eres.');
+}
+
+function mostrarBannerDegradado(causa, onRecuperado) {
   document.getElementById('banner-degradado')?.remove();
   const banner = document.createElement('div');
   banner.id = 'banner-degradado';
   banner.className = 'banner-degradado';
   banner.innerHTML = `
     <span class="banner-degradado-punto" aria-hidden="true"></span>
-    <span class="banner-degradado-texto">
-      <strong>Modo degradado:</strong> Spotify está limitando las consultas de tu
-      biblioteca (429). La app funciona con lo que tenía guardado; lo que pida
-      datos nuevos de tus me gusta puede fallar.
-    </span>
+    <span class="banner-degradado-texto" id="banner-degradado-causa">${textoDeLaFranja(causa)}</span>
     <span class="banner-degradado-estado" id="banner-degradado-estado"></span>
     <button class="btn btn-secondary btn-sm" id="banner-degradado-btn" type="button">Reintentar ahora</button>
   `;
   document.body.appendChild(banner);
   document.body.classList.add('con-banner-degradado');
 
+  const causaEl = banner.querySelector('#banner-degradado-causa');
+  const decirCausa = (c) => { causa = c; causaEl.innerHTML = textoDeLaFranja(c); };
   const estadoEl = banner.querySelector('#banner-degradado-estado');
   const btn = banner.querySelector('#banner-degradado-btn');
   let intento = 0;
@@ -212,32 +223,45 @@ function mostrarBannerDegradado(onRecuperado) {
 
   const formato = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`);
 
-  const quitar = (profile) => {
+  const quitar = () => {
     clearTimeout(timer);
+    window.removeEventListener('online', alVolverLaRed);
     banner.remove();
     document.body.classList.remove('con-banner-degradado');
-    onRecuperado(profile);
   };
 
   const probar = async () => {
     if (probando) return;
     probando = true;
     btn.disabled = true;
+    clearTimeout(timer);
     estadoEl.textContent = 'Probando…';
     try {
-      const res = await testConnection();
-      if (res.ok) { guardarPerfil(await res.json().catch(() => ({}))); quitar(await perfilRecuperado()); return; }
+      const { sesion: entrada, res } = await preguntarQuienSoy();
+      if (res.ok) {
+        const profile = await res.json();
+        quitar();
+        await onRecuperado(profile, entrada);
+        return;
+      }
+      // (T172) Una cuenta sin permiso no se queda en el modo degradado: el arranque le enseña su pantalla.
+      if (res.status === 403) { location.reload(); return; }
       if (res.status === 401) {
         // Token vencido durante la espera: esto no lo arregla el backoff.
         estadoEl.textContent = 'Sesión vencida — recarga para volver a entrar.';
         btn.disabled = false; probando = false; clearTimeout(timer);
         return;
       }
+      const nueva = causaDelEstado(res.status);
+      if (nueva) decirCausa(nueva);
       const pedidos = segundosDeEspera(res);
       intento = Math.min(intento + 1, BACKOFF_SEGUNDOS.length - 1);
       restante = pedidos || BACKOFF_SEGUNDOS[intento];
       estadoEl.dataset.fuente = pedidos ? 'spotify' : 'estimado';
     } catch (e) {
+      if (e.sesionMuerta) return;   // `getValidToken()` ya está recargando hacia el login
+      if (e.pasajero) decirCausa(e.causa);
+      estadoEl.dataset.fuente = 'estimado';
       intento = Math.min(intento + 1, BACKOFF_SEGUNDOS.length - 1);
       restante = BACKOFF_SEGUNDOS[intento];
       console.warn('[init] reintento degradado falló:', e.message);
@@ -251,30 +275,70 @@ function mostrarBannerDegradado(onRecuperado) {
     clearTimeout(timer);
     if (restante <= 0) { probar(); return; }
     // Que se note de dónde sale el número: si Spotify no lo dice, no inventamos
-    // precisión que no tenemos.
-    const fuente = estadoEl.dataset.fuente === 'spotify' ? '' : ' (estimado — Spotify no dice cuánto)';
+    // precisión que no tenemos. (T172) Solo con el 429: sin red o con un 503 no hay nada que Spotify pudiera decir.
+    const fuente = causa !== 'limite' || estadoEl.dataset.fuente === 'spotify' ? '' : ' (estimado — Spotify no dice cuánto)';
     estadoEl.textContent = `Reintento en ${formato(restante)}${fuente}`;
     restante -= 1;
     timer = setTimeout(tick, 1000);
   };
 
-  btn.onclick = () => { restante = 0; probar(); };
+  const alVolverLaRed = () => { restante = 0; probar(); };
+  btn.onclick = alVolverLaRed;
+  window.addEventListener('online', alVolverLaRed);
   tick();
-  return { quitar };
 }
 
-/** El perfil de verdad, ya recuperado, para repintar la barra lateral. */
-async function perfilRecuperado() {
-  try { return JSON.parse(localStorage.getItem(PERFIL_CACHE_KEY) || 'null') || {}; }
-  catch { return {}; }
-}
-
+// (T172) `/me`, con un tope que cubre también el cuerpo (que por eso se lee acá). Sin red o vencido el tope tira un error
+// pasajero, como `getValidToken()` cuando no pudo renovar.
+const TOPE_ME_MS = 10000;
 async function testConnection() {
   const token = await getValidToken();
-  const res = await fetch('https://api.spotify.com/v1/me', {
-    headers: { 'Authorization': `Bearer ${token}` },
+  const tope = AbortSignal.timeout(TOPE_ME_MS);
+  try {
+    const res = await fetch('https://api.spotify.com/v1/me', {
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: tope,
+    });
+    const texto = await res.text();
+    return { ok: res.ok, status: res.status, headers: res.headers, text: async () => texto, json: async () => JSON.parse(texto) };
+  } catch (e) {
+    console.warn('[init] /me no contestó:', e.message);
+    throw Object.assign(new Error(tope.aborted
+      ? 'Spotify no contesta. Vuelve a intentarlo en un rato.'
+      : 'No se ha podido conectar con Spotify. Revisa tu conexión y vuelve a intentarlo.'), { pasajero: true, causa: tope.aborted ? 'tope' : 'red' });
+  }
+}
+
+/** `/me` y la entrada con la que salió: 🔴 se lee ANTES del pedido (ver `util/sesion-confirmada.js`). */
+async function preguntarQuienSoy() {
+  const entrada = sesionActual();
+  return { sesion: entrada, res: await testConnection() };
+}
+
+const causaDelEstado = (status) => (status === 429 ? 'limite' : status >= 500 ? 'servidor' : null);
+
+// (T172) Abrir con lo guardado. Devuelve `false` si este navegador nunca vio una sesión: no hay con qué.
+function arrancarDegradado(causa) {
+  const deEmergencia = perfilDeEmergencia();
+  if (!deEmergencia) return false;
+  console.warn(`[init] /me no contesta (${causa}) — arranque en modo degradado con el perfil guardado`);
+  const confirmada = !!identidadConfirmada();
+  marcarArranqueDegradado(true);
+  showApp(deEmergencia);
+  mostrarBannerDegradado(causa, async (profile, entrada) => {
+    guardarPerfil(profile);
+    await revisarCambioDeUsuario(profile.id);
+    confirmarIdentidad(profile.id, entrada);
+    marcarArranqueDegradado(false);
+    // Se abrió con lo de otra cuenta: lo que hay en pantalla no es de esta.
+    if (profile.id !== deEmergencia.id) { location.reload(); return; }
+    // Repintamos nombre y avatar sin re-montar la app (eso tiraría la vista que Ian esté mirando y el scroll).
+    refrescarPerfilEnBarra(profile);
+    arrancarNube(profile.id);
+    // `history-data.js` recuerda toda la carga que no pudo confirmarte: el historial vuelve al recargar.
+    showToast(confirmada ? 'Spotify volvió a responder.' : 'Spotify volvió a responder. Recarga la página para ver tu historial.', 'success');
   });
-  return res;
+  return true;
 }
 
 // (T171) `/me` da 403: la cuenta no está entre las que el dueño autorizó en el panel de Spotify (en modo de desarrollo son cinco).
@@ -343,7 +407,7 @@ function showRateLimitScreen() {
     countdownEl.textContent = '';
     statusEl.textContent = 'Probando conexión...';
     try {
-      const res = await testConnection();
+      const { sesion: entrada, res } = await preguntarQuienSoy();
       if (res.status === 429) {
         statusEl.textContent = 'Todavía bloqueado. Esperando 5 min más...';
         remaining = WAIT;
@@ -358,6 +422,7 @@ function showRateLimitScreen() {
         statusEl.textContent = 'Conectado, cargando...';
         const profile = await res.json();
         await revisarCambioDeUsuario(profile.id);
+        confirmarIdentidad(profile.id, entrada);
         showApp(profile);
         arrancarNube(profile.id);
       } else {
@@ -375,7 +440,7 @@ function showRateLimitScreen() {
 // (tanda 157) La copia en la nube se guarda sola y (tanda 170) trae sola lo que falta: una vuelta a los 10 s de arrancar (hasta
 // v=403, 60) y otra cada 30 minutos, con la página
 // desocupada. Qué se hace (en un navegador sin unir, nada: 0 peticiones) lo decide `api/nube-auto.js`, que se carga recién ahí.
-// 🔴 Solo con `/me` contestado: en el modo degradado no se sabe de verdad de quién es la sesión, y no se arranca.
+// 🔴 Solo con `/me` contestado: en el modo degradado no se arranca. (T172) Arranca cuando Spotify vuelve.
 const NUBE_PRIMERA_MS = 10 * 1000, NUBE_CADA_MS = 30 * 60 * 1000;
 function arrancarNube(uid) {
   const vuelta = () => import('./api/nube-auto.js').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
@@ -400,24 +465,13 @@ async function init() {
   `;
 
   try {
-    const res = await testConnection();
+    const { sesion: entrada, res } = await preguntarQuienSoy();
+    // NO bloquear la app entera. `/me` es lo primero que Spotify limita, y el resto de la API puede estar perfectamente sana
+    // (el 28/08: `/me/*` en 429 durante diez horas, playlists en 200). Arrancamos con la identidad guardada y avisamos arriba.
+    // (T172) También con un 5xx; sin red y con el tope vencido, en el `catch`.
+    const causa = causaDelEstado(res.status);
+    if (causa && arrancarDegradado(causa)) return;
     if (res.status === 429) {
-      // NO bloquear la app entera. `/me` es lo primero que Spotify limita, y
-      // el resto de la API puede estar perfectamente sana (el 28/08: `/me/*`
-      // en 429 durante diez horas, playlists en 200). Arrancamos con la
-      // identidad guardada y avisamos arriba.
-      const deEmergencia = perfilDeEmergencia();
-      if (deEmergencia) {
-        console.warn('[init] /me da 429 — arranque en modo degradado con el perfil guardado');
-        showApp(deEmergencia);
-        mostrarBannerDegradado((profile) => {
-          // Recuperado: repintamos nombre y avatar sin re-montar la app (eso
-          // tiraría la vista que Ian esté mirando y el scroll).
-          refrescarPerfilEnBarra(profile);
-          showToast('Spotify volvió a responder. Ya no estás en modo degradado.', 'success');
-        });
-        return;
-      }
       // Sin identidad guardada (primerísima carga de este navegador) no hay
       // con qué degradar: no sabemos ni de quién es la sesión.
       console.warn('[init] /me da 429 y no hay perfil guardado — pantalla de espera');
@@ -436,9 +490,12 @@ async function init() {
     // (v=345) El cambio de cuenta se revisa ACÁ, antes de que ninguna vista lea los me gusta, con el id de este `/me`
     // (0 peticiones nuevas; no memoiza `getCurrentUserId()`). Nunca tira. Ver `revisarCambioDeUsuario` en api.js.
     await revisarCambioDeUsuario(profile.id);
+    confirmarIdentidad(profile.id, entrada);   // (T172)
     showApp(profile);
     arrancarNube(profile.id);
   } catch (e) {
+    if (e.sesionMuerta) { showLogin(); return; }   // (T172) `getValidToken()` ya la borró y está recargando
+    if (e.pasajero && arrancarDegradado(e.causa)) return;
     console.error('Failed to load profile:', e);
     document.getElementById('app').innerHTML = `
       <div class="login-screen">

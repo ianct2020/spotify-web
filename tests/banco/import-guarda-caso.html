@@ -55,6 +55,8 @@ try {
   // El id guardado. En `caido` es el de PRUEBA a propósito: una guarda que solo
   // mirara el id guardado le abriría el selector, y este caso se pondría rojo.
   localStorage.setItem('fonoteca_last_user_id', ID);
+  // T172 (v=406): `caido` es la identidad SIN CONFIRMAR. El caso `amigo`, antes y con la misma cuenta, la deja confirmada, y desde v=406 eso vale.
+  if (CASO === 'caido') localStorage.removeItem('sp_sesion_confirmada');
   localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: ID, display_name: 'Banco' }));
 
   // ── Un año sintético, con la forma que produce el pipeline ────────────────

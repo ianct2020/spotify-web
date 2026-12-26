@@ -8,20 +8,20 @@
 // vez por carga; un artista, 1 a Deezer y hasta 20 búsquedas en Spotify. Lo de Deezer no va a disco.
 // 🔴 Que Deezer no conteste no es que no haya parecidos: se dice cada cosa.
 
-import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getCurrentUserId } from '../api.js?v=405';
-import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js?v=405';
-import { getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=405';
-import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=405';
-import { artistasOcultos, artistaEstaOculto } from './artistas-ocultos.js?v=405';
-import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
-import { universo } from '../util/mapa-paises.js?v=405';
-import { armarGeneros } from '../util/generos-regla.js?v=405';
-import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=405';
-import { textoCorte, textoSinResolver } from '../util/recs-estilo.js?v=405';
-import { nadieContesto, textoSinContestar, PARECIDOS_POR_ARTISTA } from '../util/recs-similares.js?v=405';
-import { elegirGenero, relacionados, juntarParecidos, aLaVista, GENEROS_A_LA_VISTA, MIOS_POR_GENERO } from '../util/rabbit.js?v=405';
+import { createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, getCurrentUserId } from '../api.js?v=406';
+import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js?v=406';
+import { getSimilarArtists, getArtistTopTracks, TEXTO_DEEZER_NO_CONTESTA } from '../api/deezer.js?v=406';
+import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=406';
+import { artistasOcultos, artistaEstaOculto } from './artistas-ocultos.js?v=406';
+import { showProgress, hideProgress, promptPlaylistName, escapeHtml, pageHeader } from '../ui/components.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=406';
+import { universo } from '../util/mapa-paises.js?v=406';
+import { armarGeneros } from '../util/generos-regla.js?v=406';
+import { resolverTemaEnSpotify } from '../util/resolver-tema.js?v=406';
+import { textoCorte, textoSinResolver } from '../util/recs-estilo.js?v=406';
+import { nadieContesto, textoSinContestar, PARECIDOS_POR_ARTISTA } from '../util/recs-similares.js?v=406';
+import { elegirGenero, relacionados, juntarParecidos, aLaVista, GENEROS_A_LA_VISTA, MIOS_POR_GENERO } from '../util/rabbit.js?v=406';
 
 const TEMAS_POR_ARTISTA = 20;
 

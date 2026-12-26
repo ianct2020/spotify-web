@@ -7,15 +7,15 @@
 
 import {
   getAllPlaylistItems, getSavedAlbums, getBestAvailableLikes, removeAlbumsFromLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada,
-} from '../api.js?v=405';
-import { escapeHtml, confirmModal, avisoSinLikesHtml } from '../ui/components.js?v=405';
-import { openModal } from '../ui/modal-stack.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { prefKey } from '../storage.js?v=405';
-import { indexarLikes } from '../util/likes-de-la-obra.js?v=405';
-import { tapaParaCelda } from '../util/cover-size.js?v=405';
-import { clasificar, tipoDe, sacarConRegistro, volverAGuardar, leerQuitados, textoParcial, REGISTRO_QUITADOS_KEY } from '../util/limpiar-biblioteca.js?v=405';
-import { groupItemsByAlbum, albumKey } from './listened-shared.js?v=405';
+} from '../api.js?v=406';
+import { escapeHtml, confirmModal, avisoSinLikesHtml } from '../ui/components.js?v=406';
+import { openModal } from '../ui/modal-stack.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { prefKey } from '../storage.js?v=406';
+import { indexarLikes } from '../util/likes-de-la-obra.js?v=406';
+import { tapaParaCelda } from '../util/cover-size.js?v=406';
+import { clasificar, tipoDe, sacarConRegistro, volverAGuardar, leerQuitados, textoParcial, REGISTRO_QUITADOS_KEY } from '../util/limpiar-biblioteca.js?v=406';
+import { groupItemsByAlbum, albumKey } from './listened-shared.js?v=406';
 
 const TOPE_LECTURA = 2000;   // el de `getSavedAlbums()` (40 páginas de 50)
 const SECUNDARIO = 'color:var(--color-text-secondary);font-size:13px';

@@ -209,7 +209,8 @@ await caso('7 la vista', () => {
 // T159: salió también `src/js/history-processor.js` (el horario por artista: `totals[a][8]` y `horas`).
 // T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. Se fija por su sha256;
 // hasta v=402 era el de BASE.
-ok(createHash('sha256').update(leer('src/js/api.js')).digest('hex') === '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad', '7i src/js/api.js, el sha256 de T169', 'cambió');
+// T172 (v=406): api.js suma el tope de 20 s de cada GET, la marca `pasajero` en sus errores y la identidad ya confirmada en `getCurrentUserId()`.
+ok(createHash('sha256').update(leer('src/js/api.js')).digest('hex') === 'ab771f599b7b417e78b46c997414df3fbbf00fc0582c9f9c757d56fec5f9fdea', '7i src/js/api.js, el sha256 de T172', 'cambió');
 for (const f of ['src/js/util/album-key.js', 'src/js/util/edition-suffix.js', 'src/js/util/mb-pais.js', 'src/js/util/mapa-escaneo.js']) {
   let antes = null;
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }

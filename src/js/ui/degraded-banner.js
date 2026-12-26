@@ -24,8 +24,8 @@ export function mostrarBannerDegradadoVista() {
   banner.innerHTML = `
     <span class="banner-degradado-punto" aria-hidden="true"></span>
     <span class="banner-degradado-texto">
-      <strong>Modo degradado:</strong> Spotify está limitando las peticiones y no
-      hemos podido confirmar tu identidad. La app funciona con lo que tenía
+      <strong>Modo degradado:</strong> Spotify no contesta y no hemos podido
+      confirmar tu identidad. La app funciona con lo que tenía
       guardado, pero <strong>el historial de escuchas queda oculto</strong>: sin
       saber de quién es, no se enseña.
     </span>

@@ -1,0 +1,100 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco sin Spotify — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `sin-spotify.html` (tanda 172) ───────────────────────
+//
+// La app ENTERA contra una Spotify simulada que se cae cuando la madre quiere: `parent.__ctl` se lee en CADA pedido.
+//   ctl.me      'ok' | '503' | '403' | 'red' (ningún pedido a Spotify sale) | 'cuelga'
+//   ctl.uid     quién contesta `/me`
+//   ctl.listas  [{ id, snap, pistas: [n…] }], las playlists propias; ctl.demora, ms por pedido de items; ctl.cuelgaListas
+// `?callback=1` corre el <script> de la `callback.html` de verdad. Sola (sin madre) sirve para la foto: `?me=red&foto=…`.
+// 🔴 Los JSON de historial los contesta este caso, con lo inventado de `otra-persona-datos.mjs`.
+
+import { instalarRedSimulada, esperarReal } from '/banco/simulado.mjs';
+import { HISTORIAL, LIKES, tapa } from '/banco/otra-persona-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const sola = window.parent === window;
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const ctl = sola ? { me: q.get('me'), uid: HISTORY_OWNER_ID, listas: [], demora: 0 } : window.parent.__ctl;
+
+window.__errores = [];
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+window.__nubes = 0;
+const intervalo = window.setInterval.bind(window);
+window.setInterval = (fn, ms, ...a) => { if (ms === 30 * 60 * 1000) window.__nubes++; return intervalo(fn, ms, ...a); };
+
+const srcReal = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+const cuadro = (u) => { const h = parseInt(u.slice(-20, -18), 10) * 29 % 360; return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="hsl(${h} 45% 42%)"/><circle cx="150" cy="150" r="${60 + h / 6}" fill="hsl(${(h + 150) % 360} 55% 60%)"/></svg>`)}`; };
+Object.defineProperty(HTMLImageElement.prototype, 'src', { ...srcReal, set(v) { srcReal.set.call(this, /^https:\/\/[^/]*(scdn\.co|spotifycdn\.com)\//.test(v) ? cuadro(v) : v); } });
+
+const sim = instalarRedSimulada();
+window.__sim = sim;
+const fallo = (status, message) => ({ __status: status, body: { error: { status, message } } });
+sim.ruta('GET', /^\/me$/, () => (ctl.me === '503' ? fallo(503, 'caída') : ctl.me === '403' ? fallo(403, 'the user may not be registered') : { id: ctl.uid, display_name: 'Cuenta inventada' }));
+const pagina = (items) => ({ url: u }) => { const o = +(u.searchParams.get('offset') || 0), l = +(u.searchParams.get('limit') || 50); return { items: items.slice(o, o + l), total: items.length, next: o + l < items.length ? 'mas' : null, offset: o, limit: l }; };
+const lista = (l) => ({ id: l.id, name: `Lista ${l.id}`, owner: { id: ctl.uid, display_name: 'x' }, public: true, collaborative: false, images: [], snapshot_id: l.snap, items: { total: l.pistas.length } });
+const cual = (ruta) => ctl.listas.find((l) => ruta.includes(l.id));
+sim.ruta('GET', /^\/me\/tracks/, pagina(LIKES));
+sim.ruta('GET', /^\/me\/playlists/, (x) => pagina(ctl.listas.map(lista))(x));
+sim.ruta('GET', /^\/playlists\//, ({ ruta }) => (cual(ruta) ? { snapshot_id: cual(ruta).snap } : fallo(404, 'no')));
+sim.ruta('GET', /^\/playlists\/[^/]+\/items/, async (x) => { await new Promise((r) => setTimeout(r, ctl.demora)); return pagina(cual(x.ruta).pistas.map((n) => ({ added_at: LIKES[n].added_at, item: { ...LIKES[n].track, type: 'track' } })))(x); });
+
+const { processStreamingHistory } = await import('/js/history-processor.js');
+const r = await processStreamingHistory([HISTORIAL.map((x) => ({ ...x }))]);
+for (const a of [...r.listened.years.flatMap((y) => y.albums), ...r.stats.years.flatMap((y) => y.top_albums || []), ...(r.stats.top_albums_all_time || [])]) a.img ??= tapa(+a.name.slice(-2));
+const DATOS = { 'history-stats': r.stats, 'history-track-plays': r.trackPlays, 'history-listened-albums': r.listened, 'history-skip-stats': r.skipStats, 'history-track-detail': r.detail, 'history-records': r.records, 'history-artist-tracks': r.artistTracks, 'history-days': r.days };
+window.__pedidosData = [];
+const deLaSimulada = window.fetch;
+const json = (o) => new Response(JSON.stringify(o), { headers: { 'content-type': 'application/json' } });
+window.fetch = (entrada, opciones) => {
+  const abs = new URL(typeof entrada === 'string' ? entrada : (entrada.href || entrada.url), location.href);
+  const n = abs.origin === location.origin && abs.pathname.startsWith('/data/') ? abs.pathname.slice(6).replace('.json', '') : null;
+  if (n) { window.__pedidosData.push(n); return Promise.resolve(n in DATOS ? json(DATOS[n]) : new Response('', { status: 404 })); }
+  if (abs.hostname === 'accounts.spotify.com') return Promise.resolve(json({ access_token: 'tok-de-la-otra', refresh_token: 'ref-de-la-otra', expires_in: 3600 }));
+  if (abs.hostname === 'api.spotify.com') {
+    if (ctl.me === 'red') return Promise.reject(new TypeError('Failed to fetch'));
+    if ((ctl.me === 'cuelga' && abs.pathname === '/v1/me') || (ctl.cuelgaListas && abs.pathname.startsWith('/v1/playlists/'))) {
+      const s = opciones?.signal;
+      return new Promise((_, no) => s?.addEventListener('abort', () => no(s.reason)));
+    }
+  }
+  return deLaSimulada(entrada, opciones);
+};
+window.navigation?.addEventListener('navigate', (e) => {
+  const u = new URL(e.destination.url);
+  if (u.origin === location.origin && u.pathname !== '/index.html') return;
+  window.__salio = e.destination.url;
+  e.preventDefault();
+});
+
+if (q.get('callback')) {
+  const doc = new DOMParser().parseFromString(await (await deLaSimulada('/callback.html')).text(), 'text/html');
+  localStorage.setItem('sp_code_verifier', 'verificador-inventado');
+  history.replaceState(null, '', '/callback.html?code=inventado');
+  const guion = doc.querySelector('script[type=module]');
+  document.body.innerHTML = doc.body.innerHTML;
+  const s = document.createElement('script'); s.type = 'module'; s.textContent = guion.textContent;
+  document.body.appendChild(s);
+  await esperarReal(() => window.__salio, { que: 'que callback.html termine', vueltas: 4000 });
+} else {
+  if (sola) {
+    localStorage.setItem('fonoteca_last_user_id', ctl.uid);
+    localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: ctl.uid, display_name: 'Cuenta inventada' }));
+    localStorage.setItem('sp_sesion_confirmada', JSON.stringify({ id: ctl.uid, sesion: localStorage.getItem('sp_sesion') || '' }));
+  }
+  if (q.get('hash')) location.hash = q.get('hash');
+  const t0 = performance.now();
+  await import('/js/app.js');
+  await esperarReal(() => document.getElementById('my-history-btn') || document.querySelector('.login-card'), { que: 'que la app abra o diga algo', vueltas: 6000 });
+  window.__tardo = performance.now() - t0;
+}
+window.__listo = true;
+if (q.get('foto')) { await esperarReal(() => document.querySelector(q.get('foto'))?.textContent.includes(q.get('dice') || ''), { que: 'lo que se fotografía', vueltas: 4000 }); document.documentElement.dataset.foto = 'listo'; }
+</script>
+</body></html>

@@ -17,7 +17,7 @@
 // 🔴 Una lista que falta entera cuenta como vaciada (`listened.js` borra así una). Una ilegible no dice nada: ni quita ni agrega.
 // 🔴 Lo quitado acá NO se quita en el otro navegador, y los ocultos además vuelven por su playlist de Spotify: esto no lo toca.
 
-import { CENSO, entradaDe, esDelUsuario } from './copia-completa.js?v=405';
+import { CENSO, entradaDe, esDelUsuario } from './copia-completa.js?v=406';
 
 /** El testigo de IndexedDB: `nube_sombra_v1_<uid>`. Si la base de la nube está y él no, IndexedDB se vació. */
 export const PREFIJO_TESTIGO = 'nube_sombra_v1_';

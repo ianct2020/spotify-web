@@ -11,9 +11,9 @@
 // misma canción de OTRO disco (la regla de `util/likes-de-la-obra.js`): ahí avisa y pide una segunda L. No es un no a secas
 // porque dos «Intro» del mismo artista tienen la misma identidad y son dos canciones.
 
-import { getBestAvailableLikes, anadirLikePorId } from '../api.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { indexarLikes, identidadDeCancion } from '../util/likes-de-la-obra.js?v=405';
+import { getBestAvailableLikes, anadirLikePorId } from '../api.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { indexarLikes, identidadDeCancion } from '../util/likes-de-la-obra.js?v=406';
 
 let claveActual = null;     // el preview que está puesto
 let porConfirmar = null;    // el id que espera la segunda L; se va si cambia el preview

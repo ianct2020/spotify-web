@@ -169,7 +169,7 @@ const EXTRA = { mosaico: 'auto=1' };
 // `otra-persona` (v=405, tanda 171) abre la app ENTERA en once iframes y recorre las 34 vistas dos veces, con 0,4 s quieto en cada una,
 // más los 0,4 s entre tapa y tapa. Cinco corridas gastaron 52.861-53.361 ms de reloj virtual. El doble de la más lenta, redondeado
 // hacia arriba a múltiplo de 15 s: 120 s.
-const PRESUPUESTO = { 'otra-persona': 120000, 'rabbit': 90000, 'sin-lastfm': 105000, 'limpiar-biblioteca': 75000, 'nube': 825000, 'billboard': 105000, 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
+const PRESUPUESTO = { 'sin-spotify': 600000, 'otra-persona': 120000, 'rabbit': 90000, 'sin-lastfm': 105000, 'limpiar-biblioteca': 75000, 'nube': 825000, 'billboard': 105000, 'listened-biblioteca': 90000, 'novedades': 120000, 'singles-diagnostico': 180000, 'calendario': 15000, 'ocultar-artista': 90000, 'import-guarda': 60000, 'ocultos-cache': 60000, 'mapa': 240000, 'generos-escaneo': 195000, 'router-teardown': 120000, 'guard-ruta-vieja': 90000, 'postal': 60000, 'rehacer-me-gusta': 60000, 'recs-estilo': 150000 };
 // `XQ="&peor=1"` agrega parámetros a la URL del banco sin tocar este archivo: sirve
 // para medir (p. ej. el ancho mínimo en que la barra de novedades sigue en una fila).
 

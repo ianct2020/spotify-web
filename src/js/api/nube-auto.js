@@ -280,8 +280,8 @@ async function vuelta(uid, ahora) {
 }
 
 // El token propio dura 30 días y se renueva solo cuando le quedan menos de 7. La base ya garantiza que la dirección es la
-// guardada. ⚠️ Solo con la sesión de Spotify vigente: renovarla puede fallar por la red, y `getValidToken()` entonces cierra la
-// sesión y recarga la página; algo de fondo no puede hacer eso. Si no está vigente, se deja para otra vuelta.
+// guardada. ⚠️ Solo con la sesión de Spotify vigente: si Spotify la da por caducada al renovarla, `getValidToken()` borra los
+// tokens y recarga la página; algo de fondo no puede hacer eso. (T172: un fallo pasajero ya no lo hace.) Si no está vigente, otra vuelta.
 async function tokenListo(s, ahora) {
   const { conexion } = leerConexion();
   if (conexion && Date.parse(conexion.vence) - ahora >= RENOVAR_MS) return true;

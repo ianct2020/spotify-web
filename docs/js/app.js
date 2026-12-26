@@ -1,59 +1,60 @@
-import { isLoggedIn, loginWithSpotify, entrarConOtraCuenta, logout } from './auth.js?v=405';
-import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=405';
-import { getValidToken } from './auth.js?v=405';
-import { cacheClearAll } from './storage.js?v=405';
-import { idbClearAll } from './idb.js?v=405';
-import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=405';
-import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=405';
-import { showToast } from './ui/toast.js?v=405';
-import { pageHeader, escapeHtml } from './ui/components.js?v=405';
-import { installCrashGuard } from './ui/crash-guard.js?v=405';
-import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=405';
-import { getStack } from './ui/modal-stack.js?v=405';
-import { installBackToTop } from './ui/back-to-top.js?v=405';
-import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=405';
-import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=405';
+import { isLoggedIn, loginWithSpotify, entrarConOtraCuenta, logout } from './auth.js?v=406';
+import { spotifyFetch, onRateLimit, revisarCambioDeUsuario, marcarArranqueDegradado } from './api.js?v=406';
+import { getValidToken } from './auth.js?v=406';
+import { cacheClearAll } from './storage.js?v=406';
+import { idbClearAll } from './idb.js?v=406';
+import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=406';
+import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=406';
+import { showToast } from './ui/toast.js?v=406';
+import { pageHeader, escapeHtml } from './ui/components.js?v=406';
+import { installCrashGuard } from './ui/crash-guard.js?v=406';
+import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=406';
+import { getStack } from './ui/modal-stack.js?v=406';
+import { installBackToTop } from './ui/back-to-top.js?v=406';
+import { sesionActual, confirmarIdentidad, identidadConfirmada } from './util/sesion-confirmada.js?v=406';
+import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=406';
+import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=406';
 
-import { render as renderSync } from './features/sync.js?v=405';
-import { render as renderDedupe } from './features/dedupe.js?v=405';
-import { render as renderDupalbums } from './features/duplicate-albums.js?v=405';
-import { render as renderZombies } from './features/zombies.js?v=405';
-import { render as renderVersions } from './features/versions.js?v=405';
-import { render as renderDashboard } from './features/dashboard.js?v=405';
-import { render as renderSmart } from './features/smart.js?v=405';
-import { render as renderSimilar } from './features/similar-artists.js?v=405';
-import { render as renderRabbit } from './features/rabbit-hole.js?v=405';
-import { render as renderByGenre } from './features/by-genre.js?v=405';
-import { render as renderByArtist } from './features/by-artist.js?v=405';
-import { render as renderRecs } from './features/recommendations.js?v=405';
-import { render as renderListened } from './features/listened.js?v=405';
-import { render as renderWrapped } from './features/wrapped.js?v=405';
-import { render as renderRecords } from './features/records.js?v=405';
-import { render as renderCalendario } from './features/calendario.js?v=405';
-import { render as renderMapa } from './features/mapa.js?v=405';
-import { render as renderPuertas } from './features/puertas.js?v=405';
-import { render as renderMenosSalteas } from './features/menos-salteas.js?v=405';
-import { render as renderGeneros } from './features/generos.js?v=405';
-import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=405';
-import { render as renderLluvia } from './features/lluvia.js?v=405';
-import { openImportHistory } from './features/import-history.js?v=405';
-import { bindOwnerLockedButtons, esCuentaDelDueno } from './features/history-data.js?v=405';
-import { montarPrimerosPasos } from './features/primeros-pasos.js?v=405';
-import { vigilarRuta } from './util/vigencia-ruta.js?v=405';
-import { render as renderZeroPlays } from './features/zero-plays.js?v=405';
-import { render as renderSkips } from './features/skips.js?v=405';
-import { render as renderSearchLikes } from './features/search-likes.js?v=405';
-import { render as renderWthree } from './features/wthree.js?v=405';
-import { render as renderCovers } from './features/covers.js?v=405';
-import { render as renderMosaico } from './features/mosaico.js?v=405';
-import { render as renderDiscoverArtists } from './features/discover-artists.js?v=405';
-import { render as renderFollowArtists } from './features/follow-artists.js?v=405';
-import { render as renderNewReleases } from './features/new-releases.js?v=405';
-import { render as renderSinClasificar } from './features/sin-clasificar.js?v=405';
-import { render as renderRepasoLikes } from './features/repaso-likes.js?v=405';
-import { render as renderBillboard } from './features/billboard.js?v=405';
-import { render as renderDecadas } from './features/decadas.js?v=405';
-import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=405';
+import { render as renderSync } from './features/sync.js?v=406';
+import { render as renderDedupe } from './features/dedupe.js?v=406';
+import { render as renderDupalbums } from './features/duplicate-albums.js?v=406';
+import { render as renderZombies } from './features/zombies.js?v=406';
+import { render as renderVersions } from './features/versions.js?v=406';
+import { render as renderDashboard } from './features/dashboard.js?v=406';
+import { render as renderSmart } from './features/smart.js?v=406';
+import { render as renderSimilar } from './features/similar-artists.js?v=406';
+import { render as renderRabbit } from './features/rabbit-hole.js?v=406';
+import { render as renderByGenre } from './features/by-genre.js?v=406';
+import { render as renderByArtist } from './features/by-artist.js?v=406';
+import { render as renderRecs } from './features/recommendations.js?v=406';
+import { render as renderListened } from './features/listened.js?v=406';
+import { render as renderWrapped } from './features/wrapped.js?v=406';
+import { render as renderRecords } from './features/records.js?v=406';
+import { render as renderCalendario } from './features/calendario.js?v=406';
+import { render as renderMapa } from './features/mapa.js?v=406';
+import { render as renderPuertas } from './features/puertas.js?v=406';
+import { render as renderMenosSalteas } from './features/menos-salteas.js?v=406';
+import { render as renderGeneros } from './features/generos.js?v=406';
+import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=406';
+import { render as renderLluvia } from './features/lluvia.js?v=406';
+import { openImportHistory } from './features/import-history.js?v=406';
+import { bindOwnerLockedButtons, esCuentaDelDueno } from './features/history-data.js?v=406';
+import { montarPrimerosPasos } from './features/primeros-pasos.js?v=406';
+import { vigilarRuta } from './util/vigencia-ruta.js?v=406';
+import { render as renderZeroPlays } from './features/zero-plays.js?v=406';
+import { render as renderSkips } from './features/skips.js?v=406';
+import { render as renderSearchLikes } from './features/search-likes.js?v=406';
+import { render as renderWthree } from './features/wthree.js?v=406';
+import { render as renderCovers } from './features/covers.js?v=406';
+import { render as renderMosaico } from './features/mosaico.js?v=406';
+import { render as renderDiscoverArtists } from './features/discover-artists.js?v=406';
+import { render as renderFollowArtists } from './features/follow-artists.js?v=406';
+import { render as renderNewReleases } from './features/new-releases.js?v=406';
+import { render as renderSinClasificar } from './features/sin-clasificar.js?v=406';
+import { render as renderRepasoLikes } from './features/repaso-likes.js?v=406';
+import { render as renderBillboard } from './features/billboard.js?v=406';
+import { render as renderDecadas } from './features/decadas.js?v=406';
+import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=406';
 import './features/like-del-preview.js';   // (v=403) la letra L: agrega a me gusta el preview que suena
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
@@ -185,24 +186,34 @@ function segundosDeEspera(res) {
 // tiene sentido hacer esperar cinco minutos.
 const BACKOFF_SEGUNDOS = [30, 60, 120, 240, 300];
 
-function mostrarBannerDegradado(onRecuperado) {
+// (T172) Por qué no se pudo preguntar quién eres: 'limite' (429) | 'servidor' (5xx) | 'tope' | 'red'.
+const FRASE_DEL_CORTE = {
+  limite: 'Spotify está limitando las peticiones.',
+  servidor: 'Spotify no contesta.',
+  tope: 'Spotify no contesta.',
+  red: 'No hay conexión.',
+};
+function textoDeLaFranja(causa) {
+  return `<strong>${FRASE_DEL_CORTE[causa] || FRASE_DEL_CORTE.servidor}</strong> La app funciona con lo que tenías guardado.`
+    + (identidadConfirmada() ? '' : ' Tu historial queda oculto hasta poder comprobar quién eres.');
+}
+
+function mostrarBannerDegradado(causa, onRecuperado) {
   document.getElementById('banner-degradado')?.remove();
   const banner = document.createElement('div');
   banner.id = 'banner-degradado';
   banner.className = 'banner-degradado';
   banner.innerHTML = `
     <span class="banner-degradado-punto" aria-hidden="true"></span>
-    <span class="banner-degradado-texto">
-      <strong>Modo degradado:</strong> Spotify está limitando las consultas de tu
-      biblioteca (429). La app funciona con lo que tenía guardado; lo que pida
-      datos nuevos de tus me gusta puede fallar.
-    </span>
+    <span class="banner-degradado-texto" id="banner-degradado-causa">${textoDeLaFranja(causa)}</span>
     <span class="banner-degradado-estado" id="banner-degradado-estado"></span>
     <button class="btn btn-secondary btn-sm" id="banner-degradado-btn" type="button">Reintentar ahora</button>
   `;
   document.body.appendChild(banner);
   document.body.classList.add('con-banner-degradado');
 
+  const causaEl = banner.querySelector('#banner-degradado-causa');
+  const decirCausa = (c) => { causa = c; causaEl.innerHTML = textoDeLaFranja(c); };
   const estadoEl = banner.querySelector('#banner-degradado-estado');
   const btn = banner.querySelector('#banner-degradado-btn');
   let intento = 0;
@@ -212,32 +223,45 @@ function mostrarBannerDegradado(onRecuperado) {
 
   const formato = (s) => (s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`);
 
-  const quitar = (profile) => {
+  const quitar = () => {
     clearTimeout(timer);
+    window.removeEventListener('online', alVolverLaRed);
     banner.remove();
     document.body.classList.remove('con-banner-degradado');
-    onRecuperado(profile);
   };
 
   const probar = async () => {
     if (probando) return;
     probando = true;
     btn.disabled = true;
+    clearTimeout(timer);
     estadoEl.textContent = 'Probando…';
     try {
-      const res = await testConnection();
-      if (res.ok) { guardarPerfil(await res.json().catch(() => ({}))); quitar(await perfilRecuperado()); return; }
+      const { sesion: entrada, res } = await preguntarQuienSoy();
+      if (res.ok) {
+        const profile = await res.json();
+        quitar();
+        await onRecuperado(profile, entrada);
+        return;
+      }
+      // (T172) Una cuenta sin permiso no se queda en el modo degradado: el arranque le enseña su pantalla.
+      if (res.status === 403) { location.reload(); return; }
       if (res.status === 401) {
         // Token vencido durante la espera: esto no lo arregla el backoff.
         estadoEl.textContent = 'Sesión vencida — recarga para volver a entrar.';
         btn.disabled = false; probando = false; clearTimeout(timer);
         return;
       }
+      const nueva = causaDelEstado(res.status);
+      if (nueva) decirCausa(nueva);
       const pedidos = segundosDeEspera(res);
       intento = Math.min(intento + 1, BACKOFF_SEGUNDOS.length - 1);
       restante = pedidos || BACKOFF_SEGUNDOS[intento];
       estadoEl.dataset.fuente = pedidos ? 'spotify' : 'estimado';
     } catch (e) {
+      if (e.sesionMuerta) return;   // `getValidToken()` ya está recargando hacia el login
+      if (e.pasajero) decirCausa(e.causa);
+      estadoEl.dataset.fuente = 'estimado';
       intento = Math.min(intento + 1, BACKOFF_SEGUNDOS.length - 1);
       restante = BACKOFF_SEGUNDOS[intento];
       console.warn('[init] reintento degradado falló:', e.message);
@@ -251,30 +275,70 @@ function mostrarBannerDegradado(onRecuperado) {
     clearTimeout(timer);
     if (restante <= 0) { probar(); return; }
     // Que se note de dónde sale el número: si Spotify no lo dice, no inventamos
-    // precisión que no tenemos.
-    const fuente = estadoEl.dataset.fuente === 'spotify' ? '' : ' (estimado — Spotify no dice cuánto)';
+    // precisión que no tenemos. (T172) Solo con el 429: sin red o con un 503 no hay nada que Spotify pudiera decir.
+    const fuente = causa !== 'limite' || estadoEl.dataset.fuente === 'spotify' ? '' : ' (estimado — Spotify no dice cuánto)';
     estadoEl.textContent = `Reintento en ${formato(restante)}${fuente}`;
     restante -= 1;
     timer = setTimeout(tick, 1000);
   };
 
-  btn.onclick = () => { restante = 0; probar(); };
+  const alVolverLaRed = () => { restante = 0; probar(); };
+  btn.onclick = alVolverLaRed;
+  window.addEventListener('online', alVolverLaRed);
   tick();
-  return { quitar };
 }
 
-/** El perfil de verdad, ya recuperado, para repintar la barra lateral. */
-async function perfilRecuperado() {
-  try { return JSON.parse(localStorage.getItem(PERFIL_CACHE_KEY) || 'null') || {}; }
-  catch { return {}; }
-}
-
+// (T172) `/me`, con un tope que cubre también el cuerpo (que por eso se lee acá). Sin red o vencido el tope tira un error
+// pasajero, como `getValidToken()` cuando no pudo renovar.
+const TOPE_ME_MS = 10000;
 async function testConnection() {
   const token = await getValidToken();
-  const res = await fetch('https://api.spotify.com/v1/me', {
-    headers: { 'Authorization': `Bearer ${token}` },
+  const tope = AbortSignal.timeout(TOPE_ME_MS);
+  try {
+    const res = await fetch('https://api.spotify.com/v1/me', {
+      headers: { 'Authorization': `Bearer ${token}` },
+      signal: tope,
+    });
+    const texto = await res.text();
+    return { ok: res.ok, status: res.status, headers: res.headers, text: async () => texto, json: async () => JSON.parse(texto) };
+  } catch (e) {
+    console.warn('[init] /me no contestó:', e.message);
+    throw Object.assign(new Error(tope.aborted
+      ? 'Spotify no contesta. Vuelve a intentarlo en un rato.'
+      : 'No se ha podido conectar con Spotify. Revisa tu conexión y vuelve a intentarlo.'), { pasajero: true, causa: tope.aborted ? 'tope' : 'red' });
+  }
+}
+
+/** `/me` y la entrada con la que salió: 🔴 se lee ANTES del pedido (ver `util/sesion-confirmada.js`). */
+async function preguntarQuienSoy() {
+  const entrada = sesionActual();
+  return { sesion: entrada, res: await testConnection() };
+}
+
+const causaDelEstado = (status) => (status === 429 ? 'limite' : status >= 500 ? 'servidor' : null);
+
+// (T172) Abrir con lo guardado. Devuelve `false` si este navegador nunca vio una sesión: no hay con qué.
+function arrancarDegradado(causa) {
+  const deEmergencia = perfilDeEmergencia();
+  if (!deEmergencia) return false;
+  console.warn(`[init] /me no contesta (${causa}) — arranque en modo degradado con el perfil guardado`);
+  const confirmada = !!identidadConfirmada();
+  marcarArranqueDegradado(true);
+  showApp(deEmergencia);
+  mostrarBannerDegradado(causa, async (profile, entrada) => {
+    guardarPerfil(profile);
+    await revisarCambioDeUsuario(profile.id);
+    confirmarIdentidad(profile.id, entrada);
+    marcarArranqueDegradado(false);
+    // Se abrió con lo de otra cuenta: lo que hay en pantalla no es de esta.
+    if (profile.id !== deEmergencia.id) { location.reload(); return; }
+    // Repintamos nombre y avatar sin re-montar la app (eso tiraría la vista que Ian esté mirando y el scroll).
+    refrescarPerfilEnBarra(profile);
+    arrancarNube(profile.id);
+    // `history-data.js` recuerda toda la carga que no pudo confirmarte: el historial vuelve al recargar.
+    showToast(confirmada ? 'Spotify volvió a responder.' : 'Spotify volvió a responder. Recarga la página para ver tu historial.', 'success');
   });
-  return res;
+  return true;
 }
 
 // (T171) `/me` da 403: la cuenta no está entre las que el dueño autorizó en el panel de Spotify (en modo de desarrollo son cinco).
@@ -343,7 +407,7 @@ function showRateLimitScreen() {
     countdownEl.textContent = '';
     statusEl.textContent = 'Probando conexión...';
     try {
-      const res = await testConnection();
+      const { sesion: entrada, res } = await preguntarQuienSoy();
       if (res.status === 429) {
         statusEl.textContent = 'Todavía bloqueado. Esperando 5 min más...';
         remaining = WAIT;
@@ -358,6 +422,7 @@ function showRateLimitScreen() {
         statusEl.textContent = 'Conectado, cargando...';
         const profile = await res.json();
         await revisarCambioDeUsuario(profile.id);
+        confirmarIdentidad(profile.id, entrada);
         showApp(profile);
         arrancarNube(profile.id);
       } else {
@@ -375,10 +440,10 @@ function showRateLimitScreen() {
 // (tanda 157) La copia en la nube se guarda sola y (tanda 170) trae sola lo que falta: una vuelta a los 10 s de arrancar (hasta
 // v=403, 60) y otra cada 30 minutos, con la página
 // desocupada. Qué se hace (en un navegador sin unir, nada: 0 peticiones) lo decide `api/nube-auto.js`, que se carga recién ahí.
-// 🔴 Solo con `/me` contestado: en el modo degradado no se sabe de verdad de quién es la sesión, y no se arranca.
+// 🔴 Solo con `/me` contestado: en el modo degradado no se arranca. (T172) Arranca cuando Spotify vuelve.
 const NUBE_PRIMERA_MS = 10 * 1000, NUBE_CADA_MS = 30 * 60 * 1000;
 function arrancarNube(uid) {
-  const vuelta = () => import('./api/nube-auto.js?v=405').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
+  const vuelta = () => import('./api/nube-auto.js?v=406').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
   const desocupada = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(vuelta, { timeout: 10000 }) : vuelta());
   setTimeout(() => { desocupada(); setInterval(desocupada, NUBE_CADA_MS); }, NUBE_PRIMERA_MS);
 }
@@ -400,24 +465,13 @@ async function init() {
   `;
 
   try {
-    const res = await testConnection();
+    const { sesion: entrada, res } = await preguntarQuienSoy();
+    // NO bloquear la app entera. `/me` es lo primero que Spotify limita, y el resto de la API puede estar perfectamente sana
+    // (el 28/08: `/me/*` en 429 durante diez horas, playlists en 200). Arrancamos con la identidad guardada y avisamos arriba.
+    // (T172) También con un 5xx; sin red y con el tope vencido, en el `catch`.
+    const causa = causaDelEstado(res.status);
+    if (causa && arrancarDegradado(causa)) return;
     if (res.status === 429) {
-      // NO bloquear la app entera. `/me` es lo primero que Spotify limita, y
-      // el resto de la API puede estar perfectamente sana (el 28/08: `/me/*`
-      // en 429 durante diez horas, playlists en 200). Arrancamos con la
-      // identidad guardada y avisamos arriba.
-      const deEmergencia = perfilDeEmergencia();
-      if (deEmergencia) {
-        console.warn('[init] /me da 429 — arranque en modo degradado con el perfil guardado');
-        showApp(deEmergencia);
-        mostrarBannerDegradado((profile) => {
-          // Recuperado: repintamos nombre y avatar sin re-montar la app (eso
-          // tiraría la vista que Ian esté mirando y el scroll).
-          refrescarPerfilEnBarra(profile);
-          showToast('Spotify volvió a responder. Ya no estás en modo degradado.', 'success');
-        });
-        return;
-      }
       // Sin identidad guardada (primerísima carga de este navegador) no hay
       // con qué degradar: no sabemos ni de quién es la sesión.
       console.warn('[init] /me da 429 y no hay perfil guardado — pantalla de espera');
@@ -436,9 +490,12 @@ async function init() {
     // (v=345) El cambio de cuenta se revisa ACÁ, antes de que ninguna vista lea los me gusta, con el id de este `/me`
     // (0 peticiones nuevas; no memoiza `getCurrentUserId()`). Nunca tira. Ver `revisarCambioDeUsuario` en api.js.
     await revisarCambioDeUsuario(profile.id);
+    confirmarIdentidad(profile.id, entrada);   // (T172)
     showApp(profile);
     arrancarNube(profile.id);
   } catch (e) {
+    if (e.sesionMuerta) { showLogin(); return; }   // (T172) `getValidToken()` ya la borró y está recargando
+    if (e.pasajero && arrancarDegradado(e.causa)) return;
     console.error('Failed to load profile:', e);
     document.getElementById('app').innerHTML = `
       <div class="login-screen">
@@ -1210,7 +1267,7 @@ async function montarBaseMosaico() {
   const parar = document.getElementById('debug-mosaico-parar');
   let mod;
   try {
-    mod = await import('./features/mosaico-colores.js?v=405');
+    mod = await import('./features/mosaico-colores.js?v=406');
   } catch (err) {
     estado.textContent = `No he podido cargar el módulo: ${err.message}`;
     return;

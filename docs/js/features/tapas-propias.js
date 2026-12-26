@@ -8,11 +8,11 @@
 // ⚠️ `history-data.js` NO puede importar este archivo (ni el de `util/`): varias suites lo cargan con un loader que reemplaza
 //    todo lo que no conoce.
 
-import { idbGetCached, idbSetCached } from '../idb.js?v=405';
-import { getBestAvailableLikes, getCurrentUserId } from '../api.js?v=405';
-import { hayLikesDeOtro } from '../util/likes-de-otro.js?v=405';
-import { localKey, motivoSinImportCompleto, esCuentaDelDueno, olvidarHistorialEnMemoria, LOCAL_TTL_MIN } from './history-data.js?v=405';
-import { PARTES, tapasConocidas, tapasDeLikes, marcadasSinTapa, aplicarTapas, porBuscar, tapaDeOembed } from '../util/tapas-propias.js?v=405';
+import { idbGetCached, idbSetCached } from '../idb.js?v=406';
+import { getBestAvailableLikes, getCurrentUserId } from '../api.js?v=406';
+import { hayLikesDeOtro } from '../util/likes-de-otro.js?v=406';
+import { localKey, motivoSinImportCompleto, esCuentaDelDueno, olvidarHistorialEnMemoria, LOCAL_TTL_MIN } from './history-data.js?v=406';
+import { PARTES, tapasConocidas, tapasDeLikes, marcadasSinTapa, aplicarTapas, porBuscar, tapaDeOembed } from '../util/tapas-propias.js?v=406';
 
 const PAUSA_MS = 400;        // el ritmo de `scripts/bake-covers.py`
 const GUARDAR_CADA = 25;

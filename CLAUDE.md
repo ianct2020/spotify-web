@@ -55,6 +55,8 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
   `util/track-match.js`, `util/release-size.js`, `util/borrado-verificado.js`.
 - **Un `catch` no puede disfrazar un fallo de resultado** («no hay», «0», «hecho»). Se dice que falló, con el error crudo en
   `console.warn`. Un fracaso no se guarda en caché ni se memoiza.
+- 🔴 **Solo `invalid_grant` (o no tener refresh token) cierra la sesión.** Un fallo pasajero (`e.pasajero`) nunca borra los tokens; un 401 o un 403 nunca
+  se tapa con la identidad guardada (`util/sesion-confirmada.js`).
 - **Después de cada `await`, y antes de tocar el DOM, preguntá si la ruta sigue vigente** (`vigilarRuta()` de `util/vigencia-ruta.js`).
 - **Abrir una vista no gasta cuota ni escribe en la cuenta.** Lo caro va detrás de un botón que dice lo que cuesta. Si cambia lo que
   pide una vista, se actualiza su fila en «💰 Cuánto cuesta».
@@ -101,7 +103,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
 Cada nombre es un pedazo del título en `HISTORIAL.md`; no están todos (para el resto, el `grep` de arriba).
 
 - **API y cuotas**: Decisiones de API · Cuánto cuesta abrir cada vista · La cuota a la vista · Crear playlists privadas · Scopes usados · Client ID · Redirect URIs
-- **Rutas y errores**: Las tres vistas que faltaban de la vigencia de ruta · El router también pregunta por la vigencia · Dos `catch` que decían «hecho» · El candado dice cuando falló la lectura · El owner también lo ve · Barrido de vistas vivas
+- **Rutas y errores**: Un corte de Spotify no te echa · Las tres vistas que faltaban de la vigencia de ruta · El router también pregunta por la vigencia · Dos `catch` que decían «hecho» · El candado dice cuando falló la lectura · El owner también lo ve · Barrido de vistas vivas
 - **Historial y horneado**: Zona horaria · `stats.totals` NO trae · La primera escucha sale del pipeline · El export nuevo · Tapas: `gen-stats.py` NO las hornea · La definición de salto · La importación «solo el detalle»
 - **Me gusta**: Los me gusta del usuario anterior · Tus me gusta de otra edición · El aviso «no tengo tus me gusta cargados» · Repaso de me gusta · Las CINCO vistas que borran me gusta
 - **Ocultos y claves**: Los ocultos: la uri va GUARDADA · `findPlaylist()` · La clave de descubrir · Ocultar un ARTISTA · Claves de preferencia por usuario

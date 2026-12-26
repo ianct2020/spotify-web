@@ -1,18 +1,18 @@
-import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=405';
-import { getCachedTags, mergeCachedTags, registroEtiquetas, cargarEtiquetas, contarEtiquetasGuardadas } from '../api/lastfm.js?v=405';
-import { INTERVALO_MS, duracionCorta } from '../util/mapa-escaneo.js?v=405';
-import { TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=405';
-import { faltaBuscar } from '../util/generos-mb.js?v=405';
-import { generosDeArtista } from '../util/generos-regla.js?v=405';
-import { buscarGeneros } from '../util/generos-mb-red.js?v=405';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
-import * as statsfm from '../api/statsfm.js?v=405';
-import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=405';
-import { bucketFor } from '../util/genre-reason.js?v=405';
-import { openGenreAudit } from './genre-detail.js?v=405';
-import { prefKey, migratePrefKey } from '../storage.js?v=405';
+import { getAllLikedTracks, createPlaylist, addTracksToPlaylist, invalidatePlaylistsCache, exportAllData, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, getBestAvailableLikes } from '../api.js?v=406';
+import { getCachedTags, mergeCachedTags, registroEtiquetas, cargarEtiquetas, contarEtiquetasGuardadas } from '../api/lastfm.js?v=406';
+import { INTERVALO_MS, duracionCorta } from '../util/mapa-escaneo.js?v=406';
+import { TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=406';
+import { faltaBuscar } from '../util/generos-mb.js?v=406';
+import { generosDeArtista } from '../util/generos-regla.js?v=406';
+import { buscarGeneros } from '../util/generos-mb-red.js?v=406';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=406';
+import * as statsfm from '../api/statsfm.js?v=406';
+import { showProgress, hideProgress, progressController, isCancelled, promptPlaylistName, alertModal, confirmModal, escapeHtml, pageHeader } from '../ui/components.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=406';
+import { bucketFor } from '../util/genre-reason.js?v=406';
+import { openGenreAudit } from './genre-detail.js?v=406';
+import { prefKey, migratePrefKey } from '../storage.js?v=406';
 
 const NOISE_TAGS = new Set([
   'seen live', 'favorites', 'favorite', 'favourite', 'favourites',

@@ -1,0 +1,228 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco sin Spotify — un corte no te echa ni te deja esperando</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 172) ────────────────────────────────────────
+//
+// La app ENTERA (`sin-spotify-caso.html`) con una Spotify simulada que se cae. Cuentas, discos y listas INVENTADOS.
+//   A. arranque con 503, sin red y con `/me` colgado, sesión confirmada: abre (colgado, en menos de 12 s) y `#wrapped` se ve;
+//   B. lo mismo sin confirmar: abre, y el historial queda oculto;
+//   C. 🔴 otra persona entra por `callback.html` con `/me` en 503: ni un dato del historial anterior;
+//   D. vuelve Spotify: se va la franja y la nube arranca una sola vez; si vuelve otra cuenta, se recarga;
+//   E. `/me` se cae con la app abierta: el historial sigue;
+//   F. `#sin-clasificar`: salir a mitad y volver → resultado y UN escaneo; con «Actualizar» en el medio, el nuevo; colgado, el error,
+//      y se puede repetir;
+//   G. 403: la pantalla de la 171, al arrancar y al reintentar desde la franja.
+// Cada puerta corre aunque la anterior falle. `?solo=A` corre una (o varias: `?solo=AB`).
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { LIKES, nombre } from '/banco/otra-persona-datos.mjs';
+import { idbSetCached, idbDel } from '/js/idb.js';
+import { HISTORY_OWNER_ID } from '/js/features/history-data.js';
+import { OWNER_KEYS } from '/js/history-keys.js';
+
+const SOLO = new URLSearchParams(location.search).get('solo');
+const rojos = [], dichos = [];
+let puertaActual = '';
+const afirmar = (c, msg) => { if (!c) rojos.push(`${puertaActual}: ${msg}`); };
+const reloj = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Hasta `seg` segundos de reloj virtual a que se cumpla. Cada vuelta hace un pedido local: sin eso el reloj deja atrás a IndexedDB. */
+async function llegar(cond, seg) {
+  for (let i = 0; i < seg; i++) {
+    if (cond()) return true;
+    await reloj(1000);
+    for (let k = 0; k < 5; k++) await fetch('/banco/esperar.mjs', { cache: 'no-store' }).then((x) => x.text());
+  }
+  return !!cond();
+}
+const texto = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+const hasta = (cond, que, vueltas = 3000) => esperarReal(cond, { que, vueltas });
+const ctl = window.__ctl = {};
+const LISTAS = () => [{ id: 'listaUnoInventada00000', snap: 'a1', pistas: [0] }, { id: 'listaDosInventada00000', snap: 'b1', pistas: [1] }];
+
+let n = 0, f = null;
+const win = () => f.contentWindow;
+const $ = (s) => f.contentDocument?.querySelector(s);
+const main = () => texto($('#main-content'));
+const franja = () => texto($('#banner-degradado-causa') || $('.banner-degradado-texto'));
+async function abrir(extra = '') {
+  f = document.createElement('iframe'); f.width = 1366; f.height = 591;
+  f.src = `/banco/sin-spotify-caso.html?n=${++n}${extra}`;
+  document.getElementById('marcos').replaceChildren(f);
+  await hasta(() => win()?.__listo, 'que el marco esté', 7000);
+}
+/** El navegador de alguien que ya usó la app: entró, `/me` contestó y se guardó todo. */
+async function usada({ confirmada = true } = {}) {
+  localStorage.clear();
+  for (const k of Object.values(OWNER_KEYS)) await anclar(idbDel(k));
+  await anclar(idbSetCached('all_liked_tracks', LIKES, null));   // acá: al cambiar de cuenta la app los borra, como debe
+  Object.assign(ctl, { me: 'ok', uid: HISTORY_OWNER_ID, listas: LISTAS(), demora: 0, cuelgaListas: false });
+  await abrir();
+  if (!confirmada) localStorage.removeItem('sp_sesion_confirmada');
+}
+const seVe = () => main().includes(nombre(1));
+const OCULTO = /no hemos podido confirmar|confirmar tu identidad|identidad/i;
+async function irA(hash, cond, que, vueltas) { win().location.hash = hash; await hasta(cond, que, vueltas); }
+async function puerta(id, fn) {
+  if (SOLO && !SOLO.includes(id)) return;
+  puertaActual = id; document.getElementById('progreso').textContent = id;
+  const antes = rojos.length;
+  try { await fn(); } catch (e) { rojos.push(`${id}: ${e.message.slice(0, 220)}`); }
+  if (rojos.length === antes) dichos.push(id);
+}
+const CORTES = { 503: 'Spotify no contesta.', red: 'No hay conexión.', cuelga: 'Spotify no contesta.' };
+const OCULTA = ' Tu historial queda oculto hasta poder comprobar quién eres.';
+
+try {
+  await puerta('A', async () => {
+    await usada();
+    for (const [me, frase] of Object.entries(CORTES)) {
+      ctl.me = me;
+      await abrir();
+      afirmar($('#my-history-btn'), `${me}: la app abre («${texto($('#app')).slice(0, 60)}»)`);
+      if (!$('#my-history-btn')) continue;
+      if (me === 'cuelga') afirmar(win().__tardo < 12000, `colgado: abre en menos de 12 s (${Math.round(win().__tardo)})`);
+      afirmar(franja() === `${frase} La app funciona con lo que tenías guardado.`, `${me}: la franja («${franja()}»)`);
+      await irA('#wrapped', seVe, `${me}: que el Wrapped muestre el historial`);
+      afirmar(!win().__errores.length, `${me}: sin errores (${win().__errores.join(' · ')})`);
+    }
+  });
+
+  await puerta('B', async () => {
+    await usada({ confirmada: false });
+    for (const [me, frase] of Object.entries(CORTES)) {
+      ctl.me = me;
+      await abrir();
+      afirmar($('#my-history-btn'), `${me}: la app abre`);
+      if (!$('#my-history-btn')) continue;
+      afirmar(franja() === `${frase} La app funciona con lo que tenías guardado.${OCULTA}`, `${me}: la franja («${franja()}»)`);
+      f.width = 390;
+      await llegar(() => false, 1);
+      afirmar(f.contentDocument.documentElement.scrollWidth <= 390 && $('.banner-degradado').scrollWidth <= 390, `${me}: a 390 px la franja no desborda (${f.contentDocument.documentElement.scrollWidth})`);
+      f.width = 1366;
+      await irA('#wrapped', () => seVe() || OCULTO.test(main()), `${me}: que el Wrapped diga algo`, 9000);
+      afirmar(!seVe() && !win().__pedidosData.length, `${me}: el historial, oculto (${win().__pedidosData.join(' · ')})`);
+    }
+  });
+
+  await puerta('C', async () => {
+    await usada();
+    const antes = localStorage.getItem('sp_sesion_confirmada');
+    await irA('#wrapped', seVe, 'el Wrapped de la primera cuenta');   // deja su historial en IndexedDB y en memoria
+    Object.assign(ctl, { me: '503', uid: 't172-otra-inventada' });
+    await abrir('&callback=1');
+    afirmar(/index\.html$/.test(win().__salio || ''), 'entra por callback.html');
+    afirmar(!localStorage.getItem('sp_sesion_confirmada'), `la confirmación anterior no queda (antes: ${!!antes})`);
+    await abrir();
+    for (const v of ['wrapped', 'records', 'covers', 'skips', 'calendario']) {
+      win().location.hash = `#${v}`;
+      await hasta(() => $(`.nav-link[data-route="${v}"]`)?.classList.contains('active') || seVe(), `que #${v} esté`, 9000);
+      await hasta(() => !$('#main-content .spinner'), `#${v} sin ruedita`, 9000);
+      await llegar(() => false, 3);   // que lo que tenga que pintar, pinte
+      afirmar(!/Disco \d\d|Banda Inventada|Tema \d/.test(main()), `#${v}: ni un dato de la otra cuenta («${main().slice(0, 100)}»)`);
+    }
+    afirmar(!win().__pedidosData.length, `ni pide sus JSON (${win().__pedidosData.join(' · ')})`);
+  });
+
+  await puerta('D', async () => {
+    for (const confirmada of [true, false]) {
+      await usada({ confirmada });
+      ctl.me = '503';
+      await abrir();
+      await reloj(12000);
+      afirmar(win().__nubes === 0, 'sin Spotify, la nube no arranca');
+      ctl.me = 'ok';
+      win().dispatchEvent(new (win().Event)('online'));
+      await hasta(() => !$('#banner-degradado'), 'que se vaya la franja');
+      afirmar(JSON.parse(localStorage.getItem('sp_sesion_confirmada') || '{}').id === HISTORY_OWNER_ID, 'la identidad queda confirmada');
+      afirmar(/Spotify volvió a responder\./.test(texto(f.contentDocument.body)) && /Recarga la página para ver tu historial/.test(texto(f.contentDocument.body)) === !confirmada, 'el aviso');
+      await reloj(12000);
+      win().dispatchEvent(new (win().Event)('online'));
+      await reloj(12000);
+      afirmar(win().__nubes === 1, `la nube arranca una sola vez (${win().__nubes})`);
+    }
+    await usada();
+    ctl.me = '503';
+    await abrir();
+    Object.assign(ctl, { me: 'ok', uid: 't172-otra-inventada' });
+    const marco = win(); marco.__listo = false; marco.__viejo = true;
+    $('#banner-degradado-btn').click();
+    await hasta(() => win()?.__listo && !win().__viejo, 'que se recargue con la otra cuenta');
+    afirmar(!$('#banner-degradado') && localStorage.getItem('fonoteca_last_user_id') === ctl.uid, 'si vuelve otra cuenta, se recarga con la suya');
+  });
+
+  await puerta('E', async () => {
+    await usada();
+    ctl.me = '503';
+    await irA('#wrapped', () => seVe() || OCULTO.test(main()), 'que el Wrapped diga algo', 6000);
+    afirmar(seVe(), 'con `/me` caído a mitad, el Wrapped sigue');
+    await irA('#records', () => $('.nav-link[data-route="records"]').classList.contains('active') && !$('#main-content .spinner'), 'los récords', 6000);
+    afirmar(/Banda Inventada|Tema \d|Disco \d\d/.test(main()), `y los récords también («${main().slice(0, 100)}»)`);
+  });
+
+  await puerta('F', async () => {
+    await usada();
+    ctl.demora = 6000;
+    const items = () => win().__sim.reg.llamadas.filter((l) => /\/items/.test(l.ruta)).length;
+    const sin = () => texto($('.sc-summary-n'));
+    const enHome = () => irA('#home', () => $('.home-card'), 'el inicio');
+    win().location.hash = '#sin-clasificar';
+    await hasta(() => items() === 2, 'que empiece el escaneo');
+    await reloj(1000);
+    await enHome();
+    win().location.hash = '#sin-clasificar';
+    await llegar(() => sin() === '2', 60);
+    afirmar(sin() === '2', `salir a mitad y volver: el resultado («${texto($('#sc-content')).slice(0, 60)}»)`);
+    afirmar(items() === 2, `y un solo escaneo (${items()} pedidos de items para 2 listas)`);
+    if (sin() !== '2') return;
+
+    const actualizar = async () => { $('#sc-refresh-btn').click(); const i0 = items(); await hasta(() => items() > i0, 'que «Actualizar» escanee'); await enHome(); };
+    ctl.listas[0] = { ...ctl.listas[0], snap: 'a2', pistas: [0, 2] };
+    await actualizar();
+    win().location.hash = '#sin-clasificar';
+    await hasta(() => $('.sc-summary-n'), 'lo que había');
+    afirmar(sin() === '2', 'al volver con el escaneo en curso, pinta lo que hay');
+    await llegar(() => sin() === '1', 30);
+    afirmar(sin() === '1', `y después el resultado nuevo (${sin()})`);
+    ctl.listas[1] = { ...ctl.listas[1], snap: 'b2', pistas: [] };
+    await actualizar();
+    await llegar(() => false, 15);
+    win().location.hash = '#sin-clasificar';
+    await llegar(() => sin() === '2', 20);
+    afirmar(sin() === '2', `si terminó mientras no estabas, también el nuevo (${sin()})`);
+
+    ctl.cuelgaListas = true;
+    $('#sc-refresh-btn').click();
+    await llegar(() => /Error/.test(texto($('#sc-content'))), 100);
+    afirmar(/Error: Spotify no contesta\. Vuelve a intentarlo en un rato\./.test(texto($('#sc-content'))), `colgado: lo dice («${texto($('#sc-content')).slice(0, 80)}»)`);
+    ctl.cuelgaListas = false;
+    await enHome();
+    win().location.hash = '#sin-clasificar';
+    await llegar(() => sin() === '2', 30);
+    afirmar(sin() === '2', `y volviendo se repite (${sin()})`);
+    afirmar(!win().__errores.length, `sin errores (${win().__errores.join(' · ')})`);
+  });
+
+  await puerta('G', async () => {
+    await usada();
+    ctl.me = '403';
+    await abrir();
+    afirmar($('[data-sin-permiso]') && !$('#my-history-btn'), 'al arrancar, la pantalla de la cuenta sin permiso');
+    ctl.me = '503';
+    await abrir();
+    ctl.me = '403';
+    const marco = win(); marco.__listo = false; marco.__viejo = true;
+    $('#banner-degradado-btn')?.click();
+    await hasta(() => win()?.__listo && !win().__viejo, 'que se recargue', 1500);
+    afirmar($('[data-sin-permiso]'), 'y si la franja reintenta y contesta 403, también');
+  });
+
+  document.documentElement.dataset.resumen = `verdes: ${dichos.join(' ')} · reloj virtual=${Math.round(performance.now())} ms`;
+  if (rojos.length) fallar(new Error(`${rojos.length} asserts en rojo\n  · ${rojos.join('\n  · ')}`));
+  else { document.getElementById('progreso').textContent = dichos.join(' '); listo(); }
+} catch (e) { fallar(e); }
+</script>
+</body></html>

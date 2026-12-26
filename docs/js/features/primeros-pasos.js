@@ -3,11 +3,11 @@
 // 0 pedidos a Spotify: el uid es el del `/me` del arranque, y los tres pasos se miran en IndexedDB. La monta `renderHome()`
 // (`app.js`) DESPUÉS de pintar el inicio, y nunca con la cuenta del dueño ni con `/me` caído. Con los tres hechos no sale.
 
-import { getBestAvailableLikes, getLikesCacheTimestamp } from '../api.js?v=405';
-import { prefKey } from '../storage.js?v=405';
-import { hayLikesDeOtro } from '../util/likes-de-otro.js?v=405';
-import { hasLocalHistory, falloDeLecturaDelHistorial, esCuentaDelDueno } from './history-data.js?v=405';
-import { cuantasFaltan } from './tapas-propias.js?v=405';
+import { getBestAvailableLikes, getLikesCacheTimestamp } from '../api.js?v=406';
+import { prefKey } from '../storage.js?v=406';
+import { hayLikesDeOtro } from '../util/likes-de-otro.js?v=406';
+import { hasLocalHistory, falloDeLecturaDelHistorial, esCuentaDelDueno } from './history-data.js?v=406';
+import { cuantasFaltan } from './tapas-propias.js?v=406';
 
 const OCULTO_KEY = 'primeros_pasos_oculto_v1';
 

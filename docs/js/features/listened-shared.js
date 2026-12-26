@@ -1,9 +1,9 @@
-import { getAllUserPlaylists } from '../api.js?v=405';
-import { escapeHtml } from '../ui/components.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { isJunkTrack } from '../util/junk.js?v=405';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=405';
-import { prefKey, migratePrefKey } from '../storage.js?v=405';
+import { getAllUserPlaylists } from '../api.js?v=406';
+import { escapeHtml } from '../ui/components.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { isJunkTrack } from '../util/junk.js?v=406';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=406';
+import { prefKey, migratePrefKey } from '../storage.js?v=406';
 
 const PID_KEY = 'listened_albums_playlist_id';
 const PNAME_KEY = 'listened_albums_playlist_name';

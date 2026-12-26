@@ -20,8 +20,8 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=405';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=405';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=406';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=406';
 
 export const COPIA_VERSION = 3;
 export const CENSO_VERSION = '2026-12-26';   // (tanda 170) + el testigo de la nube, y la base de colores se une
@@ -208,6 +208,9 @@ export const CENSO = [
   e('ls', LIKES_DE_OTRO_KEY, 4, false, 'api.js (revisarCambioDeUsuario, borrarLikesDeOtro)', 'que la caché de me gusta es de otra cuenta y falta borrarla'),
   e('ls', 'fonoteca_perfil_v1', 4, false, 'app.js:133', 'el perfil de Spotify del último arranque'),
   e('ls', 'sp_granted_scopes', 4, false, 'auth.js:145', 'los permisos que dio el login (se rehacen al entrar)'),
+  // (T172) 🔴 Clase 4 y no 5: `contieneSecreto()` buscaría el valor en la copia, y la copia trae el id.
+  e('ls', 'sp_sesion', 4, false, 'util/sesion-confirmada.js', 'un valor al azar por cada entrada (no es un token)'),
+  e('ls', 'sp_sesion_confirmada', 4, false, 'util/sesion-confirmada.js', 'qué cuenta confirmó Spotify en esta entrada'),
   p('ls', 'spc_', 4, false, 'storage.js:53 (cacheSet: api.js:234, 611)', 'la caché de 24 h (playlists; y los me gusta de antes de v=86)'),
   e('ls', 'spotify_artist_imgs_v1', 4, false, 'features/artist-card.js:36', 'las fotos de los artistas'),
   e('ls', 'itunes_preview_cache_v3', 4, false, 'api/itunes.js:36', 'los previews de iTunes'),

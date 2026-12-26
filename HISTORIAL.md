@@ -1,5 +1,32 @@
 # spotify-web — Notas técnicas
 
+## 🔌 Un corte de Spotify no te echa ni te deja esperando (tanda 172, v=406)
+
+Tres fallos: un corte de internet cerraba la sesión, «Sin clasificar» se quedaba con la ruedita, y con Spotify caído la app no abría.
+
+- 🔴 **Renovar (`auth.js`)**: sesión muerta es SOLO `invalid_grant` o que no haya refresh token (`e.sesionMuerta`): ahí se borran los tokens y se va al
+  login. Todo lo demás es pasajero (`e.pasajero`, con `e.causa`: `red`, `tope`, `servidor`, `limite`) y no borra nada. Tope de 10 s; reintentos a 1 y 3 s,
+  salvo con el tope vencido o un 4xx que no sea 429. Va dentro de `navigator.locks` (`fonoteca-sesion`): dos pestañas, un pedido. Antes de guardar se mira
+  que el refresh token siga siendo el mismo: cerrar sesión en otra pestaña no se deshace.
+- 🔴 **La sesión confirmada (`util/sesion-confirmada.js`)**: `sp_sesion` es un valor al azar por cada entrada; `sp_sesion_confirmada = { id, sesion }` se
+  escribe cuando `/me` contesta. `identidadConfirmada()` da el id solo si la sesión es la de ahora y el id es el de `fonoteca_last_user_id`. La sesión se lee
+  ANTES del pedido y se compara al escribir. Las dos son clase 4 en el `CENSO`: en la 5, `contieneSecreto()` buscaría el id en la copia.
+- **`getCurrentUserId()`**: con `/me` caído por algo pasajero devuelve el confirmado, sin memoizarlo. Con 401 (aunque después falle la renovación,
+  `e.con401`), 403 o la sesión muerta, tira como siempre. Si el arranque ya fue degradado, no pide nada (`marcarArranqueDegradado()`).
+- **Abrir sin Spotify (`app.js`)**: `/me` con tope de 10 s. 429, 5xx, sin red, tope y renovación pasajera abren con el perfil guardado; la franja dice la causa.
+  El 403 va antes, también al reintentar. Al volver (también con el evento `online`): se confirma, se revisa el cambio de cuenta y arranca la nube; si es otra
+  cuenta, se recarga. Si se abrió sin confirmar, el historial vuelve al recargar: `history-data.js` recuerda el fallo toda la carga, y no se tocó.
+- **`spotifyFetch()`**: cada GET, tope de 20 s con el cuerpo incluido y un solo reintento. 🔴 POST, PUT y DELETE, igual que antes. El tope usa
+  `AbortSignal.timeout()` y está escrito en `api.js`, sin módulo aparte: cuatro suites cargan `api.js` doblando todo lo que no conocen.
+- **`#sin-clasificar`**: cada visita corre su `load()` y pinta solo si su ruta sigue vigente; lo que se comparte es el ESCANEO (`cruceDe()`). «Detener» y el
+  primer fallo sueltan a todos en el acto. Volver con un «Actualizar» en curso, o ya terminado, muestra el resultado nuevo.
+
+**Lo que NO resuelve:** en modo degradado sin confirmar se oculta el historial de escuchas, pero los me gusta, las playlists y el nombre guardados son los del
+último que usó el navegador. Con 429 ya era así; ahora también con 5xx y sin red. Con `/me` caído a mitad de la carga, cada vista de historial espera los
+reintentos (unos 16 s con 503) antes de usar la confirmada.
+
+**No medido:** un corte real de Spotify y una renovación real.
+
 ## 👥 Otra persona entra y usa lo suyo (tanda 171, v=405)
 
 Otra cuenta autorizada en Spotify entra, ve qué le falta cargar y usa la app con sus datos, también «Mis tapas» y W-Three. A Ian no le cambia nada:
@@ -3224,7 +3251,9 @@ Dos cosas que dejó el barrido:
 escrito a mano deja fuera justo lo último que se añadió — el listado sale de
 `registerRoute()` en `app.js`, no de la memoria.
 
-**PENDIENTE: `#sin-clasificar` se cuelga para toda la sesión.** Con la familia
+**~~PENDIENTE~~ 🟩 CERRADO en v=406 (tanda 172): `#sin-clasificar` se colgaba para toda la sesión.** Eran DOS causas: la de abajo (un
+pedido que nunca contesta deja el candado puesto) y otra que no pide ningún corte: salir a mitad y volver. La visita nueva salía por
+`if (scanning) return` y la vieja terminaba sin pintar, porque su ruta ya no era la vigente. Lo que decía: con la familia
 de endpoints de playlists en 429, la vista se queda con el spinner «Cruzando tus
 likes con tus playlists…» **para siempre**: sin mensaje, sin error, sin toast, y
 sin salida salvo recargar. Medido: **cero peticiones nuevas** en 15 s, y cero
@@ -3239,7 +3268,7 @@ nuevo. **No es una regresión de la vigencia de ruta de v=175**: esas guardas so
 
 Comparar con `#listened` y `#wthree`, que en las MISMAS condiciones de 429
 pintan una tarjeta de error: la vista renderiza y dice qué pasa. El arreglo
-natural es un timeout en el cruce y soltar el lock pase lo que pase. Sin hacer.
+natural es un timeout en el cruce y soltar el lock pase lo que pase. ~~Sin hacer.~~ Hecho en v=406.
 
 ## El tope de `lazy-img` no puede blanquear lo que se está viendo (v=193/194)
 
@@ -7331,6 +7360,11 @@ compara contra `HISTORY_OWNER_ID`, y el candado está en `loadOne()`
 (`features/history-data.js`), **donde se entregan los datos, no donde se dibuja
 el cartel** — arreglarlo solo en `isOwner()` no cerraba nada (v=190). Un amigo
 **no ve ni un dato de escucha de Ian**, y eso es deliberado.
+
+🔁 **Desde v=406 (tanda 172) el candado acepta la sesión ya confirmada.** Con `/me` caído, si Spotify ya contestó quién eres DURANTE esta misma
+entrada, el historial se ve. Es seguro porque no se apoya en «el último que usó el navegador»: cada entrada por `callback.html` escribe un valor nuevo
+(`sp_sesion`) y borra lo confirmado, así que otra persona arranca sin confirmar, y sin confirmar sigue oculto. Con 401, 403 o la sesión caducada,
+también. `isOwner()` y `loadOne()` no cambiaron: preguntan lo mismo a `getCurrentUserId()`.
 
 🟩 **Pero BYOH funciona para cualquiera.** Sube su *Extended Streaming History*
 (ZIP) y `processStreamingHistory()` le produce **los siete** juegos de datos

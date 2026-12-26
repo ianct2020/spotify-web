@@ -16,26 +16,26 @@
 import {
   getAllUserPlaylists, getAllPlaylistItems, getBestAvailableLikes,
   getCurrentUserId, removeLikedTracks, checkLibraryContains,
-} from '../api.js?v=405';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=405';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=405';
-import { createHiddenStore, uriDeTrackId, normPlaylistName } from '../util/hidden-sync.js?v=405';
-import { prefKey, migratePrefKey } from '../storage.js?v=405';
-import { addUrisToPlaylists, toastAddResult, getOwnPlaylists } from '../util/playlist-add.js?v=405';
-import { escapeHtml, pageHeader, showProgress, hideProgress, isCancelled, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=405';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=405';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=405';
-import { showToast } from '../ui/toast.js?v=405';
-import { getPreview } from '../api/preview-providers.js?v=405';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=405';
-import { openTrackCard } from './track-card.js?v=405';
-import { normText } from '../util/track-match.js?v=405';
-import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=405';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=405';
-import { createLazyImages } from '../ui/lazy-img.js?v=405';
-import { coverAtSize } from '../util/cover-size.js?v=405';
-import { fmtDiaCorto } from '../util/fecha.js?v=405';
+} from '../api.js?v=406';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=406';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=406';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=406';
+import { createHiddenStore, uriDeTrackId, normPlaylistName } from '../util/hidden-sync.js?v=406';
+import { prefKey, migratePrefKey } from '../storage.js?v=406';
+import { addUrisToPlaylists, toastAddResult, getOwnPlaylists } from '../util/playlist-add.js?v=406';
+import { escapeHtml, pageHeader, showProgress, hideProgress, isCancelled, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=406';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=406';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=406';
+import { showToast } from '../ui/toast.js?v=406';
+import { getPreview } from '../api/preview-providers.js?v=406';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=406';
+import { openTrackCard } from './track-card.js?v=406';
+import { normText } from '../util/track-match.js?v=406';
+import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=406';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=406';
+import { createLazyImages } from '../ui/lazy-img.js?v=406';
+import { coverAtSize } from '../util/cover-size.js?v=406';
+import { fmtDiaCorto } from '../util/fecha.js?v=406';
 
 const HIDDEN_KEY = 'sin_clasificar_ocultas';
 const EXCLUDED_KEY = 'sin_clasificar_excluidas';
@@ -66,7 +66,12 @@ const SORTS = [
 ];
 
 let state = null;      // { rows, likesCount, ownPlaylists, scannedAt, scanMs }
-let scanning = false;
+// (T172) El escaneo en curso, compartido por todas las visitas: `{ clave, promesa }`, o `null`. `clave` son los ids de las playlists
+// que cruza. Hasta v=405 era un booleano: la visita que volvía salía por `if (scanning) return` y la vieja no pintaba (su ruta ya no
+// era la vigente), así que la ruedita quedaba para siempre.
+let escaneo = null;
+// Pediste uno nuevo, o terminó uno y ninguna visita lo pasó a `state`: lo que hay en memoria es lo de antes, y volver no se queda con eso.
+let cruceSinVer = false;
 let filterText = '';
 let sortMode = 'recent';   // se resuelve de verdad en render(), ver prefKey()
 let showingHidden = false;
@@ -190,6 +195,8 @@ export async function render(container) {
   `;
   if (state) {
     renderResults();
+    // (T172) Con un escaneo en curso (o terminado sin nadie mirando), lo de memoria es viejo: se pinta y se espera el nuevo.
+    if (escaneo || cruceSinVer) await load({ force: false });
     // El router llama a esto al salir de la ruta. Sin él quedarían vivos los
     // IntersectionObserver (centinela de la lista y tapas) sobre nodos ya
     // desconectados del documento.
@@ -215,9 +222,10 @@ function teardown() {
 
 // ── Carga y cruce ────────────────────────────────────────────────────────────
 
+// Cada visita corre su propio `load()` y pinta solo si su ruta sigue vigente; lo que se comparte es el escaneo (`cruceDe()`).
 async function load({ force }) {
-  if (scanning) return;
-  scanning = true;
+  const turno = { arranco: false, ajeno: false };   // ¿quién arrancó el escaneo que falló? El toast lo da esa visita, una sola.
+  if (force) cruceSinVer = true;   // desde ya: si te vas antes de que arranque el escaneo, volver lo hace
   const t0 = performance.now();
   // Ver util/vigencia-ruta.js. Esta vista baja la biblioteca Y cruza todas las
   // playlists propias: es de las más largas que hay.
@@ -269,22 +277,10 @@ async function load({ force }) {
     const deOcultos = own.filter(p => esPlaylistDeOcultos(p.name)).map(p => p.name);
     console.log(`[sin-clasificar] ${toScan.length} playlists a cruzar de ${own.length} propias · ignoradas por id: ${own.filter(p => excluded.has(p.id)).map(p => `${p.name} (${p.id})`).join(', ') || '—'}${deOcultos.length ? ` · fuera por ser de ocultos: ${deOcultos.join(', ')}` : ''}`);
 
-    let cross = force ? null : await idbGetCached(CROSS_KEY).catch(() => null);
-    if (!ruta.vigente()) return;
-    // Si cambió qué playlists entran al cruce, lo cacheado ya no sirve.
-    if (cross && cross.scanned?.join(',') !== toScan.map(p => p.id).join(',')) cross = null;
-
-    let scanMs = 0;
-    if (!cross) {
-      cross = await scanPlaylists(toScan);
-      scanMs = Math.round(performance.now() - t0);
-      cross.at = Date.now();
-      cross.scanMs = scanMs;
-      // El cruce se guarda IGUAL aunque el usuario se haya ido: costó minutos y
-      // es válido. Lo que no se hace es pintarlo.
-      await idbSetCached(CROSS_KEY, cross, CROSS_TTL_MIN).catch(() => {});
-      if (!ruta.vigente()) return;
-    }
+    const cruce = await cruceDe(toScan, { force, ruta, turno });
+    if (!cruce || !ruta.vigente()) return;
+    const { cross, scanMs } = cruce;
+    cruceSinVer = false;
 
     const ids = new Set(cross.ids);
     const keys = new Set(cross.keys);
@@ -344,20 +340,67 @@ async function load({ force }) {
     console.log(`[sin-clasificar] ${rows.length} sin clasificar de ${likes.length} likes · ${state.fromCache ? 'cache' : 'escaneo'} · total ${state.totalMs} ms`);
     renderResults();
   } catch (e) {
-    hideProgress();
+    if (!escaneo) hideProgress();
+    const vigente = ruta.vigente();
+    const conToast = turno.arranco || (vigente && !turno.ajeno);
     if (isCancelled(e)) {
-      showToast('Escaneo detenido — lo que se bajó quedó guardado', 'warning');
+      if (conToast) showToast('Escaneo detenido — lo que se bajó quedó guardado', 'warning');
+      if (!vigente) return;
       const c = document.getElementById('sc-content');
       if (c && !state) c.innerHTML = `<div class="card"><p style="margin:0">Escaneo detenido. Pulsa «Actualizar» para retomarlo.</p></div>`;
       else if (state) renderResults();
     } else {
       console.error('[sin-clasificar]', e);
+      if (conToast) showToast('No se pudo completar el cruce: ' + e.message, 'error');
+      if (!vigente) return;
       const c = document.getElementById('sc-content');
       if (c) c.innerHTML = `<div class="card"><p style="color:var(--color-error)">Error: ${escapeHtml(e.message)}</p></div>`;
-      showToast('No se pudo completar el cruce: ' + e.message, 'error');
     }
+  }
+}
+
+/**
+ * (T172) El cruce de estas playlists: el que está en curso si es el mismo, el guardado, o uno nuevo. `null` si la visita se fue
+ * mientras esperaba (y entonces no arranca nada). `scanMs` es 0 cuando salió de la caché.
+ */
+async function cruceDe(playlists, { force, ruta, turno }) {
+  const clave = playlists.map(p => p.id).join(',');
+  for (;;) {
+    if (escaneo) {
+      turno.ajeno = true;
+      if (escaneo.clave === clave) return escaneo.promesa;
+      // El de otra lista (cambió «Playlists ignoradas»): se espera a que termine, bien o mal, y sigue el de esta visita.
+      await escaneo.promesa.catch(() => {});
+      turno.ajeno = false;
+      if (!ruta.vigente()) return null;
+      continue;
+    }
+    if (!force) {
+      const cross = await idbGetCached(CROSS_KEY).catch(() => null);
+      if (!ruta.vigente()) return null;
+      if (escaneo) continue;   // otra visita arrancó uno mientras se leía
+      // Si cambió qué playlists entran al cruce, lo cacheado ya no sirve.
+      if (cross && cross.scanned?.join(',') === clave) return { cross, scanMs: 0 };
+    }
+    turno.arranco = true;
+    escaneo = { clave, promesa: escanearYGuardar(playlists) };
+    return escaneo.promesa;
+  }
+}
+
+async function escanearYGuardar(playlists) {
+  const t0 = performance.now();
+  try {
+    const cross = await scanPlaylists(playlists);
+    const scanMs = Math.max(1, Math.round(performance.now() - t0));
+    cross.at = Date.now();
+    cross.scanMs = scanMs;
+    // El cruce se guarda IGUAL aunque el usuario se haya ido: costó minutos y es válido. Lo que no se hace es pintarlo.
+    await idbSetCached(CROSS_KEY, cross, CROSS_TTL_MIN).catch((e) => console.warn('[sin-clasificar] no se pudo guardar el cruce:', e));
+    cruceSinVer = true;
+    return { cross, scanMs };
   } finally {
-    scanning = false;
+    escaneo = null;
   }
 }
 
@@ -382,8 +425,14 @@ async function scanPlaylists(playlists) {
   const cola = playlists.map(p => ({ pl: p, retries: 0 }));
   let hechas = 0;
   let aborted = false;
-  let fatal = null;
-  const cancelar = () => { aborted = true; };
+  // (T172) Suelta a quien espera EN EL ACTO, al detener y al primer fallo: antes esperaba a que contestaran los pedidos en vuelo.
+  let soltar;
+  const parada = new Promise((_, rechazar) => { soltar = rechazar; });
+  const cancelar = () => {
+    aborted = true;
+    cruceSinVer = false;   // lo detuviste: volver no lo arranca de nuevo
+    soltar(new Error('Carga cancelada'));
+  };
   progreso(`Escaneando playlists… (0/${total})`, 0, total, cancelar);
 
   const worker = async () => {
@@ -396,6 +445,7 @@ async function scanPlaylists(playlists) {
         // El progreso por página no es decorativo: showProgress cierra el pill si
         // pasan 10 s sin novedades, y bajar una playlist grande tarda bastante más.
         const items = await getAllPlaylistItems(pl.id, ({ loaded }) => {
+          if (aborted) return;   // el pill ya es de otro escaneo, o de nadie
           progreso(`Escaneando «${pl.name}»… ${loaded.toLocaleString('es-ES')} pista${loaded === 1 ? '' : 's'} (${hechas}/${total})`, hechas, total, cancelar);
         });
         for (const item of items) {
@@ -415,21 +465,20 @@ async function scanPlaylists(playlists) {
           console.warn(`[sin-clasificar] «${pl.name}»: rate limit, reintento ${tarea.retries}/${SCAN_RATE_RETRIES}`);
           continue;
         } else {
-          fatal = fatal || e;
           aborted = true;
+          soltar(e);
           return;
         }
       }
+      if (aborted) return;
       hechas++;
       progreso(`Escaneando playlists… (${hechas}/${total})`, hechas, total, cancelar);
       if (SCAN_PAUSE_MS) await new Promise(r => setTimeout(r, SCAN_PAUSE_MS));
     }
   };
 
-  await Promise.all(Array.from({ length: Math.min(SCAN_PARALLEL, total || 1) }, worker));
-  hideProgress();
-  if (fatal) throw fatal;
-  if (aborted) throw new Error('Carga cancelada');
+  const obreros = Promise.all(Array.from({ length: Math.min(SCAN_PARALLEL, total || 1) }, worker));
+  try { await Promise.race([obreros, parada]); } finally { hideProgress(); }
   if (skipped.length > 0) console.warn('[sin-clasificar] playlists inaccesibles:', skipped);
   return { ids: [...ids], keys: [...keys], scanned: playlists.map(p => p.id), skipped };
 }
@@ -624,7 +673,7 @@ function wire() {
 
   const refresh = content.querySelector('#sc-refresh-btn');
   if (refresh) refresh.onclick = async () => {
-    if (scanning) return;
+    if (escaneo) return;
     refresh.disabled = true;
     await idbDel(CROSS_KEY).catch(() => {});
     await load({ force: true });

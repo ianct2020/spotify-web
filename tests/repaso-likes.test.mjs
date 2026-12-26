@@ -167,7 +167,8 @@ comprobar('6h el menú lleva el enlace con data-route igual al hash', app.includ
 // T169 (v=403): wthree.js suma SOLO reflejar en el modal el me gusta de la L (`likeanadido`), con el pintado del botón extraído.
 // T171 (v=405): wthree.js suma SOLO la guarda («¿hay datos?») y la línea de `showSetup()` que dice qué es la lista.
 // Esos dos se fijan por su sha256; hasta v=402 eran los de BASE.
-for (const [f, huella] of [['src/js/api.js', '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad'], ['src/js/features/wthree.js', '249e4dab04ad1783fb98e1627f698a03c549491f6947ff0339ebb7148265f508']]) {
+// T172 (v=406): api.js suma el tope de 20 s de cada GET, la marca `pasajero` en sus errores y la identidad ya confirmada en `getCurrentUserId()`.
+for (const [f, huella] of [['src/js/api.js', 'ab771f599b7b417e78b46c997414df3fbbf00fc0582c9f9c757d56fec5f9fdea'], ['src/js/features/wthree.js', '249e4dab04ad1783fb98e1627f698a03c549491f6947ff0339ebb7148265f508']]) {
   comprobar(`6i ${f}, el sha256 de T169`, createHash('sha256').update(readFileSync(join(RAIZ, f))).digest('hex') === huella, 'cambió');
 }
 for (const f of ['src/js/util/likes-de-la-obra.js', 'src/js/util/playlist-add.js', 'src/js/ui/components.js', 'src/js/features/sync.js', 'src/js/ui/playlist-picker.js']) {

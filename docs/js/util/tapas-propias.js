@@ -5,8 +5,8 @@
 // persona, los mismos que ya leen las vistas: `albumes` (T171), `listened` («Mis tapas», W-Three, el mosaico) y `stats` (el
 // Wrapped y W-Three). Un disco es la MISMA clave en los tres: `albumKey()`, la que ya deduplica «Mis tapas».
 
-import { albumKey, coverId, coverVariant } from './album-key.js?v=405';
-import { coverUrl } from './cover-size.js?v=405';
+import { albumKey, coverId, coverVariant } from './album-key.js?v=406';
+import { coverUrl } from './cover-size.js?v=406';
 
 export const PARTES = ['albumes', 'listened', 'stats'];
 export const SEGUNDOS_POR_TAPA = 0.43;   // 0,4 de pausa y lo que tarda oEmbed: una estimación, y el texto dice «unos»

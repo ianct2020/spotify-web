@@ -18,12 +18,12 @@
 // 🔴 Los errores, sin silencio (v=154): cada uno sale como `ErrorNube` con su `texto` para la pantalla, y el error crudo va
 // a `console.warn('[nube] …')`. Nunca se devuelve nada que se lea como «guardada» si el `PUT` no contestó 200 con JSON.
 
-import { getValidToken } from '../auth.js?v=405';
-import { prefKey } from '../storage.js?v=405';
-import { exportarCopiaCompleta, getCurrentUserId } from '../api.js?v=405';
-import { contieneSecreto } from '../util/copia-completa.js?v=405';
-import { descargarBlob } from '../features/covers-wallpaper.js?v=405';
-import { NUBE_URL_KEY, NUBE_TOKEN_KEY, TOPE_BYTES, TEXTOS, validarDireccion, leerToken, conexionVigente, nombreDeCopia, textoDemasiadoGrande, textoNoEsta, textoPermitidos } from '../util/nube.js?v=405';
+import { getValidToken } from '../auth.js?v=406';
+import { prefKey } from '../storage.js?v=406';
+import { exportarCopiaCompleta, getCurrentUserId } from '../api.js?v=406';
+import { contieneSecreto } from '../util/copia-completa.js?v=406';
+import { descargarBlob } from '../features/covers-wallpaper.js?v=406';
+import { NUBE_URL_KEY, NUBE_TOKEN_KEY, TOPE_BYTES, TEXTOS, validarDireccion, leerToken, conexionVigente, nombreDeCopia, textoDemasiadoGrande, textoNoEsta, textoPermitidos } from '../util/nube.js?v=406';
 
 const claveUrl = () => prefKey(NUBE_URL_KEY);
 const claveToken = () => prefKey(NUBE_TOKEN_KEY);

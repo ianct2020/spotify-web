@@ -12,8 +12,8 @@
 // (tanda 170) Desde v=404 lo que falta se trae solo. «Contiene» se mira sobre la copia SIN lo que se quitó en este navegador
 // (`util/nube-sombra.js`): si no, traer haría volver lo quitado, y guardar pediría traerlo.
 
-import { CENSO, serializar, entradaDe } from './copia-completa.js?v=405';
-import { NO_ENTRA, esFoto } from './nube-sombra.js?v=405';
+import { CENSO, serializar, entradaDe } from './copia-completa.js?v=406';
+import { NO_ENTRA, esFoto } from './nube-sombra.js?v=406';
 
 const HORA = 60 * 60 * 1000, DIA = 24 * HORA;
 export const CADA_MS = 20 * HORA;        // cada cuánto se guarda, como mucho
