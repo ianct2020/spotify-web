@@ -13,18 +13,21 @@
 // llegada del mensaje). El aviso SE QUEDA, como red para eso y para las vistas que siguen pintando lo de antes, y dice
 // lo que es cierto ahora.
 
-import { escucharCopiaImportada } from '../util/canal-copia.js?v=403';
+import { escucharCopiaImportada } from '../util/canal-copia.js?v=404';
 
 const AVISO_ID = 'aviso-copia';
+const DE_OTRA_PESTANA = 'Se ha cargado una copia en otra pestaña. Lo que trajo ya cuenta en esta, pero recárgala para que todas las vistas lo enseñen.';
+// (tanda 170) El otro uso: esta misma pestaña trajo sola lo que faltaba de la nube (`api/nube-auto.js`). Tampoco se recarga sola.
+export const DE_LA_NUBE = 'Se ha traído lo que faltaba de tu otro navegador. Ya cuenta en esta pestaña, pero recárgala para que todas las vistas lo enseñen.';
 
-export function mostrarAvisoDeCopia() {
+export function mostrarAvisoDeCopia(texto = DE_OTRA_PESTANA) {
   if (document.getElementById(AVISO_ID)) return;
   const aviso = document.createElement('div');
   aviso.id = AVISO_ID;
   aviso.className = 'aviso-copia';
   aviso.setAttribute('role', 'alert');
   aviso.innerHTML = `
-    <span class="aviso-copia-texto">Se ha cargado una copia en otra pestaña. Lo que trajo ya cuenta en esta, pero recárgala para que todas las vistas lo enseñen.</span>
+    <span class="aviso-copia-texto">${texto}</span>
     <button class="btn btn-secondary btn-sm" id="aviso-copia-recargar" type="button">Recargar</button>
   `;
   document.body.appendChild(aviso);

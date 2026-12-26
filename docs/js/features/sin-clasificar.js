@@ -16,26 +16,26 @@
 import {
   getAllUserPlaylists, getAllPlaylistItems, getBestAvailableLikes,
   getCurrentUserId, removeLikedTracks, checkLibraryContains,
-} from '../api.js?v=403';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=403';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=403';
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=403';
-import { createHiddenStore, uriDeTrackId, normPlaylistName } from '../util/hidden-sync.js?v=403';
-import { prefKey, migratePrefKey } from '../storage.js?v=403';
-import { addUrisToPlaylists, toastAddResult, getOwnPlaylists } from '../util/playlist-add.js?v=403';
-import { escapeHtml, pageHeader, showProgress, hideProgress, isCancelled, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=403';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=403';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=403';
-import { showToast } from '../ui/toast.js?v=403';
-import { getPreview } from '../api/preview-providers.js?v=403';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=403';
-import { openTrackCard } from './track-card.js?v=403';
-import { normText } from '../util/track-match.js?v=403';
-import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=403';
-import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=403';
-import { createLazyImages } from '../ui/lazy-img.js?v=403';
-import { coverAtSize } from '../util/cover-size.js?v=403';
-import { fmtDiaCorto } from '../util/fecha.js?v=403';
+} from '../api.js?v=404';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=404';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=404';
+import { createHiddenStore, uriDeTrackId, normPlaylistName } from '../util/hidden-sync.js?v=404';
+import { prefKey, migratePrefKey } from '../storage.js?v=404';
+import { addUrisToPlaylists, toastAddResult, getOwnPlaylists } from '../util/playlist-add.js?v=404';
+import { escapeHtml, pageHeader, showProgress, hideProgress, isCancelled, confirmModal, tarjetaSinLikes } from '../ui/components.js?v=404';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=404';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=404';
+import { showToast } from '../ui/toast.js?v=404';
+import { getPreview } from '../api/preview-providers.js?v=404';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=404';
+import { openTrackCard } from './track-card.js?v=404';
+import { normText } from '../util/track-match.js?v=404';
+import { renderTrackCardRow, wireTrackCardGrid, paintCardSelection, paintPlayingCard } from '../ui/track-card-row.js?v=404';
+import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js?v=404';
+import { createLazyImages } from '../ui/lazy-img.js?v=404';
+import { coverAtSize } from '../util/cover-size.js?v=404';
+import { fmtDiaCorto } from '../util/fecha.js?v=404';
 
 const HIDDEN_KEY = 'sin_clasificar_ocultas';
 const EXCLUDED_KEY = 'sin_clasificar_excluidas';

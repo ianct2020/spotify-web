@@ -131,11 +131,14 @@ function alLlegarUnaCopia(unir) {
   UNIONES_DE_LA_COPIA.add(unir);
   if (escuchandoLaCopia) return;
   escuchandoLaCopia = true;
-  escucharCopiaImportada(() => {
-    for (const u of UNIONES_DE_LA_COPIA) {
-      try { u(); } catch (e) { console.warn('[ocultos] no pude unir lo que trajo la copia de otra pestaña:', e); }
-    }
-  });
+  escucharCopiaImportada(unirLoDeLaCopia);
+}
+
+/** El recorrido de arriba. (tanda 170) Exportado: la pestaña que trae la copia sola no se recarga y tampoco recibe su propio mensaje. */
+export function unirLoDeLaCopia() {
+  for (const u of UNIONES_DE_LA_COPIA) {
+    try { u(); } catch (e) { console.warn('[ocultos] no pude unir lo que trajo la copia de otra pestaña:', e); }
+  }
 }
 
 /** Lo que la app LEERÍA de `base` ahora: la prefijada o, si no hay, la pelada (sin migrar: eso escribe). */

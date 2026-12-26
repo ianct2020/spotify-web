@@ -242,6 +242,7 @@ echo "2b. bancos (barra · pausa-search · toasts · mosaico · novedades · esc
 # los cuatro presets y sin desborde a 1366×591 y 390×844, y la lista de KV atrasada. Con preflight y CORS como el navegador.
 # v=393 (tanda 157) le suma I a L: sin unir, 0 peticiones; unido, se guarda sola (1 GET y 1 PUT) y al recargar 1 GET; traer desde
 # otro navegador deja cada clave igual; el navegador vacío NO puede guardar encima; y la copia más nueva de otro navegador.
+# v=404 (tanda 170): L la trae sola; N, IndexedDB vacía que se recupera; O, «Conectar» en uno nuevo sin confirmación.
 # `decadas` entró en v=394 (tanda 160): la vista nueva #decadas en la app ENTERA, con 51 discos, sus años, un me gusta y una
 # discografía INVENTADOS. Abrir = 1 `/me` y 0 de lo demás en 5 s; los números = la cuenta a mano y las tres filas suman el total;
 # desplegar y «Mostrar 10 más» = 0; la lista de años y el historial caídos lo dicen; los amigos; salir a mitad; contraste y desborde.

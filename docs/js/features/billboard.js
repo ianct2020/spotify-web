@@ -10,20 +10,20 @@
 // Vigencia de ruta (v=174/v=195): después de cada `await`, si la ruta ya no es esta, no se toca el DOM. Una escritura confirmada sí
 // termina y se anota: dejar la playlist a medias por salir sería peor.
 
-import { spotifyFetch, getCurrentUserId, getBestAvailableLikes, createPlaylist, addTracksToPlaylist } from '../api.js?v=403';
-import { idbEntriesEnRango, idbGetCached, idbSetCached } from '../idb.js?v=403';
-import { prefKey } from '../storage.js?v=403';
-import { HOT100_VERSION } from '../history-keys.js?v=403';
-import { loadDays, loadArtistTracks, loadTrackPlays, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=403';
-import { getOwnPlaylists } from '../util/playlist-add.js?v=403';
-import { confirmModal, promptPlaylistName, escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=403';
-import { showToast } from '../ui/toast.js?v=403';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=403';
+import { spotifyFetch, getCurrentUserId, getBestAvailableLikes, createPlaylist, addTracksToPlaylist } from '../api.js?v=404';
+import { idbEntriesEnRango, idbGetCached, idbSetCached } from '../idb.js?v=404';
+import { prefKey } from '../storage.js?v=404';
+import { HOT100_VERSION } from '../history-keys.js?v=404';
+import { loadDays, loadArtistTracks, loadTrackPlays, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=404';
+import { getOwnPlaylists } from '../util/playlist-add.js?v=404';
+import { confirmModal, promptPlaylistName, escapeHtml, pageHeader, avisoSinLikesHtml } from '../ui/components.js?v=404';
+import { showToast } from '../ui/toast.js?v=404';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
 import {
   DECADAS, DECADA_DEFECTO, RANGOS, RANGO_DEFECTO, seleccionar, plan, indiceDeEscuchas, indiceDeLikes, etiquetaDecada, claveDeSeleccion,
   nombreSugerido, textoCuenta, textoCorte, textoOtraVersion, textoOtroArtista, claveDeTema, TEXTO_FUENTE, TEXTO_COSTE, TITULO_COSTE, TEXTO_OCUPADO,
-} from '../util/billboard.js?v=403';
-import { buscarTanda, PREFIJO_TEMA } from '../util/billboard-busqueda.js?v=403';
+} from '../util/billboard.js?v=404';
+import { buscarTanda, PREFIJO_TEMA } from '../util/billboard-busqueda.js?v=404';
 
 const ENVIADOS = 'billboard_enviados_v1';
 const PLAYLISTS = 'billboard_playlists_v1';

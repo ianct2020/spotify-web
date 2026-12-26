@@ -83,7 +83,9 @@ const IRREC = CENSO.filter((c) => c.clase === 1).map((c) => c.clave);
 ok(['discover_escuchados', 'listened_unreg_dismissed'].every((k) => IRREC.includes(k)), `los dos irrecuperables del encargo están en la clase 1 (${IRREC.length} en total)`);
 // Lo que «Limpiar caché» conserva tiene que entrar (si se conserva, no es caché).
 const LC = await import(pathToFileURL(join(raiz, 'src/js/util/limpiar-cache.js')).href);
-ok(LC.CONSERVAR_PREFIJOS.every((p) => C.entradaDe('idb', p + 'x')?.entra) && LC.CONSERVAR_CLAVES.filter((k) => k !== 'all_liked_tracks' && k !== 'all_liked_tracks_partial').every((k) => C.entradaDe('idb', k)?.entra),
+// T170: el testigo de la nube también se conserva y no entra: no es un dato, dice que esta IndexedDB es la que se igualó.
+ok(LC.CONSERVAR_PREFIJOS.includes('nube_sombra_v1_') && C.entradaDe('idb', 'nube_sombra_v1_x')?.entra === false, 'el testigo de la nube se conserva y no entra');
+ok(LC.CONSERVAR_PREFIJOS.filter((p) => p !== 'nube_sombra_v1_').every((p) => C.entradaDe('idb', p + 'x')?.entra) && LC.CONSERVAR_CLAVES.filter((k) => k !== 'all_liked_tracks' && k !== 'all_liked_tracks_partial').every((k) => C.entradaDe('idb', k)?.entra),
   'todo lo que conserva «Limpiar caché» entra (salvo los me gusta, que van en `likes`)');
 
 // ── El perfil inventado: una clave por fila del censo, más las trampas ──────────────────────────

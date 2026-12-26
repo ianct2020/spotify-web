@@ -26,16 +26,16 @@ import {
   createPlaylist,
   getCurrentUserId,
   spotifyFetch,
-} from '../api.js?v=403';
-import { prefKey, migratePrefKey } from '../storage.js?v=403';
-import { INCIDENCIAS_OCULTOS_MAX } from './topes-registros.js?v=403';
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=403';
-import { invalidateOwnPlaylists } from './playlist-add.js?v=403';
-import { OCULTOS_ITEMS_PREFIX } from './ocultos-items-clave.js?v=403';
-import { MARCA_DESDE_COPIA, leerMarca, clavesDeLaMarca, sacarDeLaMarca, dejarEnLaMarca } from './ocultos-desde-copia.js?v=403';
-import { escucharCopiaImportada } from './canal-copia.js?v=403';
-import { leerConPrefijo, unirConjuntoEnMemoria, unirMapaEnMemoria } from './union-en-memoria.js?v=403';
-import { showToast } from '../ui/toast.js?v=403';
+} from '../api.js?v=404';
+import { prefKey, migratePrefKey } from '../storage.js?v=404';
+import { INCIDENCIAS_OCULTOS_MAX } from './topes-registros.js?v=404';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=404';
+import { invalidateOwnPlaylists } from './playlist-add.js?v=404';
+import { OCULTOS_ITEMS_PREFIX } from './ocultos-items-clave.js?v=404';
+import { MARCA_DESDE_COPIA, leerMarca, clavesDeLaMarca, sacarDeLaMarca, dejarEnLaMarca } from './ocultos-desde-copia.js?v=404';
+import { escucharCopiaImportada } from './canal-copia.js?v=404';
+import { leerConPrefijo, unirConjuntoEnMemoria, unirMapaEnMemoria } from './union-en-memoria.js?v=404';
+import { showToast } from '../ui/toast.js?v=404';
 
 const PLAYLIST_DESC = 'Lista interna de Fonoteca: lo que ocultaste en esta vista. Si la borras, se pierden los ocultos.';
 
@@ -131,11 +131,14 @@ function alLlegarUnaCopia(unir) {
   UNIONES_DE_LA_COPIA.add(unir);
   if (escuchandoLaCopia) return;
   escuchandoLaCopia = true;
-  escucharCopiaImportada(() => {
-    for (const u of UNIONES_DE_LA_COPIA) {
-      try { u(); } catch (e) { console.warn('[ocultos] no pude unir lo que trajo la copia de otra pestaña:', e); }
-    }
-  });
+  escucharCopiaImportada(unirLoDeLaCopia);
+}
+
+/** El recorrido de arriba. (tanda 170) Exportado: la pestaña que trae la copia sola no se recarga y tampoco recibe su propio mensaje. */
+export function unirLoDeLaCopia() {
+  for (const u of UNIONES_DE_LA_COPIA) {
+    try { u(); } catch (e) { console.warn('[ocultos] no pude unir lo que trajo la copia de otra pestaña:', e); }
+  }
 }
 
 /** Lo que la app LEERÍA de `base` ahora: la prefijada o, si no hay, la pelada (sin migrar: eso escribe). */

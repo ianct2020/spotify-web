@@ -32,6 +32,9 @@
 //   M. (T164) La cuenta del owner en dos navegadores, el otro con un detalle por día más nuevo en la nube: no deja guardar y dice qué
 //      falta; la confirmación dice que cambia y hasta qué día llega cada uno; queda el nuevo, el final lo dice, y vuelve a guardar.
 //
+//   N. (T170) Unido y con IndexedDB vacía: al abrir se recupera entera, me gusta incluidos, con 0 /me/tracks, y sale la franja.
+//   O. (T170) «Conectar» en uno nuevo trae la copia sin confirmación; si sus listas tienen algo propio, pregunta, y «Cancelar» no escribe.
+//
 //   ?solo=A,B     corre esas.
 //   ?tamano=ian   el instrumento del peso: el perfil del tamaño de Ian (SEMBRADO), «Guardar» de verdad, y cuánto pesa la
 //                 copia sin comprimir y comprimida (no está en `prepush`).
@@ -57,10 +60,10 @@ const T = {
   NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.',
   PARA_CARGAR: 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.',   // T157
   SIN_UNIR: 'Este navegador todavía no se guarda solo. Si ya tienes una copia, tráela; si no, guarda la primera.',
-  UNIDO: /^Se guarda sola, como mucho una vez al día\. Al día el .+\.$/,
-  VISTA: /^Hay una copia más nueva, de otro navegador \(.+\): tráela y esta volverá a guardarse sola\.$/,
+  UNIDO: /^Se guarda y se trae sola\. Al día el .+\.$/,   // T170
+  VISTA: /^Hay una copia más nueva, de otro navegador \(.+\): se traerá sola cuando recargues la página\.$/,   // T170
+  FRANJA: 'Se ha traído lo que faltaba de tu otro navegador. Ya cuenta en esta pestaña, pero recárgala para que todas las vistas lo enseñen.',   // T170
   FALTA: /^La copia del .+ tiene cosas que aquí faltan\. Tráela primero: no borra nada, y después ya podrás guardar\.$/,
-  TOAST: 'Hay una copia más nueva en la nube, de otro navegador. Tráela desde el ⚙ del Dashboard → «Nube…».',
   ME_GUSTA: 'Tus 40 me gusta también vuelven: este navegador no tiene ninguno.',
   PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).',
   RED: 'No se ha podido hablar con tu Worker.',
@@ -148,7 +151,28 @@ async function conectar(f, { esperar = 'conectado' } = {}) {
   $(f, '#nube-conectar').click();
   if (esperar === 'conectado') await esperarReal(() => /^Conectado como /.test(estado(f)) || $(f, '#nube-msg')?.dataset.tipo === 'error', { que: `${f.dataset.marco}: conectar`, vueltas: VUELTAS });
   else await esperarReal(() => $(f, '#nube-msg')?.dataset.tipo === 'error' && msg(f), { que: `${f.dataset.marco}: el error al conectar`, vueltas: VUELTAS });
+  // T170: después de conectar mira si hay algo que traer; el botón vuelve cuando terminó.
+  if (esperar === 'conectado') await esperarReal(() => !$(f, '#nube-conectar')?.disabled, { que: `${f.dataset.marco}: que «Conectar» termine`, vueltas: VUELTAS });
   if (esperar === 'conectado') afirmar(/^Conectado como /.test(estado(f)), `${f.dataset.marco}: no conectó («${msg(f)}»)`);
+}
+/**
+ * T170: «Conectar» en un navegador sin unir, con copias en la nube: la trae ahí mismo. `pregunta`: si se espera la confirmación
+ * (el navegador tiene algo propio); entonces se cancela. Sin ella, sigue hasta la recarga. Devuelve la nota del final, si la hay.
+ */
+async function conectarTrae(f, { pregunta = false } = {}) {
+  $(f, '#nube-url').value = DIRECCION;
+  $(f, '#nube-conectar').click();
+  await esperarReal(() => $(f, '.import-todo-clases') || $(f, '#nube-msg')?.dataset.tipo === 'error', { que: `${f.dataset.marco}: lo que sigue a «Conectar»`, vueltas: VUELTAS * 2 });
+  const titulo = $(f, '.modal h2')?.textContent || '';
+  if (pregunta) {
+    afirmar(/Importar todo/.test(titulo), `${f.dataset.marco}: con algo propio, «Conectar» pregunta («${titulo}»)`);
+    $(f, '#modal-cancel').click();
+    await esperarReal(() => !$(f, '.import-todo-clases'), { que: `${f.dataset.marco}: cancelar`, vueltas: VUELTAS });
+    return;
+  }
+  afirmar(/Copia importada/.test(titulo), `🔴 ${f.dataset.marco}: «Conectar» trae sin confirmación («${titulo}» «${msg(f)}»)`);
+  $(f, '#modal-confirm').click();
+  await esperarReal(() => { try { return win(f).__recargado; } catch { return false; } }, { que: `${f.dataset.marco}: la recarga`, vueltas: VUELTAS });
 }
 async function guardar(f, { dobleClic = false } = {}) {
   $(f, '#nube-guardar').click();
@@ -285,7 +309,8 @@ try {
       const n1 = win(f).__red.length, s1 = spotifyDelWorker.length;
       await conectar(f);
       const w1 = delWorker(f, n1);
-      afirmar(JSON.stringify(w1) === JSON.stringify(['POST /sesion']), `Conectar = 1 POST /sesion (${w1.join(', ')})`);
+      // T170: y 1 GET, para ver si hay una copia que traer. No la hay.
+      afirmar(JSON.stringify(w1) === JSON.stringify(['POST /sesion', 'GET /copias']), `Conectar = 1 POST /sesion y 1 GET /copias (${w1.join(', ')})`);
       const sw = spotifyDelWorker.slice(s1);
       afirmar(sw.length === 1 && sw[0].marco === 'b' && sw[0].metodo === 'GET' && sw[0].auth === `Bearer ${localStorage.getItem('sp_access_token')}`, `del Worker, 1 GET /v1/me con el token de la app (${JSON.stringify(sw)})`);
       const sp1 = aSpotify(f, n1);
@@ -511,11 +536,12 @@ try {
       // T157: son copias de verdad, vacías (este navegador las contiene): con otra cosa, la regla no dejaría guardar.
       const vieja = (n) => JSON.stringify({ _format: 'spotify-tools-data', _version: 3, _exportedAt: `2026-11-0${n}T10:00:00.000Z`, spotifyUserId: UID_A, _likesSource: 'empty', likes: { totalAtExport: 0, items: [] }, tags: { entries: {} }, _config: {}, _leeme: {}, navegador: { idb: {}, localStorage: {} }, _censo: { version: 'inventada', clases: { idb: {}, localStorage: {} }, fuera: 0, deOtroUsuario: 0, sinCensar: [] }, _errores: [], n });
       const viejas = [['2026-11-01T10:00:00.000Z', vieja(1)], ['2026-11-02T10:00:00.000Z', vieja(2)]];
-      for (const [fecha, texto] of viejas) { const b = await anclar(gzip(texto), { vueltas: VUELTAS }); kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } }); }
       const f = abrirMarco('h');
       await arrancado(f);
       await abrirModal(f);
       await conectar(f);
+      // T170: recién acá. Si ya estuvieran, «Conectar» preguntaría si traerlas.
+      for (const [fecha, texto] of viejas) { const b = await anclar(gzip(texto), { vueltas: VUELTAS }); kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } }); }
       await guardar(f);
       afirmar(/^Copia guardada/.test(msg(f)), `guardada («${msg(f)}»)`);
       afirmar(kv.datos.size === 3, `el KV tiene las 3 (${kv.datos.size})`);
@@ -592,10 +618,8 @@ try {
       afirmar(kv.datos.size === 1 && primero.likes, `el primero guardó («${msg(f)}»)`);
       f = await marcoEn('j2', 'j', 'vacio');
       await abrirModal(f);
-      await conectar(f);
       const n = win(f).__red.length, red = win(f).__red;
-      const nota = await traer(f);
-      afirmar(nota === T.ME_GUSTA, `la confirmación dice que vuelven los me gusta («${nota}»)`);
+      await conectarTrae(f);   // T170: hasta v=403 había que apretar «Traer la última copia» y confirmar
       const segundo = await volcar();
       // Las trampas de la siembra son de otro usuario: esas no viajan.
       const distintas = Object.keys(primero).filter((k) => !k.includes('usuario-otro-inventado') && primero[k] !== segundo[k]);
@@ -620,14 +644,17 @@ try {
       await conectar(f);
       await guardar(f);
       f = await marcoEn('k2', 'k', 'vacio');
+      agregarOculto('solo en este||artista inventado');   // T170: con algo propio, «Conectar» pregunta; se cancela y queda sin traer
       await abrirModal(f);
-      await conectar(f);
+      await conectarTrae(f, { pregunta: true });
+      await abrirModal(f);
       let n = win(f).__red.length;
       await guardar(f);
       afirmar(T.FALTA.test(msg(f)) && $(f, '#nube-msg').dataset.tipo === 'error', `vacío y sin traer: el texto («${msg(f)}»)`);
       afirmar(cuantas(delWorker(f, n), 'PUT /copias') === 0 && envDe('k').COPIAS.datos.size === 1, `🔴 0 PUT (${delWorker(f, n).join(', ')})`);
       const texto = msg(f);
-      await traer(f);
+      const nota = await traer(f);
+      afirmar(nota === T.ME_GUSTA, `la confirmación dice que vuelven los me gusta («${nota}»)`);
       f = await marcoEn('k3', 'k', 'recarga');
       await abrirModal(f);
       n = win(f).__red.length;
@@ -650,17 +677,22 @@ try {
       const b = await anclar(gzip(JSON.stringify(c)), { vueltas: VUELTAS }), fecha = new Date().toISOString();
       kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } });
       cambiarBase({ alDia: Date.now() - 21 * HORA });
+      agregarOculto('de este||artista inventado');   // T170: si no hubiera nada suyo, después de traer sería igual a la copia y no guardaría
       f = await marcoEn('l2', 'l', 'recarga');
       await quieto();
+      // T170: hasta v=403 salía un toast, no guardaba y había que traerla a mano. Ahora la trae sola a los 10 s, y guarda lo de los dos.
       let n = win(f).__red.length;
-      await reloj(61000);
-      await esperarReal(() => $$(f, '.toast').some((t) => t.textContent.includes(T.TOAST)), { que: 'L: el aviso de la copia más nueva', vueltas: VUELTAS });
-      afirmar(cuantas(delWorker(f, n), 'PUT /copias') === 0 && kv.datos.size === 2, `0 PUT (${delWorker(f, n).join(', ')})`);
-      await abrirModal(f);
-      afirmar(lineasSola(f).length === 1 && T.VISTA.test(lineasSola(f)[0]), `la línea (${lineasSola(f).join(' | ')})`);
-      const linea = lineasSola(f)[0];
-      await traer(f);
+      await reloj(11000);
+      await esperarReal(() => $(f, '.aviso-copia-texto') && kv.datos.size === 3 && [...kv.datos.keys()].sort().at(-1).endsWith(baseNube().fecha), { que: 'L: que la traiga sola y guarde', vueltas: VUELTAS });
+      const pidio = delWorker(f, n).map((r) => r.replace(/\/copias\/.+/, '/copias/<fecha>'));
+      afirmar(JSON.stringify(pidio) === JSON.stringify(['GET /copias', 'GET /copias/<fecha>', 'PUT /copias']), `🔴 1 lista, 1 copia y 1 PUT (${pidio.join(', ')})`);
+      afirmar($(f, '.aviso-copia-texto').textContent.trim() === T.FRANJA && !$$(f, '.toast').length && !win(f).__recargado, `la franja, sin toast y sin recargar sola («${$(f, '.aviso-copia-texto').textContent.trim()}»)`);
       afirmar(JSON.parse(localStorage.getItem(OCULTOS)).includes('del otro navegador||artista inventado'), 'lo del otro llegó');
+      const subida = JSON.parse(await anclar(gunzip([...kv.datos.entries()].sort(([a], [b]) => (a < b ? 1 : -1))[0][1].bytes), { vueltas: VUELTAS }));
+      afirmar(subida.navegador.localStorage[OCULTOS] === localStorage.getItem(OCULTOS), '🔴 y lo que se subió está completo');
+      await abrirModal(f);
+      afirmar(lineasSola(f).length === 1 && T.UNIDO.test(lineasSola(f)[0]), `la línea (${lineasSola(f).join(' | ')})`);
+      const linea = lineasSola(f)[0];
       cambiarBase({ alDia: Date.now() - 21 * HORA });
       agregarOculto('otro más||artista inventado');
       f = await marcoEn('l3', 'l', 'recarga');
@@ -669,7 +701,7 @@ try {
       await reloj(65000);
       await esperarReal(() => Date.now() - baseNube().alDia < HORA, { que: 'L: que vuelva a guardarse sola', vueltas: VUELTAS });
       afirmar(JSON.stringify(delWorker(f, n)) === JSON.stringify(['GET /copias', 'PUT /copias']), `y vuelve a guardarse sola (${delWorker(f, n).join(', ')})`);
-      datos.L = `«${linea}» · se trae y vuelve a guardarse`;
+      datos.L = `«${linea}» · se trae sola y vuelve a guardarse`;
     });
 
     // ── M (T164) ──────────────────────────────────────────────────────────────
@@ -686,8 +718,12 @@ try {
       const kv = envDe('m1').COPIAS;
       afirmar(/^Copia guardada/.test(msg(f)) && kv.datos.size === 1, `el primero guardó («${msg(f)}»)`);
       f = await marcoEn('m2', 'm', 'vacio', '&cuenta=owner&detalle=viejo');
+      // T170: con algo propio, «Conectar» pregunta; se cancela, y lo de abajo sigue como siempre.
+      localStorage.setItem(`discover_ocultos__${owner}`, '["solo en este||artista inventado"]');
       await abrirModal(f);
-      await conectar(f);
+      await conectarTrae(f, { pregunta: true });
+      afirmar(await cargado() === '2026-10-24T20:00:00.000Z', '«Cancelar» no escribe nada');
+      await abrirModal(f);
       let n = win(f).__red.length;
       await guardar(f);
       afirmar(/^La copia del .+ trae un detalle por día más nuevo\. Tráela primero y después ya podrás guardar\.$/.test(msg(f)), `🔴 con el viejo: dice qué falta («${msg(f)}»)`);
@@ -712,6 +748,56 @@ try {
       await guardar(f);
       afirmar(/^Copia guardada/.test(msg(f)) && cuantas(delWorker(f, n), 'PUT /copias') === 1, `y vuelve a guardar («${msg(f)}»)`);
       datos.M = 'no guarda, lo dice, se trae el nuevo y vuelve a guardar';
+    });
+
+    // ── N (T170) ──────────────────────────────────────────────────────────────
+    await puerta('N', async () => {
+      let f = abrirMarco('n');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      const primero = await volcar();
+      await quieto();
+      await anclar(new Promise((res, rej) => { const r = indexedDB.open('spotify-tools', 1); r.onsuccess = () => { const t = r.result.transaction('kv', 'readwrite'); t.objectStore('kv').clear(); t.oncomplete = () => { r.result.close(); res(); }; t.onerror = () => rej(t.error); }; }), { vueltas: VUELTAS });
+      f = await marcoEn('n2', 'n', 'recarga');
+      const n = 0;
+      await reloj(11000);
+      await esperarReal(() => $(f, '.aviso-copia-texto'), { que: 'N: que se recupere sola', vueltas: VUELTAS });
+      const segundo = await volcar();
+      // La siembra trae el blob viejo de etiquetas: la marca de «ya se migró» no entra, con razón.
+      const distintas = Object.keys(primero).filter((k) => !k.includes('usuario-otro-inventado') && k !== 'idb:generos_artista_migrado_v1' && primero[k] !== segundo[k]);
+      afirmar(distintas.length === 0 && !!segundo.likes, `🔴 vuelve entera, me gusta incluidos: ${distintas.length} distintas (${distintas.slice(0, 5).join(', ')})`);
+      const w = delWorker(f, n).map((r) => r.replace(/\/copias\/.+/, '/copias/<fecha>')), s = aSpotify(f, n).filter((r) => /tracks|albums|artists/.test(r));
+      afirmar(JSON.stringify(w) === JSON.stringify(['GET /copias', 'GET /copias/<fecha>']) && s.length === 0, `1 lista, 1 copia, 0 PUT y 0 de la biblioteca a Spotify (${[...w, ...s].join(', ')})`);
+      datos.N = `${Object.keys(primero).length} claves, ${w.join(' + ')}`;
+    });
+
+    // ── O (T170) ──────────────────────────────────────────────────────────────
+    await puerta('O', async () => {
+      let f = abrirMarco('o');
+      await arrancado(f);
+      await abrirModal(f);
+      await conectar(f);
+      await guardar(f);
+      f = await marcoEn('o2', 'o', 'vacio');
+      agregarOculto('solo en este||artista inventado');
+      const antes = JSON.stringify(await volcar());
+      await abrirModal(f);
+      await conectarTrae(f, { pregunta: true });
+      const despues = await volcar();
+      delete despues[`ls:fonoteca_nube_url_v1__${UID_A}`];
+      afirmar(JSON.stringify(despues) === antes && !baseNube(), 'con algo propio pregunta, y «Cancelar» no escribe nada');
+      f = await marcoEn('o3', 'o', 'vacio');
+      await abrirModal(f);
+      const n = win(f).__red.length, red = win(f).__red;
+      await conectarTrae(f);
+      const pidio = red.slice(n).filter((l) => l.donde === 'worker').map((l) => `${l.metodo} ${l.ruta.replace(/\/copias\/.+/, '/copias/<fecha>')}`);
+      afirmar(JSON.stringify(pidio) === JSON.stringify(['POST /sesion', 'GET /copias', 'GET /copias/<fecha>']), `conectar y traer (${pidio.join(', ')})`);
+      f = await marcoEn('o4', 'o', 'recarga');
+      await abrirModal(f);
+      afirmar(T.UNIDO.test(lineasSola(f)[0]), `y queda unido (${lineasSola(f).join(' | ')})`);
+      datos.O = `con algo propio pregunta · nuevo: ${pidio.join(' + ')}, sin confirmación`;
     });
 
     cerrarMarco();

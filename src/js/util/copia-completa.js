@@ -24,7 +24,7 @@ import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } f
 import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js';
 
 export const COPIA_VERSION = 3;
-export const CENSO_VERSION = '2026-12-24';   // (tanda 162) + lo que sacaste de tu biblioteca
+export const CENSO_VERSION = '2026-12-26';   // (tanda 170) + el testigo de la nube, y la base de colores se une
 export const LIKES_CLAVE = 'all_liked_tracks';
 export const LIKES_LEGADO_LS = 'spc_all_liked_tracks';
 export const ULTIMO_USUARIO = 'fonoteca_last_user_id';
@@ -67,6 +67,7 @@ const OCULTOS = [
 //   'registro'    una lista de entradas con fecha (`fechaCampo`): une por entrada exacta, las más nuevas primero, con el
 //                 tope del dueño si se puede importar (`util/topes-registros.js`)
 //   'discografia' la base de discografías: `fusionarBases()` de `disco-base.js` (unión por id de Spotify)
+//   'colores'     (tanda 170) la base de colores del mosaico: une por id de portada, primero la tuya
 //   TUYA          todo lo demás: nada
 // Las filas que no entran no llevan `fusion`.
 const TUYA = 'la tuya gana';
@@ -89,13 +90,15 @@ export const CENSO = [
   e('idb', 'all_liked_tracks', 4, false, 'api.js:468', 'los me gusta (van en `likes`, como en el v2)'),
   e('idb', 'all_liked_tracks_partial', 4, false, 'api.js:232', 'una descarga de me gusta a medias'),
   p('idb', 'discover_disco_base_v1_', 2, true, 'features/discover-common.js:97', 'la base de discografías, una por artista', { fusion: 'discografia' }),
-  e('idb', 'mosaico_colores_v1', 2, true, 'features/mosaico-colores.js:289', 'la base de colores del mosaico', { fusion: TUYA }),
+  e('idb', 'mosaico_colores_v1', 2, true, 'features/mosaico-colores.js:289', 'la base de colores del mosaico', { fusion: 'colores' }),
   p('idb', 'local_', 2, true, 'features/history-data.js:418-426, 449', 'el historial importado del ZIP y el detalle por día', { porUsuario: 'clave', deUsuario: (u) => `local_${u}_history_`, fusion: TUYA }),
   p('idb', 'mapa_artista_v1_', 2, true, 'features/mapa.js:226', 'el país de cada artista (MusicBrainz)', { porUsuario: 'clave', deUsuario: (u) => `mapa_artista_v1_${u}_`, fusion: TUYA }),
   p('idb', 'mapa_area_v1_', 2, true, 'features/mapa.js:227', 'cada área de MusicBrainz y su país', { fusion: TUYA }),
   p('idb', PREFIJO_GENEROS, 2, true, 'util/generos-artista.js:137, 174, 212', 'las etiquetas de género por artista, por fuente', { porUsuario: 'clave', deUsuario: (u) => prefijoGeneros(u), fusion: TUYA }),
   e('idb', CLAVE_MIGRADO, 'registro', true, 'util/generos-artista.js:137', 'la marca de que el blob viejo de etiquetas ya se migró', { fusion: TUYA }),
   p('idb', 'billboard_tema_v1_', 2, true, 'features/billboard.js (guardarTema)', 'lo que contestó Spotify por cada tema del Hot 100 (una búsqueda cada uno; es dato público, sin usuario)', { fusion: TUYA }),
+  // (tanda 170) No entra: dice que ESTA IndexedDB es la que se igualó con la nube. En otro navegador mentiría.
+  p('idb', 'nube_sombra_v1_', 4, false, 'api/nube-auto.js (sellar)', 'el testigo de que esta IndexedDB es la que se igualó con la nube', { porUsuario: 'clave', deUsuario: (u) => `nube_sombra_v1_${u}` }),
   p('idb', 'mapa_ritmo_v1_', 4, false, 'features/mapa.js:220', 'el ritmo medido del escaneo del mapa (una medición)', { porUsuario: 'clave', deUsuario: (u) => `mapa_ritmo_v1_${u}` }),
   p('idb', 'generos_ritmo_v1_', 4, false, 'features/generos.js:212', 'el ritmo medido del escaneo de géneros (una medición)', { porUsuario: 'clave', deUsuario: (u) => `generos_ritmo_v1_${u}` }),
   p('idb', 'letras_v1_', 4, false, 'ui/letra-ficha.js:93', 'las letras de lrclib, una por tema'),

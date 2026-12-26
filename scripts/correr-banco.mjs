@@ -161,6 +161,7 @@ const EXTRA = { mosaico: 'auto=1' };
 // `nube` (v=393, tanda 157) ganó las puertas I a L: el ciclo que guarda solo arranca a los 60 s de abrir, y el banco espera ese minuto
 // cuatro veces, más dos minutos quieto sin unir y uno al recargar. Diez corridas seguidas gastaron 406.557-407.176 ms de reloj virtual
 // (10/10), en menos de un minuto de pared. El doble de la más lenta, redondeado hacia arriba a múltiplo de 15 s: 825 s.
+// (tanda 170, v=404) La primera vuelta pasó a los 10 s y se sumaron N y O; el tope quedó igual.
 // `limpiar-biblioteca` (tanda 162) abre la app ENTERA en unos veinte iframes. Con 300 s de tope gastó 30.250-30.344 ms de reloj virtual en
 // tres corridas. El doble y pico, redondeado a múltiplo de 15 s: 75 s.
 // `sin-lastfm` (v=399, tanda 167) abre la app ENTERA en cinco iframes y se queda quieto unos 14 s en total para ver que no salga nada.

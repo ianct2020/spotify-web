@@ -69,6 +69,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
 - **Un me gusta sin álbum no se mete en la caché**: con solo el id, `anadirLikePorId()` relee la entrada entera; si no aparece, no se inventa.
 - **Claves de `localStorage` o IndexedDB nuevas**: van con `prefKey()` si son de la cuenta, y **siempre** en el `CENSO` de
   `util/copia-completa.js` (si no, la copia no las lleva). Si «Limpiar caché» no se las puede llevar, en `util/limpiar-cache.js`.
+- 🔴 **Toda escritura de la base de la nube conserva `foto` y `quitados`** (`escribirBase()` de `api/nube-auto.js`): sin eso, lo quitado vuelve.
 - **El detalle por día es lo único que un import reemplaza**: gana el `generated_at` más nuevo, en `planDeImport()`.
 - **Si cambia la forma de un dato horneado**: subí su versión en `gen-stats.py`, `history-processor.js` y `history-keys.js` a la vez, con
   su `OWNER_PREV_KEYS` vacía. `songKey` está copiada en Python: si tocás una, tocá la otra.
@@ -104,7 +105,7 @@ Cada nombre es un pedazo del título en `HISTORIAL.md`; no están todos (para el
 - **Historial y horneado**: Zona horaria · `stats.totals` NO trae · La primera escucha sale del pipeline · El export nuevo · Tapas: `gen-stats.py` NO las hornea · La definición de salto · La importación «solo el detalle»
 - **Me gusta**: Los me gusta del usuario anterior · Tus me gusta de otra edición · El aviso «no tengo tus me gusta cargados» · Repaso de me gusta · Las CINCO vistas que borran me gusta
 - **Ocultos y claves**: Los ocultos: la uri va GUARDADA · `findPlaylist()` · La clave de descubrir · Ocultar un ARTISTA · Claves de preferencia por usuario
-- **Copias**: La copia completa · Importar todo · La copia en la nube · La nube se guarda sola · El detalle por día entre navegadores
+- **Copias**: La copia completa · Importar todo · La copia en la nube · La nube se guarda sola · La nube trae sola lo que falta · El detalle por día entre navegadores
 - **Descubrir**: Géneros desde MusicBrainz y Rabbit hole · Similares y recomendaciones sin Last.fm · Los filtros de descubrir comparaban · Ninguna apertura de vista gasta cuota · La vista pinta lo guardado · «Guardar» en la barra de selección · Seguir artistas · Playlists por estilo · Billboard por época
 - **Álbumes y W-Three**: Un solo resolutor de id de álbum · «Por escuchar» en `#listened` · «Por escuchar» a pantalla completa · Limpiar biblioteca · Tamaño de la playlist «w three» · Añadir a me gusta desde el modal de W-Three
 - **Reproductor**: El reproductor de previews · Pasar al preview siguiente · Adelantar dentro del preview · El ⏸ de las tarjetas pausa · El embed de previews

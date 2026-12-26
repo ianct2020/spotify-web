@@ -27,8 +27,9 @@
 //   ?cuenta=owner        (tanda 164) la cuenta del owner, la única a la que un import le reemplaza el detalle por día. El id se lee del
 //                        fuente, y lo horneado (`/data/`) contesta 404: el banco no carga ni un dato de Ian
 //   ?detalle=viejo|nuevo (tanda 164) siembra el detalle por día INVENTADO de esa cuenta, con `vacio`
-//   ?foto=sin|conectado|lista|error|unido|traer|reemplazo&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
-//                        con su KV doblado, deja el modal en ese estado y marca `data-foto="listo"`
+//   ?foto=sin|conectado|lista|error|unido|traer|reemplazo|franja|vacia&tema=<preset>   para las capturas, sin madre: el Worker corre en esta misma página
+//                        con su KV doblado, deja el modal en ese estado y marca `data-foto="listo"`. (T170) `franja`: trajo sola lo de
+//                        otro navegador; `vacia`: recuperó IndexedDB entera. Las dos dejan en `data-tareas` cuánto trabó la página
 
 import { instalarRedSimulada, esperarReal, anclar } from '/banco/simulado.mjs';
 import { sembrarPerfil } from '/banco/copia-completa-datos.mjs';
@@ -200,6 +201,7 @@ async function prepararFoto() {
   const { crearKV, atender, FIRMA, ORIGENES_FIJOS, DIRECCION } = await import('/banco/nube-datos.mjs');
   const env = { COPIAS: crearKV(), FIRMA, PERMITIDOS: UID_A, ORIGENES: `${ORIGENES_FIJOS},${location.origin}` };
   window.__falloPut = null;
+  window.__kv = env.COPIAS;
   window.__atenderWorker = async (_marco, p) => {
     if (window.__falloPut === '500' && p.method === 'PUT') return { status: 500, headers: [['access-control-allow-origin', location.origin], ['content-type', 'application/json']], body: new TextEncoder().encode('{"error":"inventado"}').buffer };
     return atender(W.default, env, p);
@@ -233,6 +235,7 @@ if (window.name === MARCA) {
         // Si conectar dio error, que lo diga (con lo que fue a la consola), en vez de quedarse esperando.
         if ($('#nube-msg')?.dataset.tipo === 'error') throw new Error(`conectar dio error: «${$('#nube-msg').textContent}» · avisos: ${window.__avisos.join(' | ')} · CORS: ${window.__corsFallos.join(' | ')} · red: ${window.__red.map((l) => `${l.donde} ${l.metodo} ${l.ruta}`).join(', ')}`);
       }
+      if (FOTO !== 'sin') await esperarReal(() => !$('#nube-conectar').disabled, { que: 'que «Conectar» termine', vueltas: 20000 });   // T170
       if (FOTO === 'lista') {
         $('#nube-guardar').click();
         await esperarReal(() => /guardada/.test($('#nube-msg')?.textContent || '') && !$('#nube-guardar').disabled, { que: 'guardada', vueltas: 40000 });
@@ -255,6 +258,28 @@ if (window.name === MARCA) {
         await anclar(idbHacer((s) => s.put(DETALLES.viejo, `local_${UID_A}_history_days`)), { vueltas: 20000 });
         $('#nube-traer').click();
         await esperarReal(() => $('.import-todo-clases'), { que: 'la confirmación', vueltas: 40000 });
+      }
+      if (FOTO === 'franja' || FOTO === 'vacia') {   // T170
+        $('#nube-guardar').click();
+        await esperarReal(() => /guardada/.test($('#nube-msg')?.textContent || '') && !$('#nube-guardar').disabled, { que: 'guardada', vueltas: 40000 });
+        $('#modal-confirm').click();
+        if (FOTO === 'franja') {
+          const [, d] = [...window.__kv.datos][0];
+          const c = JSON.parse(await new Response(new Blob([d.bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text());
+          c.navegador.localStorage[`discover_ocultos__${UID_A}`] = JSON.stringify([...JSON.parse(c.navegador.localStorage[`discover_ocultos__${UID_A}`]), 'del otro||artista inventado']);
+          const b = new Uint8Array(await new Response(new Blob([JSON.stringify(c)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()), fecha = new Date(Date.now() + 1000).toISOString();
+          window.__kv.datos.set(`copia/${UID_A}/${fecha}`, { bytes: b, metadata: { bytes: b.length, fecha } });
+        } else await anclar(idbHacer((s) => s.clear()), { vueltas: 20000 });
+        await quieto(20);
+        const tareas = [];
+        new PerformanceObserver((l) => { for (const e of l.getEntries()) tareas.push(Math.round(e.duration)); }).observe({ type: 'longtask' });
+        const { cicloDeNube } = await import('/js/api/nube-auto.js');
+        const t0 = performance.now();
+        const hizo = await cicloDeNube({ uid: UID_A });
+        const total = Math.round(performance.now() - t0);
+        await quieto(10);
+        const caja = $('.aviso-copia')?.getBoundingClientRect();
+        document.documentElement.dataset.tareas = JSON.stringify({ hizo, total, larga: Math.max(0, ...tareas), sumaLargas: tareas.reduce((x, y) => x + y, 0), tareas, base: localStorage.getItem(`fonoteca_nube_base_v1__${UID_A}`)?.length, franja: caja && [caja.left, caja.right, innerWidth, document.documentElement.scrollWidth], errores: window.__errores });
       }
       if (FOTO === 'traer') {
         // El otro navegador: sin nada de lo que trae la copia.

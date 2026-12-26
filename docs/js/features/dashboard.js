@@ -1,31 +1,31 @@
-import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=403';
-import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=403';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=403';
-import { showToast } from '../ui/toast.js?v=403';
-import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=403';
-import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=403';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=403';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=403';
-import { armRevealAll } from '../ui/reveal.js?v=403';
-import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=403';
-import { alpha } from '../ui/theme-panel.js?v=403';
+import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=404';
+import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=404';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=404';
+import { showToast } from '../ui/toast.js?v=404';
+import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=404';
+import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=404';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=404';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=404';
+import { armRevealAll } from '../ui/reveal.js?v=404';
+import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=404';
+import { alpha } from '../ui/theme-panel.js?v=404';
 
-import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=403';
-import { openArtistCard } from './artist-card.js?v=403';
-import { openAlbumCard } from './album-card.js?v=403';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=403';
-import { isJunkTrack } from '../util/junk.js?v=403';
-import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=403';
-import { nombreArchivo } from '../util/copia-completa.js?v=403';
-import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=403';
-import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=403';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=403';
-import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=403';
-import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=403';
-import { TEXTOS_AUTO } from '../util/nube-auto.js?v=403';
-import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=403';
-import { fmtDiaCorto, fmtDia } from '../util/fecha.js?v=403';
-import { semanaEnHoraLocal } from '../util/hora-local.js?v=403';
+import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=404';
+import { openArtistCard } from './artist-card.js?v=404';
+import { openAlbumCard } from './album-card.js?v=404';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=404';
+import { isJunkTrack } from '../util/junk.js?v=404';
+import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=404';
+import { nombreArchivo } from '../util/copia-completa.js?v=404';
+import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=404';
+import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=404';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
+import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=404';
+import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=404';
+import { TEXTOS_AUTO } from '../util/nube-auto.js?v=404';
+import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=404';
+import { fmtDiaCorto, fmtDia } from '../util/fecha.js?v=404';
+import { semanaEnHoraLocal } from '../util/hora-local.js?v=404';
 
 let charts = [];
 let _loadController = null;
@@ -504,7 +504,9 @@ async function handleExportTodo() {
 
 // «Nube…» (tanda 123): la copia de «Exportar todo» en un Worker de Cloudflare del usuario (`api/nube.js`, `worker/`).
 // Desde la tanda 157 se guarda sola (`api/nube-auto.js`, que arranca `app.js`) y «Traer la última copia» la importa entera en
-// otro navegador, con la confirmación de «Importar todo»; una anterior se baja como archivo. Nada se importa sin preguntar.
+// otro navegador, con la confirmación de «Importar todo»; una anterior se baja como archivo.
+// (tanda 170) Un navegador unido trae solo lo que le falta, al abrir. «Conectar» en uno sin unir trae la última copia ahí mismo, y
+// pregunta solo si sus listas tienen algo que la copia no tenga (puede ser uno viejo, con cosas que ya quitaste en otro).
 // Guardar, con el botón o sola, pasa siempre por la misma regla: este navegador tiene que contener la última copia.
 // - 🔴 Abrir el modal no pide nada, ni sin dirección ni con dirección y token guardados (`leerConexion()` solo lee
 //   `localStorage`): la lista se pide al apretar «Ver copias guardadas». Abrir el Dashboard cuesta lo mismo que antes:
@@ -609,11 +611,14 @@ function abrirNube() {
       input.value = v.url;
       pintarConexion(c);
       decir('', null);
+      btnGuardar.disabled = btnTraer.disabled = true;   // mientras trae, el candado los haría contestar «ocupado»
+      await traerAca({ alConectar: true });
     } catch (e) {
+      hideProgress();
       if (!vivo()) return;
       fallo(e, 'conectar');
     } finally {
-      if (vivo()) btnConectar.disabled = false;
+      if (vivo()) btnConectar.disabled = btnGuardar.disabled = btnTraer.disabled = false;
     }
   };
 
@@ -636,19 +641,23 @@ function abrirNube() {
   };
 
   // «Traer la última copia» (tanda 157): se baja, se cierra este modal y sigue el import de siempre, con su confirmación.
+  async function traerAca(opciones) {
+    decir(TEXTOS_AUTO.TRAYENDO, 'info');
+    showProgress(TEXTOS_AUTO.TRAYENDO, 0, 0);
+    const habia = await traerUltimaCopia(async (texto, op) => {
+      hideProgress();
+      if (!vivo()) return;
+      closeTop();
+      await cargarCopia(texto, op);
+    }, opciones);
+    if (!habia) { hideProgress(); if (vivo()) decir('', null); }   // «Conectar» sin copias, o en uno ya unido: como siempre
+  }
   const btnTraer = $n('nube-traer');
   btnTraer.onclick = async () => {
     if (btnTraer.disabled) return;
     btnTraer.disabled = true;
-    decir(TEXTOS_AUTO.TRAYENDO, 'info');
-    showProgress(TEXTOS_AUTO.TRAYENDO, 0, 0);
     try {
-      await traerUltimaCopia(async (texto, opciones) => {
-        hideProgress();
-        if (!vivo()) return;
-        closeTop();
-        await cargarCopia(texto, opciones);
-      });
+      await traerAca();
     } catch (e) {
       hideProgress();
       if (!vivo()) return;
@@ -726,8 +735,9 @@ async function handleImportTodo(e) {
 // Desde que se tiene el texto (tanda 157): lo usan «Importar todo», sin opciones, y «Traer la última copia» de «Nube…», con dos:
 //   nota        una línea más en la confirmación (qué vuelve además: los me gusta);
 //   alAplicar   se llama SOLO si el import salió bien, antes del modal del resultado y de la recarga. Lo que devuelva, si
-//               devuelve algo, se dice en ese modal.
-async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
+//               devuelve algo, se dice en ese modal;
+//   sinPreguntar (tanda 170) «Conectar» en un navegador sin nada propio: no hay nada que decidir, así que no hay confirmación.
+async function cargarCopia(texto, { nota = '', alAplicar = null, sinPreguntar = false } = {}) {
   let plan;
   try {
     ({ plan } = await importarCopiaCompleta(texto));
@@ -751,7 +761,7 @@ async function cargarCopia(texto, { nota = '', alAplicar = null } = {}) {
     ? 'Solo se agrega lo que te falta y se unen las listas: no se borra ni se cambia nada de lo que ya tienes.'
     : 'Solo se agrega lo que te falta y se unen las listas. Cambia una cosa: el detalle por día de la copia se cargó después que el tuyo y ocupa su lugar '
       + `(el de la copia llega hasta el ${fmtDia(cambia.copiaHasta)}; ${cambia.tuyoHasta ? `el tuyo, hasta el ${fmtDia(cambia.tuyoHasta)}` : 'el tuyo no tiene ningún día'}).`;
-  const ok = await alertModal('Importar todo', `
+  const ok = sinPreguntar || await alertModal('Importar todo', `
     <p>Copia del <strong>${escapeHtml(fecha)}</strong>, del usuario <strong>${escapeHtml(plan.meta.usuario || '')}</strong>.</p>
     <p>${escapeHtml(promesa)}</p>
     ${clases(plan.resumen)}${nota ? `<p class="import-todo-nota">${escapeHtml(nota)}</p>` : ''}

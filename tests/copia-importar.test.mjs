@@ -577,7 +577,8 @@ console.log('· lectura estática');
   ok(!ESCRIBE.test(util), `copia-importar.js no escribe (${(util.match(ESCRIBE) || ['—'])[0]})`);
   ok(!/document\.|window\.|localStorage\.|indexedDB\.|fetch\(|XMLHttpRequest|import\(/.test(util), 'copia-importar.js es puro: sin DOM, sin storage, sin red');
   const imps = util.match(/^import .* from '([^']+)';$/gm) || [];
-  ok(imps.length === 4 && imps.every((l) => /'\.\/(copia-completa|disco-base|generos-artista|topes-registros)\.js'/.test(l)), 'sus imports son los cuatro módulos puros');
+  // T170: y `cover-color.js` (puro, sin imports), por los bytes de cada portada.
+  ok(imps.length === 5 && imps.every((l) => /'\.\/(copia-completa|cover-color|disco-base|generos-artista|topes-registros)\.js'/.test(l)), 'sus imports son los cinco módulos puros');
   const todo = enchufe.join('\n');
   ok((todo.match(/idbSetVarios\(/g) || []).length === 1, 'en el enchufe, UNA sola idbSetVarios');
   ok((todo.match(/setItem\(/g) || []).length === 1 && /for \(const \[clave, texto\] of final\.ls\) \{\s*try \{\s*localStorage\.setItem\(clave, texto\);/.test(todo), 'y un solo setItem: el de las claves del plan');
@@ -599,7 +600,8 @@ console.log('· lectura estática');
   ok(/cancelText: null, variant: 'info' \}\);\s*location\.reload\(\);\s*\}\s*$/.test(handler) && recargas.length === 2 && trasModal.length === 2, 'la recarga es obligada: cada location.reload (el entero y el a medias), sin condición, después de su modal sin «Cerrar»');
   ok(/data-act="export-todo"[^\n]*\n\s*<button class="dash-cog-item" data-act="import-todo" role="menuitem">Importar todo <span class="dash-cog-hint">cargar una copia<\/span><\/button>/.test(fuente('src/js/features/dashboard.js')), '«Importar todo» con la pista «cargar una copia», debajo de «Exportar todo»');
   ok(C.LEEME['cómo se vuelve a cargar'] === '⚙ del Dashboard → “Importar todo”. Solo agrega lo que falta y une las listas. Nunca borra lo que ya tienes, y solo cambia una cosa: el detalle por día, si el de la copia se cargó después.', '_leeme dice cómo se vuelve a cargar (T164: y lo único que cambia)');
-  ok(C.CENSO.filter((c) => c.entra).every((c) => ['conjunto', 'mapa', 'registro', 'discografia', 'la tuya gana'].includes(c.fusion)) && C.CENSO.filter((c) => !c.entra).every((c) => !c.fusion), 'cada fila que entra tiene su `fusion`; las que no, no');
+  // T170: `colores`, la base del mosaico.
+  ok(C.CENSO.filter((c) => c.entra).every((c) => ['conjunto', 'mapa', 'registro', 'discografia', 'colores', 'la tuya gana'].includes(c.fusion)) && C.CENSO.filter((c) => !c.entra).every((c) => !c.fusion), 'cada fila que entra tiene su `fusion`; las que no, no');
   ok(C.CENSO.filter((c) => c.fusion === 'registro').every((c) => c.fechaCampo), 'cada registro dice su campo de fecha');
   const topes = fuente('src/js/util/topes-registros.js');
   ok(!/^import /m.test(topes) && /import \{ BORRADOS_LOG_MAX \} from '\.\/util\/topes-registros\.js';/.test(fuente('src/js/api.js')) && /import \{ INCIDENCIAS_OCULTOS_MAX \} from '\.\/topes-registros\.js';/.test(fuente('src/js/util/hidden-sync.js')), 'los topes viven en un módulo sin imports y sus dueños los importan de ahí (no copiados)');

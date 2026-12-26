@@ -8,15 +8,20 @@
 //   2. los me gusta van aparte, porque ese plan no los mira: si la última copia trae me gusta y este navegador no tiene su
 //      lista completa, no guarda (`faltanMeGusta`). Con la lista completa sí, aunque tenga menos: se pueden quitar;
 //   3. en lo automático, además, si de algo quedó menos de la mitad, no guarda (`faltanCosas`).
+//
+// (tanda 170) Desde v=404 lo que falta se trae solo. «Contiene» se mira sobre la copia SIN lo que se quitó en este navegador
+// (`util/nube-sombra.js`): si no, traer haría volver lo quitado, y guardar pediría traerlo.
 
-import { CENSO, serializar, entradaDe } from './copia-completa.js?v=403';
+import { CENSO, serializar, entradaDe } from './copia-completa.js?v=404';
+import { NO_ENTRA, esFoto } from './nube-sombra.js?v=404';
 
 const HORA = 60 * 60 * 1000, DIA = 24 * HORA;
 export const CADA_MS = 20 * HORA;        // cada cuánto se guarda, como mucho
 export const RENOVAR_MS = 7 * DIA;       // al token propio le queda menos que esto: se renueva
 export const AVISAR_MS = 3 * DIA;        // sin estar al día hace más que esto, un fallo se avisa con un toast
 
-// `{ v: 1, url, fecha, alDia, huella, medidas, vista, fallo }`, con `prefKey()`. En el CENSO, clase 4 y no entra: en otro
+// `{ v: 1, url, fecha, alDia, huella, medidas, vista, fallo, foto, quitados }`, con `prefKey()`. `foto` y `quitados` (tanda 170) van en la
+// MISMA clave para que se escriban juntos; `foto` es `null` en una base de antes de v=404 y `'no-entra'` si no hubo lugar. En el CENSO, clase 4 y no entra: en otro
 // navegador diría «ya estoy al día» de una copia que ese navegador no tiene.
 export const NUBE_BASE_KEY = 'fonoteca_nube_base_v1';
 
@@ -33,6 +38,8 @@ export function leerBase(texto, url) {
     v: 1, url: b.url, fecha: b.fecha, alDia: b.alDia, huella: b.huella, medidas: b.medidas,
     vista: typeof b.vista === 'string' ? b.vista : null,
     fallo: esPlano(b.fallo) && typeof b.fallo.texto === 'string' ? b.fallo : null,
+    foto: b.foto === NO_ENTRA || esFoto(b.foto) ? b.foto : null,
+    quitados: esFoto(b.quitados) ? b.quitados : null,
   };
 }
 
@@ -79,6 +86,7 @@ export function medidas(copia, censo = CENSO) {
   for (const [c, claves] of porFila) {
     let n = 1;
     if (c.prefijo || c.porUsuario === 'clave') n = claves.length;
+    else if (c.fusion === 'colores') n = src[c.donde][claves[0]]?.value?.ids?.length || 1;   // T170: portadas, no una clave
     else if (c.fusion === 'conjunto' || c.fusion === 'mapa') {
       // La pelada y la prefijada son la misma cosa: vale la que la app lee, la prefijada.
       n = elementos(src[c.donde][claves.find((k) => k !== c.clave) ?? claves[0]]);
@@ -120,6 +128,15 @@ export function contiene(plan) {
   return !!c && !plan.rechazo && c.agregan.length === 0 && c.unen.length === 0 && c.reemplazan.length === 0;
 }
 
+/** ¿Lo que trajo un import es algo más que registros y uris sueltas? Entre dos navegadores los registros siempre difieren. (T170) */
+export function trajoAlgoQueSeVe(resumen, censo = CENSO) {
+  const c = resumen?.claves;
+  return !!c && [...c.agregan, ...c.unen, ...c.reemplazan].some(({ donde, clave }) => {
+    const f = entradaDe(donde, clave, censo);
+    return !!f && f.clase !== 'registro' && f.fusion !== 'registro' && !f.clave.endsWith('_uris');
+  });
+}
+
 /** ¿Toca guardar? Con el reloj cambiado hacia atrás también, para no quedar años sin guardar. */
 export function toca(base, ahora) {
   return Math.abs(ahora - base.alDia) >= CADA_MS;
@@ -129,12 +146,16 @@ export function toca(base, ahora) {
 // En castellano de España, de «tú». Las fechas llegan ya escritas.
 export const TEXTOS_AUTO = {
   COPIA_NUEVA: 'Hay una copia más nueva en la nube, de otro navegador. Tráela desde el ⚙ del Dashboard → «Nube…».',
+  COPIA_NUEVA_SOLA: 'Hay una copia más nueva en la nube, de otro navegador. Se traerá sola cuando recargues la página.',
+  FALTA_RECUPERAR: 'En este navegador falta parte de lo que tenía. Recarga la página: se traerá sola desde tu última copia, y después ya podrás guardar.',
   FALTAN_ME_GUSTA: 'La última copia de la nube lleva tus me gusta y en este navegador no están todos. Antes de guardar, trae la copia o carga tus me gusta desde el Dashboard.',
   OCUPADO: 'Ya se está guardando o trayendo una copia, quizá en otra pestaña: prueba otra vez en un momento.',
   OTRA_CUENTA: 'La cuenta de Spotify ha cambiado mientras se hacía la copia: no se ha guardado.',
   SIN_UNIR: 'Este navegador todavía no se guarda solo. Si ya tienes una copia, tráela; si no, guarda la primera.',
   TRAYENDO: 'Trayendo la última copia…',
 };
+export const textoNoEntro = (motivo) => `No se ha podido traer lo que falta de la última copia (${motivo}). Se volverá a intentar cuando recargues la página.`;
+export const textoVuelveLoQuitado = (n) => `Vuelve también lo que habías quitado en este navegador (${n.toLocaleString('es-ES')} ${n === 1 ? 'cosa' : 'cosas'}).`;
 export const textoFaltaTraer = (fecha, soloElDetalle = false) => (soloElDetalle
   ? `La copia del ${fecha} trae un detalle por día más nuevo. Tráela primero y después ya podrás guardar.`
   : `La copia del ${fecha} tiene cosas que aquí faltan. Tráela primero: no borra nada, y después ya podrás guardar.`);
@@ -148,9 +169,11 @@ export const textoVuelvenMeGusta = (n) => (n === 1
 /** Las líneas de «Nube…» debajo de «Conectado como…». `fecha(x)` escribe un instante (ISO o ms). */
 export function lineasDeEstado(base, fecha) {
   if (!base) return [TEXTOS_AUTO.SIN_UNIR];
+  // T170: con foto, este navegador trae solo. Sin ella (la primera vez, o si no entró), hay que traer a mano.
+  const sola = esFoto(base.foto);
   const out = base.vista
-    ? [`Hay una copia más nueva, de otro navegador (${fecha(base.vista)}): tráela y esta volverá a guardarse sola.`]
-    : [`Se guarda sola, como mucho una vez al día. Al día el ${fecha(base.alDia)}.`];
+    ? [sola ? `Hay una copia más nueva, de otro navegador (${fecha(base.vista)}): se traerá sola cuando recargues la página.` : `Hay una copia más nueva, de otro navegador (${fecha(base.vista)}): tráela y esta volverá a guardarse sola.`]
+    : [sola ? `Se guarda y se trae sola. Al día el ${fecha(base.alDia)}.` : `Se guarda sola, como mucho una vez al día. Al día el ${fecha(base.alDia)}.`];
   if (base.fallo) out.push(`El último intento no salió: ${base.fallo.texto}`);
   return out;
 }

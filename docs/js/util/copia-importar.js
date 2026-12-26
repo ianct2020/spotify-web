@@ -20,10 +20,11 @@
 // Cada `fusion` del censo (qué hace con una clave que ya está) está explicada en `copia-completa.js`, arriba del
 // `CENSO`, y la tabla entera con la forma de cada valor en `CLAUDE.md`, «Importar todo (v=334)».
 
-import { CENSO, CLASES, COPIA_VERSION, ULTIMO_USUARIO, entradaDe, esDelUsuario, uidDelValor } from './copia-completa.js?v=403';
-import { fusionarBases, esBaseValida } from './disco-base.js?v=403';
-import { CLAVE_MIGRADO } from './generos-artista.js?v=403';
-import { BORRADOS_LOG_MAX, ALBUMES_QUITADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js?v=403';
+import { CENSO, CLASES, COPIA_VERSION, ULTIMO_USUARIO, entradaDe, esDelUsuario, uidDelValor } from './copia-completa.js?v=404';
+import { fusionarBases, esBaseValida } from './disco-base.js?v=404';
+import { CLAVE_MIGRADO } from './generos-artista.js?v=404';
+import { BYTES_POR_PORTADA } from './cover-color.js?v=404';
+import { BORRADOS_LOG_MAX, ALBUMES_QUITADOS_LOG_MAX, INCIDENCIAS_OCULTOS_MAX, SUPERVIVIENTES_PERDIDAS_MAX, ENSAYOS_VERSIONS_MAX } from './topes-registros.js?v=404';
 
 // El tope de cada registro, el de su dueño (importado, no copiado). Los dos de `#versions` entraron en v=337 (tanda 81):
 // hasta entonces eran un `20` literal en `features/versions.js` y el import los unía sin tope. Los cuatro ordenan por
@@ -157,11 +158,46 @@ function unirDiscografia(tuyo, delArchivo, t) {
   return { escribir: { ...tuyo, value: unida }, nuevos };
 }
 
+// (tanda 170) La base de colores del mosaico: por id de portada, primero la tuya. `host` es un índice en `hosts`, que en cada lado
+// tiene su orden: se traduce. Hasta v=403 ganaba la tuya entera, y un navegador nuevo que coloreaba tres tapas antes de traer la copia
+// se quedaba con las tres y sacaba la buena de la nube.
+const bytesDe = (x) => (x instanceof Uint8Array ? x : null);
+function esBaseDeColores(v) {
+  if (!esPlano(v) || v.formato == null || !Array.isArray(v.ids) || !Array.isArray(v.hosts)) return false;
+  const host = bytesDe(v.host), datos = bytesDe(v.datos);
+  return !!host && !!datos && host.length === v.ids.length && datos.length === v.ids.length * BYTES_POR_PORTADA
+    && v.ids.every((x) => typeof x === 'string') && host.every((h) => h < v.hosts.length);
+}
+function unirColores(tuyo, delArchivo) {
+  const mia = tuyo?.value, suya = esPlano(delArchivo) ? revivir(delArchivo.value) : null;
+  if (!esBaseDeColores(mia)) return { formaTuya: 'tu valor no tiene forma de base de colores' };
+  if (!esBaseDeColores(suya) || suya.formato !== mia.formato) return { formaArchivo: 'el valor del archivo no tiene forma de base de colores' };
+  const vistos = new Set(mia.ids), nuevos = [];
+  suya.ids.forEach((id, i) => { if (!vistos.has(id)) { vistos.add(id); nuevos.push(i); } });
+  if (!nuevos.length) return { igual: true };
+  const hosts = [...mia.hosts], n = mia.ids.length;
+  const host = new Uint8Array(n + nuevos.length), datos = new Uint8Array((n + nuevos.length) * BYTES_POR_PORTADA);
+  host.set(mia.host);
+  datos.set(mia.datos);
+  const rarasUrl = { ...mia.rarasUrl }, fallidas = { ...mia.fallidas };
+  nuevos.forEach((i, j) => {
+    const id = suya.ids[i], h = suya.hosts[suya.host[i]];
+    if (!hosts.includes(h)) hosts.push(h);
+    host[n + j] = hosts.indexOf(h);
+    datos.set(suya.datos.subarray(i * BYTES_POR_PORTADA, (i + 1) * BYTES_POR_PORTADA), (n + j) * BYTES_POR_PORTADA);
+    if (typeof suya.rarasUrl?.[id] === 'string') poner(rarasUrl, id, suya.rarasUrl[id]);
+    delete fallidas[id];   // acá había fallado y la copia trae su color
+  });
+  if (hosts.length > 256) return { formaArchivo: 'entre las dos bases hay demasiados servidores de imágenes' };
+  return { escribir: { ...tuyo, value: { ...mia, hosts, ids: [...mia.ids, ...nuevos.map((i) => suya.ids[i])], host, datos, rarasUrl, fallidas } }, nuevos: nuevos.length };
+}
+
 function unir(c, tuyo, delArchivo, ahora) {
   switch (c.fusion) {
     case 'conjunto': return unirConjunto(tuyo, delArchivo);
     case 'mapa': return unirMapa(tuyo, delArchivo);
     case 'registro': return unirRegistro(tuyo, delArchivo, c.fechaCampo, TOPES[c.clave]);
+    case 'colores': return unirColores(tuyo, delArchivo);
     case 'discografia': return unirDiscografia(tuyo, delArchivo, ahora.getTime());
     default: return { igual: true };   // 'la tuya gana'
   }

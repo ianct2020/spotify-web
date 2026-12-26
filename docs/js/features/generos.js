@@ -33,18 +33,18 @@
 // ⚠️ La pestaña oculta NO está verificada (como en `#mapa`): la pantalla pide dejarla a la vista y
 // enseña el ritmo medido.
 
-import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=403';
-import { getCurrentUserId } from '../api.js?v=403';
-import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js?v=403';
-import { idbSetCached, idbGetCachedRaw } from '../idb.js?v=403';
-import { escapeHtml, pageHeader } from '../ui/components.js?v=403';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=403';
-import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=403';
-import { peticionesPorMinuto, estimarLoQueFalta, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=403';
-import { armarCobertura, claveRitmo, ritmoGuardado, ritmoParaGuardar, textoLoQueFalta, TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=403';
-import { faltaBuscar } from '../util/generos-mb.js?v=403';
-import { buscarGeneros } from '../util/generos-mb-red.js?v=403';
-import { armarGeneros } from '../util/generos-regla.js?v=403';
+import { loadArtistTracks, isOwner, ownerLockedMessage } from './history-data.js?v=404';
+import { getCurrentUserId } from '../api.js?v=404';
+import { cargarEtiquetas, registroEtiquetas } from '../api/lastfm.js?v=404';
+import { idbSetCached, idbGetCachedRaw } from '../idb.js?v=404';
+import { escapeHtml, pageHeader } from '../ui/components.js?v=404';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
+import { universo, MIN_MINUTOS } from '../util/mapa-paises.js?v=404';
+import { peticionesPorMinuto, estimarLoQueFalta, sumarPeticion, sumarArtista, MIN_ARTISTAS_ESTIMAR } from '../util/mapa-escaneo.js?v=404';
+import { armarCobertura, claveRitmo, ritmoGuardado, ritmoParaGuardar, textoLoQueFalta, TEXTO_OCUPADO } from '../util/generos-escaneo.js?v=404';
+import { faltaBuscar } from '../util/generos-mb.js?v=404';
+import { buscarGeneros } from '../util/generos-mb-red.js?v=404';
+import { armarGeneros } from '../util/generos-regla.js?v=404';
 
 // Números con `es-ES` explícito: sin el locale se usa el del navegador (es-AR en las máquinas
 // de Ian) y salen dos formatos en la misma pantalla.

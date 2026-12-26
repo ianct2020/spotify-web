@@ -35,18 +35,24 @@
 //   - Lo que contestó Spotify por cada tema de `#billboard` (tanda 156,
 //     `billboard_tema_v1_<tema>`, por prefijo): cada uno costó una búsqueda, de
 //     una cuota que comparte toda la app y que se agota en unas 600.
+//   - El testigo de la nube (tanda 170, `nube_sombra_v1_<uid>`, por prefijo): dice
+//     que esta IndexedDB es la que se igualó con la copia. Todo lo que entra en la
+//     copia ya está en esta lista, así que después de limpiar sigue siendo cierto;
+//     si se borrara, cada limpieza bajaría la copia entera sin motivo. No va en la
+//     frase de abajo: no es algo que el usuario tenga, es una marca de la app.
 //
 // Si agregás otro camino que borre IndexedDB en masa, usá esta misma lista.
 
-import { DISCO_BASE_PREFIX } from './disco-base.js?v=403';
-import { MOSAICO_COLORES_KEY } from './cover-color.js?v=403';
-import { LOCAL_HISTORY_PREFIX } from '../history-keys.js?v=403';
-import { PREFIJO_ARTISTA as MAPA_ARTISTA_PREFIX, PREFIJO_AREA as MAPA_AREA_PREFIX } from './mapa-paises.js?v=403';
-import { PREFIJO_GENEROS, CLAVE_MIGRADO as GENEROS_MIGRADO_KEY } from './generos-artista.js?v=403';
-import { PREFIJO_TEMA as BILLBOARD_TEMA_PREFIX } from './billboard-busqueda.js?v=403';
+import { DISCO_BASE_PREFIX } from './disco-base.js?v=404';
+import { MOSAICO_COLORES_KEY } from './cover-color.js?v=404';
+import { LOCAL_HISTORY_PREFIX } from '../history-keys.js?v=404';
+import { PREFIJO_ARTISTA as MAPA_ARTISTA_PREFIX, PREFIJO_AREA as MAPA_AREA_PREFIX } from './mapa-paises.js?v=404';
+import { PREFIJO_GENEROS, CLAVE_MIGRADO as GENEROS_MIGRADO_KEY } from './generos-artista.js?v=404';
+import { PREFIJO_TEMA as BILLBOARD_TEMA_PREFIX } from './billboard-busqueda.js?v=404';
+import { PREFIJO_TESTIGO as NUBE_TESTIGO_PREFIX } from './nube-sombra.js?v=404';
 
 export const CONSERVAR_CLAVES = ['all_liked_tracks', 'all_liked_tracks_partial', MOSAICO_COLORES_KEY, GENEROS_MIGRADO_KEY];
-export const CONSERVAR_PREFIJOS = [DISCO_BASE_PREFIX, LOCAL_HISTORY_PREFIX, MAPA_ARTISTA_PREFIX, MAPA_AREA_PREFIX, PREFIJO_GENEROS, BILLBOARD_TEMA_PREFIX];
+export const CONSERVAR_PREFIJOS = [DISCO_BASE_PREFIX, LOCAL_HISTORY_PREFIX, MAPA_ARTISTA_PREFIX, MAPA_AREA_PREFIX, PREFIJO_GENEROS, BILLBOARD_TEMA_PREFIX, NUBE_TESTIGO_PREFIX];
 
 // Lo que se conserva, en castellano de España, para el title del botón y el
 // toast de `app.js` (v=301): las dos frases salen de acá y de ningún otro lado.
