@@ -1,7 +1,7 @@
-import { getAllUserPlaylists, getAllPlaylistItems, removePlaylistItemsAtPositions, getCurrentUserId } from '../api.js?v=404';
-import { showProgress, hideProgress, typeConfirmModal, escapeHtml, renderPlaylistGrid, bindPlaylistGrid, pageHeader } from '../ui/components.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { coverUrl } from '../util/cover-size.js?v=404';
+import { getAllUserPlaylists, getAllPlaylistItems, removePlaylistItemsAtPositions, getCurrentUserId } from '../api.js?v=405';
+import { showProgress, hideProgress, typeConfirmModal, escapeHtml, renderPlaylistGrid, bindPlaylistGrid, pageHeader } from '../ui/components.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { coverUrl } from '../util/cover-size.js?v=405';
 
 let ownPlaylists = [];
 const keepUris = new Set();

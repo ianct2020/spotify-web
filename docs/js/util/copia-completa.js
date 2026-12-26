@@ -20,8 +20,8 @@
 //
 // El censo entero, con el porqué de cada clase, está en `fonoteca-migracion/CENSO-NAVEGADOR-2026-10-22.md`.
 
-import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=404';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=404';
+import { crearAlmacenGeneros, prefijoGeneros, PREFIJO_GENEROS, CLAVE_MIGRADO } from './generos-artista.js?v=405';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './likes-de-otro.js?v=405';
 
 export const COPIA_VERSION = 3;
 export const CENSO_VERSION = '2026-12-26';   // (tanda 170) + el testigo de la nube, y la base de colores se une
@@ -187,6 +187,7 @@ export const CENSO = [
     ['skips_group_ids', 'features/skips.js:633', 'un arreglo activado en #skips'],
     ['skips_nearfull_fwd', 'features/skips.js:633', 'un arreglo activado en #skips'],
     ['skips_close_ok', 'features/skips.js:633', 'un arreglo activado en #skips'],
+    ['primeros_pasos_oculto_v1', 'features/primeros-pasos.js', 'la tarjeta «Primeros pasos» del inicio, ocultada'],
   ].map(([k, quien, que]) => e('ls', k, 'preferencia', true, quien, que, { porUsuario: 'pref', fusion: TUYA })),
   e('ls', 'versions_dry_run', 'preferencia', true, '(se pone a mano; versions.js:79 solo la lee)', 'el modo ensayo de #versions', { fusion: TUYA }),
   // (tanda 123) La dirección del Worker de la copia en la nube: una preferencia, entra (sin el token no sirve para nada).

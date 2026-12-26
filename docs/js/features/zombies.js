@@ -1,9 +1,9 @@
-import { getAllLikedTracks, getAllPlaylistItems, removeLikedTracks, removeTracksFromPlaylist, checkLibraryContains } from '../api.js?v=404';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=404';
-import { showProgress, hideProgress, progressController, isCancelled, typeConfirmModal, renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { isZombieItem } from '../util/zombie.js?v=404';
-import { getOwnPlaylists } from '../util/playlist-add.js?v=404';
+import { getAllLikedTracks, getAllPlaylistItems, removeLikedTracks, removeTracksFromPlaylist, checkLibraryContains } from '../api.js?v=405';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=405';
+import { showProgress, hideProgress, progressController, isCancelled, typeConfirmModal, renderTrackRow, escapeHtml, pageHeader } from '../ui/components.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { isZombieItem } from '../util/zombie.js?v=405';
+import { getOwnPlaylists } from '../util/playlist-add.js?v=405';
 
 const FADE_DURATION_MS = 15000;
 const STAGGER_PER_ROW_MS = 80;

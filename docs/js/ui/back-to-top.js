@@ -17,9 +17,9 @@
 // 'backtotop', así que por construcción no puede taparse con el player: son dos
 // items del mismo flex column.
 
-import { mountBottom, publishHeight } from './bottom-layer.js?v=404';
-import { scrollRootOf } from './incremental-list.js?v=404';
-import { animationsEnabled } from './reveal.js?v=404';
+import { mountBottom, publishHeight } from './bottom-layer.js?v=405';
+import { scrollRootOf } from './incremental-list.js?v=405';
+import { animationsEnabled } from './reveal.js?v=405';
 
 // Aparece pasadas ~2 pantallas de scroll.
 const SHOW_AFTER_SCREENS = 2;

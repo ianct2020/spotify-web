@@ -1,5 +1,5 @@
-import { prefKey } from './storage.js?v=404';
-import { NUBE_TOKEN_KEY } from './util/nube.js?v=404';
+import { prefKey } from './storage.js?v=405';
+import { NUBE_TOKEN_KEY } from './util/nube.js?v=405';
 
 const AUTH = {
   CLIENT_ID: '0c8c92ad128e4b89be7097c6b8082797',
@@ -47,7 +47,9 @@ function base64UrlEncode(buffer) {
   return btoa(str).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-async function loginWithSpotify() {
+// (T171) `otraCuenta`: `show_dialog=true`; sin eso Spotify vuelve a entrar solo con la misma. ⚠️ Esta función se usa como `onclick`
+// directo: el evento del clic llega como primer argumento, y por eso se compara con `true` y no por «hay algo».
+async function loginWithSpotify(opciones) {
   const verifier = generateRandomString(64);
   localStorage.setItem(AUTH.VERIFIER_KEY, verifier);
 
@@ -61,6 +63,7 @@ async function loginWithSpotify() {
     code_challenge_method: 'S256',
     code_challenge: challenge,
   });
+  if (opciones?.otraCuenta === true) params.set('show_dialog', 'true');
 
   window.location.href = `https://accounts.spotify.com/authorize?${params}`;
 }
@@ -69,6 +72,13 @@ async function handleCallback() {
   const params = new URLSearchParams(window.location.search);
   const code = params.get('code');
   const error = params.get('error');
+
+  // (T171) Canceló en la pantalla de permisos de Spotify: no es un fallo.
+  if (error === 'access_denied') {
+    const e = new Error('No has dado permiso a Fonoteca en Spotify.');
+    e.permisoDenegado = true;
+    throw e;
+  }
 
   if (error) {
     throw new Error(`Spotify auth error: ${error}`);
@@ -180,7 +190,8 @@ function hasSpotifyScope(scope) {
   return (localStorage.getItem('sp_granted_scopes') || '').split(/\s+/).includes(scope);
 }
 
-function logout() {
+/** Lo que borra «Cerrar sesión», sin recargar: lo comparten `logout()` y `entrarConOtraCuenta()` (T171). */
+function borrarSesion() {
   localStorage.removeItem('sp_granted_scopes');
   localStorage.removeItem(AUTH.TOKEN_KEY);
   localStorage.removeItem(AUTH.REFRESH_KEY);
@@ -190,8 +201,18 @@ function logout() {
   // dirección del Worker se queda (no sirve para entrar), y el de OTRA cuenta de este navegador también (es de esa cuenta).
   localStorage.removeItem(prefKey(NUBE_TOKEN_KEY));
   localStorage.removeItem(NUBE_TOKEN_KEY);
+}
+
+function logout() {
+  borrarSesion();
   window.location.hash = '';
   window.location.reload();
 }
 
-export { hasSpotifyScope, loginWithSpotify, handleCallback, getValidToken, refreshAccessToken, isLoggedIn, logout };
+/** (T171) «Entrar con otra cuenta»: borra lo mismo que `logout()` y va al login pidiendo que Spotify pregunte con cuál. */
+async function entrarConOtraCuenta() {
+  borrarSesion();
+  await loginWithSpotify({ otraCuenta: true });
+}
+
+export { hasSpotifyScope, loginWithSpotify, entrarConOtraCuenta, handleCallback, getValidToken, refreshAccessToken, isLoggedIn, logout };

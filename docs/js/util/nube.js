@@ -18,7 +18,7 @@ export const TOPE_BYTES = 24 * 1024 * 1024;
 export const TEXTOS = {
   DIRECCION_MALA: 'La dirección tiene que ser la de tu Worker, que termina en .workers.dev.',
   RED: 'No se ha podido hablar con tu Worker.',
-  PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).',
+  PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de ese Worker (PERMITIDOS).',
   CADUCADA: 'La conexión con tu Worker ha caducado: vuelve a conectar.',
   SPOTIFY_RECHAZO: 'Spotify no ha aceptado tu sesión: recarga la página y vuelve a conectar.',
   SPOTIFY_NO_CONTESTA: 'Tu Worker no ha podido preguntarle a Spotify quién eres: prueba otra vez dentro de un rato.',
@@ -28,7 +28,7 @@ export const TEXTOS = {
   SIN_CUENTA: 'No se ha podido comprobar con qué cuenta de Spotify estás: recarga la página.',
   SIN_CONEXION: 'Conecta primero con tu Worker.',
   SECRETO: 'No se ha subido la copia: llevaba un dato de tu sesión de Spotify, y eso no puede salir del navegador.',
-  NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.',
+  NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en la cuenta de Cloudflare de quien montó ese Worker, que puede leerla. No lleva tu sesión de Spotify.',
   PARA_CARGAR: 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.',
   SIN_COPIAS: 'Todavía no hay copias guardadas en tu Worker.',
   CONECTANDO: 'Conectando con tu Worker…',
@@ -96,6 +96,8 @@ export function horaLocal(iso) {
   return new Date(iso).toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
 }
 
+/** (T171) El rechazo con el id, para que se lo pueda pasar a quien montó el Worker. Quien lo pinta lo escapa; no se loguea. */
+export const textoPermitidos = (uid) => (uid ? `${TEXTOS.PERMITIDOS} Pásale este id a quien lo montó: ${uid}` : TEXTOS.PERMITIDOS);
 export const textoDemasiadoGrande = (bytes) => `La copia pesa ${textoTamano(bytes)} comprimida, más de los 24 MB que admite el almacén.`;
 export const textoConectado = (uid, fecha) => `Conectado como ${uid} hasta el ${fecha}`;
 export const textoTodaviaNoAparece = (fecha) => `La que acabas de guardar (${fecha}) todavía no aparece: puede tardar un minuto.`;

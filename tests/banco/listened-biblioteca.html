@@ -210,6 +210,8 @@ try {
     afirmar(chip(f).disabled, 'E: mientras baja, deshabilitado');
     win(f).location.hash = '#home';
     await esperarReal(() => $(f, '.home-card') && !$(f, '#listened-content'), { que: 'E: #home', vueltas: VUELTAS });
+    // T171 (v=405): esta cuenta no es la del dueño, y el inicio le agrega «Primeros pasos» después de pintar. Se la espera antes de contar.
+    await esperarReal(() => $(f, '#primeros-pasos'), { que: 'E: la tarjeta del inicio', vueltas: VUELTAS });
     const main = $(f, '#main-content'), html = main.innerHTML;
     let escrituras = 0;
     const obs = new (win(f).MutationObserver)((m) => { escrituras += m.length; });

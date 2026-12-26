@@ -10,6 +10,8 @@
 // sidebar/header/toolbar y recalcula el lado.
 
 import { loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js';
+import { tapasDeLosLikes, buscarTapas } from './tapas-propias.js';
+import { textoFaltan, textoFin } from '../util/tapas-propias.js';
 import { isJunkTrack } from '../util/junk.js';
 import { vigilarRuta } from '../util/vigencia-ruta.js';
 import { createIncrementalList, scrollRootOf } from '../ui/incremental-list.js';
@@ -372,7 +374,58 @@ function cellHtml(a, i, lado) {
   return `<button type="button" class="cover-cell" data-i="${i}"><img class="cover-img" data-src="${escapeHtml(src)}"${full} alt="" decoding="async"></button>`;
 }
 
+// (T171) La línea de las tapas que faltan, para quien importó su ZIP. `tapas` es lo de `tapasDeLosLikes()` (`null` con el dueño: no
+// hay línea) y `aviso`, cómo terminó la última búsqueda.
+function lineaDeTapas(tapas, aviso) {
+  if (!tapas || (!tapas.faltan && !aviso && !tapas.fallo)) return '';
+  const texto = [aviso, tapas.fallo ? 'No se ha podido comprobar qué tapas faltan. Recarga la página.' : tapas.faltan ? textoFaltan(tapas.faltan) : ''].filter(Boolean).join(' ');
+  return `<div class="card" id="covers-tapas" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px">
+    <span id="covers-tapas-txt" role="status" style="flex:1 1 260px;min-width:0;font-size:13px;color:var(--color-text-secondary)">${escapeHtml(texto)}</span>
+    ${tapas.faltan ? '<button type="button" class="btn btn-secondary btn-sm" id="covers-tapas-btn">Buscar tapas</button>' : ''}
+  </div>`;
+}
+
+// «Buscar tapas» / «Parar». Al terminar, como sea, la vista se repinta UNA vez (`repintar`). `signal`: salir de la vista.
+function conectarBusqueda({ signal, repintar }) {
+  const btn = document.getElementById('covers-tapas-btn');
+  if (!btn) return;
+  btn.onclick = async () => {
+    const txt = document.getElementById('covers-tapas-txt');
+    const ctrl = new AbortController();
+    const salir = () => ctrl.abort();
+    signal.addEventListener('abort', salir, { once: true });
+    btn.textContent = 'Parar';
+    btn.onclick = () => { btn.disabled = true; ctrl.abort(); };
+    let fin;
+    try {
+      fin = textoFin(await buscarTapas({
+        signal: ctrl.signal,
+        onAvance: ({ hechas, total }) => { txt.textContent = `${hechas.toLocaleString('es-ES')} de ${total.toLocaleString('es-ES')}`; },
+      }));
+    } catch (e) {
+      console.warn('[covers] la búsqueda de tapas falló:', e);
+      fin = 'La búsqueda de tapas ha fallado. Recarga la página para volver a intentarlo.';
+    }
+    signal.removeEventListener('abort', salir);
+    if (!signal.aborted) await repintar(fin);
+  };
+}
+
 export async function render(container) {
+  const vista = new AbortController();
+  let limpiar = null;
+  const memo = {};   // la playlist de W-Three ya leída: repintar al terminar una búsqueda no la vuelve a pedir
+  const vuelta = async (aviso) => {
+    limpiar?.();
+    limpiar = null;
+    const l = await pintar(container, { aviso, memo, signal: vista.signal, repintar: vuelta });
+    if (vista.signal.aborted) l?.(); else limpiar = l;
+  };
+  await vuelta('');
+  return () => { vista.abort(); limpiar?.(); limpiar = null; };
+}
+
+async function pintar(container, { aviso, memo, signal, repintar }) {
   migratePrefKey(LS_KEY_SIZE);
   migratePrefKey(LS_KEY_SORT);
   migratePrefKey(LS_KEY_YEARS);
@@ -386,13 +439,8 @@ export async function render(container) {
   // después de que el usuario se hubiera ido.
   const ruta = vigilarRuta();
 
-  const propio = await isOwner();
-  if (!ruta.vigente()) return;
-  if (!propio) {
-    content.innerHTML = ownerLockedMessage('Mis tapas');
-    return;
-  }
-
+  // (T171) «¿Hay datos?» primero, como `#records`: quien importó su ZIP la abre con lo suyo. Quién es se pregunta solo si no vino
+  // nada.
   let data;
   try { data = await loadListenedAlbums(); }
   catch (e) {
@@ -400,7 +448,29 @@ export async function render(container) {
     content.innerHTML = `<div class="card"><p style="color:var(--color-error)">No pude cargar tus álbumes escuchados: ${escapeHtml(e.message)}</p></div>`;
     return;
   }
+  if (!data) {
+    const propio = await isOwner();
+    if (!ruta.vigente()) return;
+    if (!propio) {
+      content.innerHTML = ownerLockedMessage('Mis tapas');
+      return;
+    }
+  }
   if (!ruta.vigente()) return;
+  // (T171) El import deja las tapas en `null`: acá se ponen las que ya están en los me gusta (0 pedidos). Con el dueño da `null` sin
+  // leer nada.
+  let tapas = null;
+  if (data) {
+    try {
+      tapas = await tapasDeLosLikes();
+      if (tapas?.puestas) data = (await loadListenedAlbums()) || data;
+    } catch (e) {
+      console.warn('[covers] no se pudo comprobar qué tapas faltan:', e);
+      tapas = { faltan: 0, fallo: true };
+    }
+    if (!ruta.vigente()) return;
+  }
+  const lineaTapas = lineaDeTapas(tapas, aviso);
   // (v=353) `null` sin tirar es «no hay» o «no se pudo leer»: lo distingue el registro de la tanda
   // 109. Si falló, la vista sigue con W-Three como siempre, pero lo dice arriba de la grilla.
   const avisoEscuchados = !data && falloDeLecturaDelHistorial('listened') ? avisoHistorialIlegibleHtml('margin:0 0 10px') : '';
@@ -410,7 +480,7 @@ export async function render(container) {
   migratePrefKey(LS_WTHREE_ID);   // por si #covers se visita antes que #wthree
   const wthreeId = localStorage.getItem(prefKey(LS_WTHREE_ID));
   if (wthreeId) {
-    try { wthreeItems = await getAllPlaylistItems(wthreeId); }
+    try { wthreeItems = memo.wthree ??= await getAllPlaylistItems(wthreeId); }
     catch (e) {
       // Se sigue con el historial solo —el mosaico vale igual—, pero el fallo
       // se GUARDA para decirlo en el rótulo. Comprobado el 2026-08-29 con la
@@ -435,6 +505,11 @@ export async function render(container) {
   if (noCover.length) {
     console.log(`[covers] ${noCover.length} álbumes sin tapa excluidos del mosaico:`,
       noCover.map(a => `${a.name} — ${a.artist}`).join(' | '));
+  }
+  if (!allAlbums.length && built.length && tapas) {
+    content.innerHTML = lineaTapas || '<div class="card"><p>Ninguno de los álbumes de tu historial tiene tapa en Spotify.</p></div>';
+    conectarBusqueda({ signal, repintar });
+    return;
   }
   if (!allAlbums.length) {
     content.innerHTML = avisoEscuchados
@@ -623,7 +698,7 @@ export async function render(container) {
          nada. La base se construye en #debug → «Base de colores del mosaico»,
          y no gasta cuota de Spotify. -->
     ${hayBaseDeColor ? `<div class="covers-year-chips covers-color-chips" id="covers-color-chips" role="group" aria-label="Filtrar por color de la portada">${pastillasDeColorHtml()}</div>` : ''}
-    ${avisoEscuchados}<p class="covers-vacio" id="covers-vacio" style="display:none" role="status"></p>
+    ${avisoEscuchados}${lineaTapas}<p class="covers-vacio" id="covers-vacio" style="display:none" role="status"></p>
     <div class="covers-grid-wrap" id="covers-grid-wrap">
       <div class="covers-grid" id="covers-grid" data-size="${size}" style="--cover-min:${size}px;--cover-gap:${GRID_GAP}px"></div>
     </div>
@@ -764,6 +839,7 @@ export async function render(container) {
   }
 
   renderGrid();
+  conectarBusqueda({ signal, repintar });
 
   // ── Los colores que faltan, calculados al vuelo (v=288) ───────────────────
   //

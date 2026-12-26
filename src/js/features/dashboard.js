@@ -206,11 +206,11 @@ async function renderStartScreen() {
   } else if (parcial) {
     intro = `Hay una descarga a medias: <strong>${parcial.items.toLocaleString('es-ES')}</strong> canciones`
       + ` guardadas. Se puede retomar desde ahí, así que faltan pocas peticiones`
-      + ` en lugar de las ~190 de empezar de cero.`;
+      + ` en lugar de empezar de cero.`;
     primaryLabel = 'Retomar la descarga';
   } else {
     intro = `No hay me gusta en la caché. Puedes descargarlos de Spotify`
-      + ` (~190 peticiones, 2-4 minutos) o importar un JSON anterior, que es`
+      + ` (una petición por cada 50 canciones) o importar un JSON anterior, que es`
       + ` 1 petición y mucho más rápido.`;
     primaryLabel = 'Descargar de Spotify';
   }

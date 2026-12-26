@@ -228,8 +228,9 @@ const resultado = await processStreamingHistory(fileArrays);
       `el payload \`${clave}\` es determinista (dos corridas idénticas)`);
   }
   const claves = Object.keys(resultado).sort();
-  igual(claves.join(','), 'artistTracks,days,detail,listened,records,skipStats,stats,trackPlays',
-    'son OCHO payloads y `days` es el que se agregó');
+  // T171 (v=405): `albumes`, la novena.
+  igual(claves.join(','), 'albumes,artistTracks,days,detail,listened,records,skipStats,stats,trackPlays',
+    'son NUEVE payloads: `days` y `albumes` son los que se agregaron');
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

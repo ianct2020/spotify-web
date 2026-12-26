@@ -15,7 +15,7 @@
 // pidan 50, y `/artist/{id}/top?limit=30` dio 30. El límite de 50 pedidos cada 5 s por IP es el de su
 // documentación; no se midió. Al pasarse contesta 200 con `{"error": {"code": 4}}`.
 
-import { mismoArtistaAutocorregido } from '../util/autocorrect-lastfm.js?v=404';
+import { mismoArtistaAutocorregido } from '../util/autocorrect-lastfm.js?v=405';
 
 const BASE = 'https://api.deezer.com';
 const TIEMPO_MAX_MS = 6000;

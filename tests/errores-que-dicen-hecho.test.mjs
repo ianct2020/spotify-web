@@ -59,7 +59,8 @@ async function capturar(fn) {
 }
 
 // ── 1. clearMyHistory() ─────────────────────────────────────────────────────
-const KINDS = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days'];
+// T171 (v=405): se suma `albumes`, la novena clave del historial propio.
+const KINDS = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days', 'albumes'];
 const clave = (uid, k) => `local_${uid}_history_${k}`;
 const idb = () => globalThis.__IDB_ESCR;
 function prepararBorrado(fallan = []) {
@@ -69,17 +70,17 @@ function prepararBorrado(fallan = []) {
   for (const k of KINDS) e.kv.set(clave(PRUEBA, k), { inventado: k });
   avisos.length = 0;
 }
-const ochoClaves = KINDS.map(k => clave(PRUEBA, k)).sort();
+const nueveClaves = KINDS.map(k => clave(PRUEBA, k)).sort();
 
-console.log('\n[1a] clearMyHistory() con 1 de las 8 claves que no se deja borrar');
+console.log('\n[1a] clearMyHistory() con 1 de las 9 claves que no se deja borrar');
 {
   globalThis.__T86.me = PRUEBA;
   prepararBorrado(['listened']);
   const err = await capturar(() => hd.clearMyHistory());
   ok(err instanceof Error, 'TIRA (no vuelve como si hubiera borrado todo)');
   ok(err && /\b1\b/.test(err.message), `el mensaje dice «1» («${err?.message}»)`);
-  eq([...idb().intentos].sort(), ochoClaves, 'se intentaron las 8 (la que falla no corta a las otras)');
-  eq(idb().borrados.length, 7, 'se borraron las otras 7');
+  eq([...idb().intentos].sort(), nueveClaves, 'se intentaron las 9 (la que falla no corta a las otras)');
+  eq(idb().borrados.length, 8, 'se borraron las otras 8');
   ok(idb().kv.has(clave(PRUEBA, 'listened')), 'la que falló sigue ahí');
   ok(err && Array.isArray(err.fallos) && err.fallos.length === 1 && /abortó/.test(String(err.fallos[0]?.error?.message || err.fallos[0]?.error)),
     `el error crudo viaja en una propiedad del error (${JSON.stringify(err?.fallos?.map(f => ({ ...f, error: String(f.error?.message || f.error) })))})`);
@@ -92,8 +93,8 @@ console.log('\n[1b] clearMyHistory() con 3 que fallan');
   const err = await capturar(() => hd.clearMyHistory());
   ok(err instanceof Error, 'TIRA');
   ok(err && /\b3\b/.test(err.message), `el mensaje dice «3» («${err?.message}»)`);
-  eq([...idb().intentos].sort(), ochoClaves, 'se intentaron las 8');
-  eq(idb().borrados.length, 5, 'se borraron las otras 5');
+  eq([...idb().intentos].sort(), nueveClaves, 'se intentaron las 9');
+  eq(idb().borrados.length, 6, 'se borraron las otras 6');
 }
 
 console.log('\n[1c] CONSERVACIÓN: ninguna falla');
@@ -102,7 +103,7 @@ console.log('\n[1c] CONSERVACIÓN: ninguna falla');
   let devuelto = 'sin llamar';
   const err = await capturar(async () => { devuelto = await hd.clearMyHistory(); });
   ok(err === null, `no tira${err ? ` (tiró: ${err.message})` : ''}`);
-  eq([...idb().borrados].sort(), ochoClaves, 'se borraron las 8');
+  eq([...idb().borrados].sort(), nueveClaves, 'se borraron las 9');
   eq(devuelto, undefined, 'devuelve lo mismo que antes (undefined)');
 }
 

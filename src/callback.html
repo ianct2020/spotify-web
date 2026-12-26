@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>spotify-tools — Autenticando...</title>
   <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="css/theme.css?v=404">
-  <link rel="stylesheet" href="css/components.css?v=404">
-  <link rel="stylesheet" href="css/main.css?v=404">
+  <link rel="stylesheet" href="css/theme.css?v=405">
+  <link rel="stylesheet" href="css/components.css?v=405">
+  <link rel="stylesheet" href="css/main.css?v=405">
 </head>
 <body>
   <div class="login-screen">
@@ -15,18 +15,22 @@
     <p style="margin-top:20px;color:var(--color-text-secondary)" id="callback-status">Autenticando con Spotify...</p>
   </div>
   <script type="module">
-    import { handleCallback } from './js/auth.js?v=404';
+    import { handleCallback } from './js/auth.js?v=405';
 
     try {
       await handleCallback();
       document.getElementById('callback-status').textContent = 'Listo, redirigiendo...';
       window.location.href = window.location.pathname.replace('callback.html', 'index.html');
     } catch (e) {
-      document.getElementById('callback-status').innerHTML = `
-        <span style="color:var(--color-error)">Error: ${e.message}</span>
+      // (T171) El mensaje va como TEXTO: `?error=` sale de la dirección, y con `innerHTML` se ejecutaba lo que trajera.
+      const estado = document.getElementById('callback-status');
+      estado.innerHTML = `
+        <span id="callback-error" style="color:var(--color-error)"></span>
         <br><br>
         <a href="index.html" style="color:var(--color-accent)">Volver a intentar</a>
       `;
+      document.getElementById('callback-error').textContent = e.permisoDenegado ? e.message : `Error: ${e.message}`;
+      document.querySelector('.spinner')?.remove();
       console.error(e);
     }
   </script>

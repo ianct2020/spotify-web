@@ -237,9 +237,11 @@ export async function render(container) {
   // Ver util/vigencia-ruta.js: 86 renders huérfanos en la prueba de zapeo.
   const ruta = vigilarRuta();
 
-  const propio = await isOwner();
+  // (T171) Quien importó su ZIP la abre con lo suyo. Al dueño se le abre siempre, y por eso se pregunta primero quién es: con los
+  // datos primero, una lectura caída le pedía `history-stats.json` dos veces.
+  const entra = (await isOwner()) || !!(await loadHistoryStats());
   if (!ruta.vigente()) return;
-  if (!propio) {
+  if (!entra) {
     content.innerHTML = ownerLockedMessage('W-Three helper');
     return;
   }
@@ -272,6 +274,7 @@ async function showSetup(content, ruta = vigilarRuta()) {
     <div class="card">
       <h3 style="margin:0 0 6px;font-size:16px">Elige tu playlist "w three"</h3>
       <p style="color:var(--color-text-muted);font-size:13px;margin:0 0 14px">La que usas para juntar las mejores 3 canciones de cada álbum. Se guarda local — puedes cambiarla después.</p>
+      ${guessed.length ? '' : `<p data-wthree-que-es style="color:var(--color-text-secondary);font-size:13px;margin:0 0 14px">Es una lista con tus tres canciones preferidas de cada álbum. Si no tienes una, créala vacía en Spotify y vuelve.</p>`}
       ${guessed.length ? `
         <div style="font-size:11px;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Sugerencias</div>
         <div class="wthree-choice-list">

@@ -20,6 +20,8 @@ const sha = (s) => createHash('sha256').update(String(s)).digest('hex');
 const AMIGO = 't110inventada-amigo';
 const TEXTO = 'No se ha podido comprobar si ya tienes un historial guardado en este navegador. Recarga la página antes de importar.';
 
+// T171 (v=405): cambió UN texto de la cabecera. Se devuelve al de antes: lo demás, igual al byte.
+const sinT171 = (h) => h.replace('Se procesa en tu navegador. Solo sale en las copias que guardas tú.', 'Todo se procesa en tu navegador — nada se sube a ningún lado');
 // Medidos con este mismo test contra la copia de 27a0e64d (v=352).
 const SHA_352 = {
   sinHistorial: '4b2cc347f303baeec36275033ecb2887c22e686cc6dcce7c72f59b1109410532',
@@ -79,7 +81,7 @@ console.log(`\n[sano · sin historial] ${AMIGO}, la IndexedDB vacía que NO tira
   await ih.openImportHistory();
   const h = modal?.html || '';
   ok(ofreceImportar(h), 'ofrece importar');
-  medidos.sinHistorial = sha(h);
+  medidos.sinHistorial = sha(sinT171(h));
   ok(SHA_352.sinHistorial === medidos.sinHistorial, `el modal con el mismo sha256 que en 27a0e64d (${medidos.sinHistorial.slice(0, 12)}…)`);
 }
 
@@ -89,7 +91,7 @@ console.log(`\n[sano · con historial] ${AMIGO}, con un historial importado que 
   await ih.openImportHistory();
   const h = modal?.html || '';
   ok(/id="ih-clear"/.test(h), 'ofrece «Borrarlo»');
-  medidos.conHistorial = sha(h);
+  medidos.conHistorial = sha(sinT171(h));
   ok(SHA_352.conHistorial === medidos.conHistorial, `el modal con el mismo sha256 que en 27a0e64d (${medidos.conHistorial.slice(0, 12)}…)`);
 }
 

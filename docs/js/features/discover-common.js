@@ -6,36 +6,36 @@
 //     (util/album-heard.js: historial completo + likes + listened + w-three)
 //   - permiten "+ Biblioteca" y "Crear playlist con lo elegido"
 
-import { idbGet, idbGetCached, idbSetCached, idbDel, idbEntriesByPrefix, idbAllKeys } from '../idb.js?v=404';
-import { getArtistAlbumsConFuente, buscarDiscografiaPorNombre, searchArtistByName, getAlbumTracks, saveToLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada, createPlaylist, addTracksToPlaylist } from '../api.js?v=404';
-import { albumKey } from '../util/album-key.js?v=404';
-import { cardKey, cardKeyLegacy, albumCreditName, keyOfPlaylistTrack } from '../util/discover-key.js?v=404';
-import { escapeHtml, confirmModal } from '../ui/components.js?v=404';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=404';
-import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=404';
-import { openArtistCard } from './artist-card.js?v=404';
-import { openAlbumCard } from './album-card.js?v=404';
-import { createHiddenStore, createLocalStore } from '../util/hidden-sync.js?v=404';
-import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=404';
-import { getPreview } from '../api/preview-providers.js?v=404';
-import { togglePreview, playingKey, attachHover } from '../ui/preview-player.js?v=404';
-import { coverUrl } from '../util/cover-size.js?v=404';
-import { fechaDelFallo } from '../util/escaneo-fallos.js?v=404';
-import { SCAN_TTL_MS, escaneoVencido, textoFrescura, crearMarcasDeFrescura } from '../util/frescura-escaneo.js?v=404';
-import { FILTROS as FILTROS_DEF, saveFiltros } from '../util/discover-filters.js?v=404';
-import { esEPoAlbum } from '../util/release-size.js?v=404';
-import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=404';
+import { idbGet, idbGetCached, idbSetCached, idbDel, idbEntriesByPrefix, idbAllKeys } from '../idb.js?v=405';
+import { getArtistAlbumsConFuente, buscarDiscografiaPorNombre, searchArtistByName, getAlbumTracks, saveToLibrary, saveAlbumsToLibrary, albumsInLibrary, olvidarBibliotecaGuardada, createPlaylist, addTracksToPlaylist } from '../api.js?v=405';
+import { albumKey } from '../util/album-key.js?v=405';
+import { cardKey, cardKeyLegacy, albumCreditName, keyOfPlaylistTrack } from '../util/discover-key.js?v=405';
+import { escapeHtml, confirmModal } from '../ui/components.js?v=405';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=405';
+import { getOwnPlaylists, addUrisToPlaylists, toastAddResult } from '../util/playlist-add.js?v=405';
+import { openArtistCard } from './artist-card.js?v=405';
+import { openAlbumCard } from './album-card.js?v=405';
+import { createHiddenStore, createLocalStore } from '../util/hidden-sync.js?v=405';
+import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=405';
+import { getPreview } from '../api/preview-providers.js?v=405';
+import { togglePreview, playingKey, attachHover } from '../ui/preview-player.js?v=405';
+import { coverUrl } from '../util/cover-size.js?v=405';
+import { fechaDelFallo } from '../util/escaneo-fallos.js?v=405';
+import { SCAN_TTL_MS, escaneoVencido, textoFrescura, crearMarcasDeFrescura } from '../util/frescura-escaneo.js?v=405';
+import { FILTROS as FILTROS_DEF, saveFiltros } from '../util/discover-filters.js?v=405';
+import { esEPoAlbum } from '../util/release-size.js?v=405';
+import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=405';
 import {
   DISCO_BASE_PREFIX, PRESUPUESTO_REFRESCO, RECIENTE_MAX_PAGINAS,
   crearBase, sumarCompleta, sumarReciente, tocaReciente, rangoReciente,
   fusionarBases, armarExportacion, leerImportacion,
-} from '../util/disco-base.js?v=404';
+} from '../util/disco-base.js?v=405';
 import {
   estimarCostoDeEscaneo, clasificarArtistas, totalizarCosto, costoDeUno, superaUmbral, PAGINAS_POR_ARTISTA,
-} from '../util/costo-escaneo.js?v=404';
+} from '../util/costo-escaneo.js?v=405';
 
 const DISCO_TTL_MIN = 30 * 24 * 60;       // 30 días
 const ARTIST_ID_TTL_MIN = 60 * 24 * 60;   // 60 días — los ids no cambian
@@ -959,7 +959,7 @@ export function yearOf(release) {
 // `releaseTs` vive ahora en `util/release-date.js` (v=246), junto al comparador
 // «más nuevo primero» de `#discover-artists`; se re-exporta acá para que
 // `#new-releases` siga importándolo de este archivo.
-export { releaseTs } from '../util/release-date.js?v=404';
+export { releaseTs } from '../util/release-date.js?v=405';
 
 // Deduplica ediciones del mismo álbum (deluxe, remaster, etc). Nos quedamos
 // con la primera edición (release date más antiguo).

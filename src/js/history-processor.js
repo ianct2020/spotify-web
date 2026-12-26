@@ -55,6 +55,10 @@ const RECORDS_VERSION = 3;
 // de `#lluvia`. `dias` no cambia ni un byte. Nadie de `src/` compara esta versión (`loadDays()` mira
 // `!!d.dias`), y la clave de IndexedDB es la de siempre: un detalle v1 se sigue leyendo igual.
 const DAYS_VERSION = 2;
+// v1 (tanda 171): el noveno payload, `albumes`: la forma de `listening-history.json`. Es de donde salen las tapas de quien
+// importa su ZIP (`features/tapas-propias.js`: la `u` de cada fila es lo que se le pregunta a oEmbed).
+const ALBUMES_VERSION = 1;
+const ALBUMES_MIN_TEMAS = 3;
 // El día de Mar del Plata: la fecha de `ts − 3 h`, UTC−3 fija (Argentina no tiene horario de verano desde
 // 2009). La MISMA cuenta que `UTC_OFFSET_LOCAL_SECONDS` de `scripts/gen-stats.py` (el archivo del día local
 // del owner, que este import NO produce: lo vigila `tests/lluvia.test.mjs`).
@@ -434,6 +438,8 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
   // ordenado asc, así que la primera vez que se ve la clave es la de verdad.
   const artistFirstDay = new Map();
   const albumFirstDay = new Map();
+  // (T171) ak → { temas: Set<nombre>, uris: Map<uri, ms válidos> }. Sale `albumes`; ningún otro payload lo mira.
+  const albumPistas = new Map();
   // v3 (tanda 56, `#puertas`): el TEMA DE ENTRADA de cada artista, {ts, name,
   // tid} de la MISMA play que fija `artistFirstDay` (se llenan juntos: no puede
   // haber dos definiciones de «primera»). Si dos plays válidas del mismo artista
@@ -594,6 +600,10 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
     albumPlaysCounter.set(ak, (albumPlaysCounter.get(ak) || 0) + 1);
     if (!albumMeta.has(ak)) albumMeta.set(ak, { name: album, artist, img: null });
     if (!albumFirstDay.has(ak)) albumFirstDay.set(ak, day);
+    let ap = albumPistas.get(ak);
+    if (!ap) { ap = { temas: new Set(), uris: new Map() }; albumPistas.set(ak, ap); }
+    ap.temas.add(track);
+    ap.uris.set(uri, (ap.uris.get(uri) || 0) + ms);
 
     // Mix A+C para "álbum escuchado"
     if (!listenedFirst.has(ak)) {
@@ -1236,9 +1246,26 @@ async function processStreamingHistory(fileArrays, { onProgress, ceder, presupue
   };
 
   await puntoDeControl();
+  // ---- albumes (T171): los discos con 3+ temas distintos y TODOS los de `listened` ----
+  const filasAlbumes = [];
+  for (const [ak, ap] of albumPistas) {
+    if (ap.temas.size < ALBUMES_MIN_TEMAS && !listenedFirst.has(ak)) continue;
+    let u = null, msU = -1;
+    // La pista con más tiempo válido; a igual tiempo, la uri menor: el orden de los archivos no puede decidir.
+    for (const [uri, ms] of ap.uris) if (ms > msU || (ms === msU && uri < u)) { u = uri; msU = ms; }
+    const m = albumMeta.get(ak);
+    filasAlbumes.push([albumMs.get(ak) || 0, ak, {
+      a: m.name, ar: m.artist, u, dt: ap.temas.size, min: Math.round((albumMs.get(ak) || 0) / 60000),
+      y1: Number(albumFirstDay.get(ak).slice(0, 4)), img: null,
+    }]);
+  }
+  filasAlbumes.sort((x, y) => (y[2].dt - x[2].dt) || (y[0] - x[0]) || (x[1] < y[1] ? -1 : 1));
+  const albumes = { version: ALBUMES_VERSION, generated_at: generatedAt, albums: filasAlbumes.map((f) => f[2]) };
+
   // ⚠️ `days` se AGREGA. Los siete de siempre no cambian ni un byte: lo
   // afirma `tests/calendario-dias.test.mjs` con `JSON.stringify`.
-  return { stats, trackPlays, listened, skipStats, detail, records, artistTracks, days };
+  // (T171) Y `albumes` también: los ocho de antes, byte a byte iguales (`tests/otra-persona-t171.test.mjs`).
+  return { stats, trackPlays, listened, skipStats, detail, records, artistTracks, days, albumes };
 }
 
 export { processStreamingHistory, crearAcumuladorDeDias, DAYS_VERSION };

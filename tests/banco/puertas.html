@@ -229,7 +229,8 @@ try {
   const E = abrirMarco('amigo-sin', 'E'); marcos.push(['E', E]);
   await arrancado(E, 'el marco E');
   await abrirPuertas(E, 'que #puertas pinte el cartel', () => $(E, '#puertas-content .olm-card'));
-  afirmar(/Necesito tu historial/.test(texto($(E, '.olm-card'))) && /Puertas de entrada usa el Extended Streaming History/.test(texto($(E, '.olm-card'))),
+  // T171 (v=405): el candado dice «se calcula con tu historial de Spotify».
+  afirmar(/Necesito tu historial/.test(texto($(E, '.olm-card'))) && /Puertas de entrada se calcula con tu historial de Spotify/.test(texto($(E, '.olm-card'))),
     `PUERTA 5: sin datos, el cartel de bloqueo de #records: «${texto($(E, '.olm-card')).slice(0, 160)}»`);
   afirmar($(E, '.olm-card [data-open-import]'), 'PUERTA 5: con su botón de importar');
   afirmar($$(E, '.puertas-fila').length === 0, 'PUERTA 5: y 0 filas');

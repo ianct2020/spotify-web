@@ -58,7 +58,8 @@ function eq(a, b, nombre) {
 const escrituras = () => globalThis.__IDB_ESCR.escrituras;
 function reiniciarEscrituras() { globalThis.__IDB_ESCR.escrituras = []; globalThis.__IDB_ESCR.borrados = []; }
 
-const KINDS = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days'];
+// T171 (v=405): `albumes`, la novena.
+const KINDS = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days', 'albumes'];
 const payload = {
   stats: { years: [] }, trackPlays: {}, listened: [], skipStats: {}, detail: {},
   records: {}, artistTracks: {}, days: { dias: {} },
@@ -92,9 +93,9 @@ console.log('\n[2] saveMyHistory() con /me = un id de prueba');
   eq(await motivoSinImportCompleto(), null, 'la guarda da paso (null)');
   const err = await capturar(() => saveMyHistory(payload));
   ok(err === null, `saveMyHistory() no tira con un id de prueba${err ? ` (tiró: ${err.message})` : ''}`);
-  eq(escrituras().length, 8, '8 escrituras');
+  eq(escrituras().length, 9, '9 escrituras');
   eq([...escrituras()].sort(), KINDS.map(k => `local_${PRUEBA}_history_${k}`).sort(),
-    'las ocho claves esperadas, todas bajo el id de prueba');
+    'las nueve claves esperadas, todas bajo el id de prueba');
 }
 
 // ── 3. guardarSoloDias() con el owner: 1 escritura, `days`, y ninguna más ───
@@ -136,10 +137,10 @@ console.log('\n[3b] clearMyHistory()');
   globalThis.__IDB_ESCR.kv.set(`local_${HISTORY_OWNER_ID}_history_days`, { dias: {} });
   const err = await capturar(() => hd.clearMyHistory());
   ok(err === null, `(d) amigo: clearMyHistory() no tira${err ? ` (tiró: ${err.message})` : ''}`);
-  eq([...borrados()].sort(), KINDS.map(k => `local_${PRUEBA}_history_${k}`).sort(), '(d) amigo: borra exactamente sus ocho local_<amigo>_history_*');
+  eq([...borrados()].sort(), KINDS.map(k => `local_${PRUEBA}_history_${k}`).sort(), '(d) amigo: borra exactamente sus nueve local_<amigo>_history_*');
   ok(!borrados().some(k => !k.startsWith(`local_${PRUEBA}_history_`)), '(d) amigo: y ninguna otra clave');
   ok(globalThis.__IDB_ESCR.kv.has(`local_${HISTORY_OWNER_ID}_history_days`), '(d) amigo: local_<owner>_history_days sigue ahí');
-  ok(KINDS.every(k => globalThis.__IDB_ESCR.kv.has(`local_${OTRO}_history_${k}`)), '(d) amigo: las ocho de otro uid siguen ahí');
+  ok(KINDS.every(k => globalThis.__IDB_ESCR.kv.has(`local_${OTRO}_history_${k}`)), '(d) amigo: las nueve de otro uid siguen ahí');
 }
 {
   // (c) /me contesta sin uid: tira (un borrado que no se hizo no vuelve en silencio) y 0 borrados.
@@ -264,7 +265,7 @@ const sinComentarios = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])
   ok(!/HISTORY_OWNER_ID/.test(smh), 'el cuerpo de saveMyHistory() no compara contra HISTORY_OWNER_ID a mano');
 
   // Y el censo de comparaciones en todo `src/js/`: `isOwner()`, `loadOne()` y
-  // la guarda. Una cuarta es alguien copiando la regla.
+  // la guarda. T171 (v=405): y `esCuentaDelDueno()`, que solo decide qué se MUESTRA. Una quinta es alguien copiando la regla.
   const archivos = [];
   (function barrer(dir) {
     for (const n of readdirSync(dir)) {
@@ -277,8 +278,8 @@ const sinComentarios = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])
   const comparaciones = archivos.flatMap(p =>
     (sinComentarios(readFileSync(p, 'utf8')).match(/[!=]==\s*HISTORY_OWNER_ID|HISTORY_OWNER_ID\s*[!=]==/g) || [])
       .map(() => p.slice(SRC.length)));
-  eq(comparaciones, ['features/history-data.js', 'features/history-data.js', 'features/history-data.js'],
-    'en src/js/ hay exactamente 3 comparaciones contra HISTORY_OWNER_ID, todas en history-data.js');
+  eq(comparaciones, ['features/history-data.js', 'features/history-data.js', 'features/history-data.js', 'features/history-data.js'],
+    'en src/js/ hay exactamente 4 comparaciones contra HISTORY_OWNER_ID, todas en history-data.js');
   const g = sinComentarios(cuerpoDe(HDATA, 'async function motivoSinImportCompleto(') || '');
   ok(/HISTORY_OWNER_ID/.test(g), 'una de ellas es la de la guarda');
 
@@ -307,8 +308,8 @@ const sinComentarios = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])
   const fuera = noDays.filter(m => !(m.index > i0 && m.index < i1));
   eq(fuera.map(m => m[1]), [], 'ninguna escritura de un tipo que no sea days fuera de saveMyHistory()');
   eq(noDays.filter(m => m.index > i0 && m.index < i1).map(m => m[1]),
-    ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks'],
-    'y dentro de saveMyHistory() son exactamente las siete');
+    ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'albumes'],   // T171: + albumes
+    'y dentro de saveMyHistory() son exactamente las ocho');
 }
 
 // ── clearMyHistory() pregunta ANTES de borrar (v=309, tanda 57) ─────────────

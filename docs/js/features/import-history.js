@@ -2,14 +2,15 @@
 // Acepta ZIP del export de Spotify o los Streaming_History_Audio_*.json sueltos.
 // Extrae + procesa + guarda todo en el IDB del user (solo sale en las copias: «Exportar todo» y «Nube…»).
 
-import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=404';
+import { processStreamingHistory, crearAcumuladorDeDias } from '../history-processor.js?v=405';
 import {
   saveMyHistory, clearMyHistory, hasLocalHistory, guardarSoloDias,
   motivoSinImportCompleto, identityLockedMessage, falloDeLecturaDelHistorial,
-} from './history-data.js?v=404';
-import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=404';
+} from './history-data.js?v=405';
+import { conservarTapas, tapasDeLosLikes } from './tapas-propias.js?v=405';
+import { escapeHtml, showProgress, hideProgress, confirmModal, alertModal } from '../ui/components.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { openModal, closeTop, closeById } from '../ui/modal-stack.js?v=405';
 
 const OVERLAY_ID = 'import-history-overlay';
 let overlay = null;
@@ -33,7 +34,7 @@ const CABECERA = `
         </div>
         <div style="flex:1;min-width:0">
           <h3 style="margin:0;font-size:17px">Mi historial de Spotify</h3>
-          <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px">Todo se procesa en tu navegador — nada se sube a ningún lado</div>
+          <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px">Se procesa en tu navegador. Solo sale en las copias que guardas tú.</div>
         </div>
         <button class="btn btn-secondary btn-sm ih-close-btn" data-close-modal title="Cerrar" aria-label="Cerrar">✕</button>
       </div>`;
@@ -255,12 +256,15 @@ async function handleFiles(files) {
 
   showProgress('Guardando en tu navegador…', 0, 0);
   try {
+    await conservarTapas(result);   // (T171) las que ya se buscaron pasan al registro nuevo ANTES de pisar el viejo
     await saveMyHistory(result);
   } catch (e) {
     hideProgress();
     alertModal('Error guardando', escapeHtml(e.message), { variant: 'error' });
     return;
   }
+  // (T171) Las tapas que ya están en los me gusta: 0 pedidos. Si falla, el historial ya quedó guardado y «Mis tapas» lo reintenta.
+  try { await tapasDeLosLikes(); } catch (e) { console.warn('[tapas] no se pudieron poner las de los me gusta:', e); }
   hideProgress();
 
   const totals = result.stats.totals;

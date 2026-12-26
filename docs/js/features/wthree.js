@@ -2,32 +2,32 @@
 // por álbum). Muestra qué álbumes ya tienen picks, cuántos, y cuáles te faltan.
 // Ordenado por álbumes más escuchados primero para priorizar tu tiempo.
 
-import { spotifyFetch, getAllPlaylistItems, getAllUserPlaylists, addTracksToPlaylist, removeTracksFromPlaylist, reorderPlaylistItems, getCachedPlaylistItems, updatePlaylistItemsCache, getBestAvailableLikes, removeLikedTracks, checkLibraryContains, anadirLikes } from '../api.js?v=404';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
-import { patchPlaylistItems, buildCachedItem } from '../util/playlist-cache-patch.js?v=404';
-import { loadHistoryStats, loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=404';
-import { escapeHtml, pageHeader, confirmModal } from '../ui/components.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { wireHoverMarquee, hoverMarqueeSpan } from '../ui/hover-marquee.js?v=404';
-import { openModal, closeById, closeModal } from '../ui/modal-stack.js?v=404';
-import { getPreview } from '../api/preview-providers.js?v=404';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=404';
-import { openAlbumCard } from './album-card.js?v=404';
-import { albumKey } from '../util/album-key.js?v=404';
-import { resolveAlbumId } from '../util/album-resolver.js?v=404';
-import { computeUpdatedPickPositions } from '../util/reorder-shifts.js?v=404';
-import { createHiddenStore } from '../util/hidden-sync.js?v=404';
-import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=404';
-import { mountBottom } from '../ui/bottom-layer.js?v=404';
-import { coverUrl } from '../util/cover-size.js?v=404';
-import { insercionPorPuntero, moverA, indicadorPara } from '../util/reorder-drop.js?v=404';
-import { prefKey, migratePrefKey } from '../storage.js?v=404';
-import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=404';
-import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=404';
-import { indiceIdsDeAlbum, idLocalDelAlbum } from '../util/album-id-local.js?v=404';
-import { openPlaylistPicker } from '../ui/playlist-picker.js?v=404';
-import { getOwnPlaylists, addUrisToPlaylists, toastAddResult, listaNombres } from '../util/playlist-add.js?v=404';
-import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=404';
+import { spotifyFetch, getAllPlaylistItems, getAllUserPlaylists, addTracksToPlaylist, removeTracksFromPlaylist, reorderPlaylistItems, getCachedPlaylistItems, updatePlaylistItemsCache, getBestAvailableLikes, removeLikedTracks, checkLibraryContains, anadirLikes } from '../api.js?v=405';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
+import { patchPlaylistItems, buildCachedItem } from '../util/playlist-cache-patch.js?v=405';
+import { loadHistoryStats, loadListenedAlbums, isOwner, ownerLockedMessage, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=405';
+import { escapeHtml, pageHeader, confirmModal } from '../ui/components.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { wireHoverMarquee, hoverMarqueeSpan } from '../ui/hover-marquee.js?v=405';
+import { openModal, closeById, closeModal } from '../ui/modal-stack.js?v=405';
+import { getPreview } from '../api/preview-providers.js?v=405';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=405';
+import { openAlbumCard } from './album-card.js?v=405';
+import { albumKey } from '../util/album-key.js?v=405';
+import { resolveAlbumId } from '../util/album-resolver.js?v=405';
+import { computeUpdatedPickPositions } from '../util/reorder-shifts.js?v=405';
+import { createHiddenStore } from '../util/hidden-sync.js?v=405';
+import { recuperarUriDeAlbumKey, REGLAS_VERSION } from '../util/hidden-recover.js?v=405';
+import { mountBottom } from '../ui/bottom-layer.js?v=405';
+import { coverUrl } from '../util/cover-size.js?v=405';
+import { insercionPorPuntero, moverA, indicadorPara } from '../util/reorder-drop.js?v=405';
+import { prefKey, migratePrefKey } from '../storage.js?v=405';
+import { iconoPlay, iconoPausa, iconoPuntos, iconoOjo, iconoOjoTachado } from '../ui/icons.js?v=405';
+import { pedirYCachear, SOLO_CON_CONTENIDO } from '../util/cache-solo-exitos.js?v=405';
+import { indiceIdsDeAlbum, idLocalDelAlbum } from '../util/album-id-local.js?v=405';
+import { openPlaylistPicker } from '../ui/playlist-picker.js?v=405';
+import { getOwnPlaylists, addUrisToPlaylists, toastAddResult, listaNombres } from '../util/playlist-add.js?v=405';
+import { borrarLikesVerificado } from '../util/borrado-verificado.js?v=405';
 
 const LS_KEY_ID = 'wthree_playlist_id';
 const LS_KEY_NAME = 'wthree_playlist_name';
@@ -237,9 +237,11 @@ export async function render(container) {
   // Ver util/vigencia-ruta.js: 86 renders huérfanos en la prueba de zapeo.
   const ruta = vigilarRuta();
 
-  const propio = await isOwner();
+  // (T171) Quien importó su ZIP la abre con lo suyo. Al dueño se le abre siempre, y por eso se pregunta primero quién es: con los
+  // datos primero, una lectura caída le pedía `history-stats.json` dos veces.
+  const entra = (await isOwner()) || !!(await loadHistoryStats());
   if (!ruta.vigente()) return;
-  if (!propio) {
+  if (!entra) {
     content.innerHTML = ownerLockedMessage('W-Three helper');
     return;
   }
@@ -272,6 +274,7 @@ async function showSetup(content, ruta = vigilarRuta()) {
     <div class="card">
       <h3 style="margin:0 0 6px;font-size:16px">Elige tu playlist "w three"</h3>
       <p style="color:var(--color-text-muted);font-size:13px;margin:0 0 14px">La que usas para juntar las mejores 3 canciones de cada álbum. Se guarda local — puedes cambiarla después.</p>
+      ${guessed.length ? '' : `<p data-wthree-que-es style="color:var(--color-text-secondary);font-size:13px;margin:0 0 14px">Es una lista con tus tres canciones preferidas de cada álbum. Si no tienes una, créala vacía en Spotify y vuelve.</p>`}
       ${guessed.length ? `
         <div style="font-size:11px;color:var(--color-text-muted);text-transform:uppercase;letter-spacing:0.06em;margin-bottom:8px">Sugerencias</div>
         <div class="wthree-choice-list">

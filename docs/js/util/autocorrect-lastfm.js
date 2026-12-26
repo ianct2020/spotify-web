@@ -14,7 +14,7 @@
 //
 // Lo prueba `tests/autocorrect-lastfm.test.mjs`, con nombres inventados.
 
-import { normalizarNombre } from './mb-pais.js?v=404';
+import { normalizarNombre } from './mb-pais.js?v=405';
 
 /**
  * La clave de escritura de un nombre, en este orden: `normalizarNombre` (el de `mb-pais.js`, no

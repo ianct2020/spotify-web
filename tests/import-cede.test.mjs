@@ -69,7 +69,8 @@ const promesa = processStreamingHistory(archivos);
 ok(promesa instanceof Promise, '`processStreamingHistory()` devuelve una Promise');
 const sinCeder = await promesa;
 ok(!!sinCeder && !!sinCeder.stats && !!sinCeder.days, 'y la Promise resuelve a los ocho payloads');
-igual(Object.keys(sinCeder).join(','), 'stats,trackPlays,listened,skipStats,detail,records,artistTracks,days', 'las ocho claves, en su orden');
+// T171 (v=405): la novena parte, `albumes`, al final.
+igual(Object.keys(sinCeder).join(','), 'stats,trackPlays,listened,skipStats,detail,records,artistTracks,days,albumes', 'las nueve claves, en su orden');
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 2 y 3 · dónde cede, y que cada cesión se espera

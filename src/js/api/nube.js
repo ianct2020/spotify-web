@@ -23,7 +23,7 @@ import { prefKey } from '../storage.js';
 import { exportarCopiaCompleta, getCurrentUserId } from '../api.js';
 import { contieneSecreto } from '../util/copia-completa.js';
 import { descargarBlob } from '../features/covers-wallpaper.js';
-import { NUBE_URL_KEY, NUBE_TOKEN_KEY, TOPE_BYTES, TEXTOS, validarDireccion, leerToken, conexionVigente, nombreDeCopia, textoDemasiadoGrande, textoNoEsta } from '../util/nube.js';
+import { NUBE_URL_KEY, NUBE_TOKEN_KEY, TOPE_BYTES, TEXTOS, validarDireccion, leerToken, conexionVigente, nombreDeCopia, textoDemasiadoGrande, textoNoEsta, textoPermitidos } from '../util/nube.js';
 
 const claveUrl = () => prefKey(NUBE_URL_KEY);
 const claveToken = () => prefKey(NUBE_TOKEN_KEY);
@@ -105,7 +105,11 @@ export async function conectarNube(direccion) {
   if (!v.ok) throw new ErrorNube('direccion', v.texto);
   const tokenSpotify = await getValidToken();
   const res = await alWorker(v.url, '/sesion', { method: 'POST', headers: { Authorization: `Bearer ${tokenSpotify}` } }, 'POST /sesion');
-  if (res.status === 403) throw new ErrorNube('permitidos', TEXTOS.PERMITIDOS);
+  if (res.status === 403) {
+    let uid = null;
+    try { uid = await getCurrentUserId(); } catch (e) { avisar('no se pudo saber el id de la cuenta', e); }
+    throw new ErrorNube('permitidos', textoPermitidos(uid));
+  }
   if (res.status === 401) throw new ErrorNube('spotify', TEXTOS.SPOTIFY_RECHAZO);
   if (res.status === 502) throw new ErrorNube('spotify', TEXTOS.SPOTIFY_NO_CONTESTA);
   if (res.status === 500) {

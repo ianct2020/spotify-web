@@ -8,10 +8,10 @@
 // Otro user cualquiera sin historial local ve el ownerLockedMessage que
 // invita a subir su ZIP.
 
-import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=404';
-import { getCurrentUserId } from '../api.js?v=404';
-import { OWNER_KEYS, LOCAL_HISTORY_PREFIX, STATS_VERSION, PLAYS_VERSION, LISTENED_VERSION, SKIP_VERSION, DETAIL_VERSION, RECORDS_VERSION, ARTIST_TRACKS_VERSION, SIMILARES_VERSION, DAYS_LOCAL_VERSION } from '../history-keys.js?v=404';
-import { mostrarBannerDegradadoVista } from '../ui/degraded-banner.js?v=404';
+import { idbGetCached, idbSetCached, idbDel } from '../idb.js?v=405';
+import { getCurrentUserId } from '../api.js?v=405';
+import { OWNER_KEYS, LOCAL_HISTORY_PREFIX, STATS_VERSION, PLAYS_VERSION, LISTENED_VERSION, SKIP_VERSION, DETAIL_VERSION, RECORDS_VERSION, ARTIST_TRACKS_VERSION, SIMILARES_VERSION, DAYS_LOCAL_VERSION } from '../history-keys.js?v=405';
+import { mostrarBannerDegradadoVista } from '../ui/degraded-banner.js?v=405';
 
 const HISTORY_OWNER_ID = 'orhs6wu5ykk7ql80u92ujn74o';
 
@@ -90,6 +90,16 @@ async function isOwner() {
     mostrarBannerDegradadoVista();
     return false;
   }
+  return id === HISTORY_OWNER_ID;
+}
+
+/**
+ * (T171) ¿Este id es el del dueño? La CUARTA comparación, y solo para MOSTRAR u OCULTAR: la tarjeta «Primeros pasos» y las dos
+ * vistas que solo tienen datos suyos («Cuando llueve» y «Mapa de artistas»). Recibe el id que el arranque ya tiene y no
+ * pregunta nada: con `/me` caído ese id es el GUARDADO, sin confirmar.
+ * 🔴 Por eso NUNCA decide si se entrega un dato: para eso están `isOwner()` y el candado de `loadOne()`.
+ */
+function esCuentaDelDueno(id) {
   return id === HISTORY_OWNER_ID;
 }
 
@@ -227,8 +237,9 @@ async function ensureFreshMem() {
 // (v=352) Si la lectura de IndexedDB falla, sigue devolviendo `false`, pero lo anota y lo avisa.
 // El `.catch(() => null)` de `getCurrentUserId()` NO anota: con `/me` caído el candado ya
 // enseña la tarjeta de identidad (`identidadSinConfirmar()`), que va primero.
-async function hasLocalHistory() {
-  const uid = await getCurrentUserId().catch(() => null);
+// (T171) `uidSabido`: el del `/me` del arranque, para que el inicio pregunte sin pedir otro.
+async function hasLocalHistory(uidSabido = null) {
+  const uid = uidSabido || await getCurrentUserId().catch(() => null);
   if (!uid) return false;
   try {
     const s = await idbGetCached(localKey(uid, 'stats'));
@@ -512,10 +523,10 @@ async function loadDays() {
 }
 
 // Guarda el historial procesado (BYOH) en IDB del user actual.
-// payload = { stats, trackPlays, listened, skipStats, detail, records }
+// payload = lo que devuelve `processStreamingHistory()`: nueve partes (la novena, `albumes`, desde la T171)
 async function saveMyHistory(payload) {
   // La guarda, ANTES de la primera escritura: si dice que no, no se escribe
-  // ninguna de las ocho claves (ver `motivoSinImportCompleto`).
+  // ninguna de las nueve claves (ver `motivoSinImportCompleto`).
   const bloqueo = await motivoSinImportCompleto();
   if (bloqueo) throw errorImportBloqueado(bloqueo);
   const uid = await getCurrentUserId();
@@ -530,6 +541,8 @@ async function saveMyHistory(payload) {
     idbSetCached(localKey(uid, 'artistTracks'), payload.artistTracks, LOCAL_TTL_MIN),
     // El octavo (v=289). Un amigo que importa su ZIP lo obtiene solo.
     idbSetCached(localKey(uid, 'days'), payload.days, LOCAL_TTL_MIN),
+    // El noveno (T171): de acá salen las tapas (`features/tapas-propias.js`).
+    idbSetCached(localKey(uid, 'albumes'), payload.albumes, LOCAL_TTL_MIN),
   ]);
   // Invalido memoria para que la próxima carga vaya al IDB fresco
   memCache = { uid: null, stats: null, plays: null, listened: null, skip: null, detail: null, records: null, artistTracks: null, similares: null, days: null, daysLocal: null };
@@ -575,7 +588,7 @@ async function clearMyHistory() {
   if (bloqueo) throw errorImportBloqueado(bloqueo);
   const uid = await getCurrentUserId().catch(() => null);
   if (!uid) throw new Error('No se ha podido detectar tu usuario de Spotify, así que no se ha borrado nada.');
-  const kinds = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days'];
+  const kinds = ['stats', 'plays', 'listened', 'skip', 'detail', 'records', 'artistTracks', 'days', 'albumes'];
   const resultados = await Promise.allSettled(kinds.map(k => idbDel(localKey(uid, k))));
   // La memoria se vacía igual: algunas sí se borraron, y lo que quede se relee de IndexedDB.
   memCache = { uid: null, stats: null, plays: null, listened: null, skip: null, detail: null, records: null, artistTracks: null, similares: null, days: null, daysLocal: null };
@@ -590,6 +603,11 @@ async function clearMyHistory() {
     err.fallos = fallos;
     throw err;
   }
+}
+
+/** (T171) Suelta lo cargado, para releerlo de IndexedDB: la llama quien escribió tapas en los registros de esta persona. */
+function olvidarHistorialEnMemoria() {
+  memCache = { uid: null, stats: null, plays: null, listened: null, skip: null, detail: null, records: null, artistTracks: null, similares: null, days: null, daysLocal: null };
 }
 
 function trackIdOf(uri) {
@@ -678,7 +696,7 @@ function ownerLockedMessage(featureName = 'esta vista') {
       </div>
       <div style="flex:1;min-width:0">
         <h3 style="margin:0;font-size:16px">Necesito tu historial</h3>
-        <div style="color:var(--color-text-muted);font-size:12px;margin-top:2px">${escapeHtmlLite(featureName)} usa el Extended Streaming History — el de Ian queda oculto</div>
+        <div style="color:var(--color-text-muted);font-size:12px;margin-top:2px">${escapeHtmlLite(featureName)} se calcula con tu historial de Spotify</div>
       </div>
     </div>
     <div class="olm-options">
@@ -705,11 +723,11 @@ function ownerLockedMessage(featureName = 'esta vista') {
         </div>
         <div class="olm-option-body">
           <div class="olm-option-title">Todavía no lo tengo</div>
-          <div class="olm-option-sub">Pedile el historial a Spotify (tarda unos días)</div>
+          <div class="olm-option-sub">Pídele el historial a Spotify (tarda unos días)</div>
         </div>
       </button>
     </div>
-    <p class="olm-note">Todo se procesa <strong>en tu navegador</strong> — tus datos nunca salen de tu compu.</p>
+    <p class="olm-note">Se procesa <strong>en tu navegador</strong>. Solo sale en las copias que guardas tú.</p>
     </div>`;
 }
 
@@ -748,6 +766,7 @@ export {
   loadArtistSimilares, loadDays, loadDaysLocal, guardarSoloDias, localKey,
   playsFor, trackIdOf, isOwner, HISTORY_OWNER_ID, ownerLockedMessage,
   hasLocalHistory, saveMyHistory, clearMyHistory, bindOwnerLockedButtons,
+  esCuentaDelDueno, olvidarHistorialEnMemoria, LOCAL_TTL_MIN,
   identidadSinConfirmar, motivoSinImportCompleto, identityLockedMessage,
   falloDeLecturaDelHistorial, AVISO_HISTORIAL_ILEGIBLE, avisoHistorialIlegibleHtml,
 };

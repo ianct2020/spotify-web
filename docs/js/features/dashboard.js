@@ -1,31 +1,31 @@
-import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=404';
-import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=404';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=404';
-import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=404';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=404';
-import { hoverIn, hoverOut } from '../ui/preview-player.js?v=404';
-import { armRevealAll } from '../ui/reveal.js?v=404';
-import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=404';
-import { alpha } from '../ui/theme-panel.js?v=404';
+import { getAllLikedTracks, hayCargaDeLikesEnVuelo, getLikesPartialInfo, exportAllData, exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, importAllData, TEXTOS_LIKES_SIN_IMPORTAR, getCurrentUserId, syncLikesIncremental, getLikesCacheTimestamp, getBestAvailableLikes, getAllPlaylistItems } from '../api.js?v=405';
+import { showProgress, hideProgress, alertModal, infoModal, escapeHtml, pageHeader } from '../ui/components.js?v=405';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { openListenedAlbumsPicker, getListenedPlaylist } from './listened-shared.js?v=405';
+import { loadHistoryStats, loadListenedAlbums, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=405';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=405';
+import { hoverIn, hoverOut } from '../ui/preview-player.js?v=405';
+import { armRevealAll } from '../ui/reveal.js?v=405';
+import { hasUsername, getUsername, setUsername } from '../api/statsfm.js?v=405';
+import { alpha } from '../ui/theme-panel.js?v=405';
 
-import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=404';
-import { openArtistCard } from './artist-card.js?v=404';
-import { openAlbumCard } from './album-card.js?v=404';
-import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=404';
-import { isJunkTrack } from '../util/junk.js?v=404';
-import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=404';
-import { nombreArchivo } from '../util/copia-completa.js?v=404';
-import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=404';
-import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=404';
-import { vigilarRuta } from '../util/vigencia-ruta.js?v=404';
-import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=404';
-import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=404';
-import { TEXTOS_AUTO } from '../util/nube-auto.js?v=404';
-import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=404';
-import { fmtDiaCorto, fmtDia } from '../util/fecha.js?v=404';
-import { semanaEnHoraLocal } from '../util/hora-local.js?v=404';
+import { loadHistoryStats as _loadStatsForCounter } from './history-data.js?v=405';
+import { openArtistCard } from './artist-card.js?v=405';
+import { openAlbumCard } from './album-card.js?v=405';
+import { activateMarquee, marqueeSpan } from '../ui/marquee.js?v=405';
+import { isJunkTrack } from '../util/junk.js?v=405';
+import { AVISO_MEZCLA } from '../util/corte-saltos.js?v=405';
+import { nombreArchivo } from '../util/copia-completa.js?v=405';
+import { resumenEnPalabras, importEscribio } from '../util/copia-importar.js?v=405';
+import { diferenciaDeLikes, urisDeLikes, textoConfirmacionRehacer, textoFinalRehacer } from '../util/likes-diferencia.js?v=405';
+import { vigilarRuta } from '../util/vigencia-ruta.js?v=405';
+import { leerConexion, conectarNube, listarCopiasDeNube, bajarCopiaDeNube } from '../api/nube.js?v=405';
+import { guardarEnNube, traerUltimaCopia, lineasDeNube } from '../api/nube-auto.js?v=405';
+import { TEXTOS_AUTO } from '../util/nube-auto.js?v=405';
+import { TEXTOS as TEXTOS_NUBE, validarDireccion, textoConectado, textoTodaviaNoAparece, textoTamano, textoGuardada, textoDescargada, horaLocal } from '../util/nube.js?v=405';
+import { fmtDiaCorto, fmtDia } from '../util/fecha.js?v=405';
+import { semanaEnHoraLocal } from '../util/hora-local.js?v=405';
 
 let charts = [];
 let _loadController = null;
@@ -206,11 +206,11 @@ async function renderStartScreen() {
   } else if (parcial) {
     intro = `Hay una descarga a medias: <strong>${parcial.items.toLocaleString('es-ES')}</strong> canciones`
       + ` guardadas. Se puede retomar desde ahí, así que faltan pocas peticiones`
-      + ` en lugar de las ~190 de empezar de cero.`;
+      + ` en lugar de empezar de cero.`;
     primaryLabel = 'Retomar la descarga';
   } else {
     intro = `No hay me gusta en la caché. Puedes descargarlos de Spotify`
-      + ` (~190 peticiones, 2-4 minutos) o importar un JSON anterior, que es`
+      + ` (una petición por cada 50 canciones) o importar un JSON anterior, que es`
       + ` 1 petición y mucho más rápido.`;
     primaryLabel = 'Descargar de Spotify';
   }

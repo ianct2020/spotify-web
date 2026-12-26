@@ -17,21 +17,21 @@
 //
 // 🔴 TODA escritura de la base conserva `foto` y `quitados` (lo hace `escribirBase()`): si se pierden, lo quitado vuelve.
 
-import { prefKey } from '../storage.js?v=404';
-import { exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=404';
-import { idbGet, idbSet, idbAllKeys } from '../idb.js?v=404';
-import { showToast } from '../ui/toast.js?v=404';
-import { mostrarAvisoDeCopia, DE_LA_NUBE } from '../ui/aviso-copia.js?v=404';
-import { unirLoDeLaCopia } from '../util/hidden-sync.js?v=404';
-import { importEscribio } from '../util/copia-importar.js?v=404';
-import { PREFIJO_TESTIGO, NO_ENTRA, esFoto, foto, unirFotos, nuevosQuitados, fotoParaGuardar, sinLoQuitado, tienePropio } from '../util/nube-sombra.js?v=404';
-import { fmtDiaCorto } from '../util/fecha.js?v=404';
-import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=404';
-import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=404';
+import { prefKey } from '../storage.js?v=405';
+import { exportarCopiaCompleta, importarCopiaCompleta, aplicarPlan, saveLikes, getBestAvailableLikes, hayCargaDeLikesEnVuelo } from '../api.js?v=405';
+import { idbGet, idbSet, idbAllKeys } from '../idb.js?v=405';
+import { showToast } from '../ui/toast.js?v=405';
+import { mostrarAvisoDeCopia, DE_LA_NUBE } from '../ui/aviso-copia.js?v=405';
+import { unirLoDeLaCopia } from '../util/hidden-sync.js?v=405';
+import { importEscribio } from '../util/copia-importar.js?v=405';
+import { PREFIJO_TESTIGO, NO_ENTRA, esFoto, foto, unirFotos, nuevosQuitados, fotoParaGuardar, sinLoQuitado, tienePropio } from '../util/nube-sombra.js?v=405';
+import { fmtDiaCorto } from '../util/fecha.js?v=405';
+import { NUBE_URL_KEY, TEXTOS, horaLocal } from '../util/nube.js?v=405';
+import { ErrorNube, leerConexion, conectarNube, guardarCopiaEnNube, listarCopiasDeNube, leerCopiaDeNube } from './nube.js?v=405';
 import {
   NUBE_BASE_KEY, RENOVAR_MS, AVISAR_MS, TEXTOS_AUTO, leerBase, huella, medidas, faltanCosas, faltanMeGusta, contiene, soloFaltaElDetalle, toca, trajoAlgoQueSeVe,
   textoFaltaTraer, textoFaltanCosas, textoSinLeer, textoAtrasada, textoVuelvenMeGusta, textoVuelveLoQuitado, textoNoEntro, lineasDeEstado,
-} from '../util/nube-auto.js?v=404';
+} from '../util/nube-auto.js?v=405';
 
 const cuentaAhora = () => localStorage.getItem('fonoteca_last_user_id');
 const fechaDe = (x) => { const iso = new Date(x).toISOString(); return `${fmtDiaCorto(iso)}, ${horaLocal(iso)}`; };
@@ -189,7 +189,7 @@ async function traerSola(s, { entera, plan, quitadosAhora }) {
 }
 
 // El mosaico guarda su base ENTERA desde la memoria mientras la arma: traer en ese rato se perdería. Se deja para la próxima carga.
-const construyendoColores = async () => (await import('../features/mosaico-colores.js?v=404')).construyendo();
+const construyendoColores = async () => (await import('../features/mosaico-colores.js?v=405')).construyendo();
 const masTarde = () => new ErrorNube('mas-tarde', TEXTOS_AUTO.OCUPADO);
 const otraCuenta = () => new ErrorNube('otra-cuenta', TEXTOS_AUTO.OTRA_CUENTA);
 

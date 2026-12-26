@@ -1,5 +1,40 @@
 # spotify-web — Notas técnicas
 
+## 👥 Otra persona entra y usa lo suyo (tanda 171, v=405)
+
+Otra cuenta autorizada en Spotify entra, ve qué le falta cargar y usa la app con sus datos, también «Mis tapas» y W-Three. A Ian no le cambia nada:
+los pedidos de `#home`, `#covers` y `#wthree` son los mismos que en a881914e (puerta E del banco `otra-persona`). `loadOne()` no se tocó.
+
+- **403 en `/me`** (la cuenta no está entre las autorizadas): `mostrarSinPermiso()` de `app.js`, al arrancar y en «Reintentar». «Entrar con otra cuenta» es
+  `entrarConOtraCuenta()` de `auth.js`: borra lo mismo que `logout()` (`borrarSesion()`) y va al login con `show_dialog=true`. ⚠️ `loginWithSpotify` se usa
+  como `onclick` directo: el evento llega como primer argumento, y por eso compara `=== true`. `callback.html` pinta el error como TEXTO: antes `?error=`
+  iba a `innerHTML`.
+- **«Primeros pasos»** (`features/primeros-pasos.js`), arriba del inicio: me gusta, historial, tapas. 0 pedidos: el uid es el del `/me` del arranque. No
+  sale con el dueño, en modo degradado, con los tres hechos ni tras «Ocultar» (`primeros_pasos_oculto_v1`, `prefKey()`, en el `CENSO`). Si IndexedDB
+  falla, el paso dice que no se ha podido comprobar.
+- 🔴 **`esCuentaDelDueno(id)`** (`history-data.js`) es la CUARTA comparación con `HISTORY_OWNER_ID`, y solo decide qué se MUESTRA: la tarjeta, y que «Cuando
+  llueve» y «Mapa de artistas» no se ofrezcan a otros (las rutas siguen). Nunca decide si se entrega un dato: el id puede ser el guardado, sin confirmar.
+- **`albumes`, el noveno payload** de `processStreamingHistory()`: `{ version, generated_at, albums: [{ a, ar, u, dt, min, y1, img }] }`, la forma de
+  `listening-history.json`. `u` es la pista con más tiempo válido (empate: la uri menor). Entran los de 3 temas o más y todos los de `listened`. Va a
+  `local_<uid>_history_albumes`; la copia y «Limpiar caché» la cubren por el prefijo. Los otros ocho no cambian un byte. «Solo el detalle» no la escribe.
+- **Las tapas** (`util/tapas-propias.js`, puro; `features/tapas-propias.js`, lee, pide y escribe). El export no las trae. Dos fuentes: los me gusta ya
+  cargados (0 pedidos, al importar y al abrir «Mis tapas») y `open.spotify.com/oembed`, con botón. Quedan en `albumes`, `listened` y `stats`.
+  - De a una, 400 ms entre pedidos, guarda cada 25 y al terminar. El primer 429, 5xx o corte de red para, guarda y lo dice. Un 404 se anota
+    (`sinTapa`) y no se repite. Salir de la vista la detiene.
+  - Relee cada registro justo antes de escribir y mira la cuenta antes de cada escritura. Una tapa puesta no se pisa. Reimportar las conserva
+    (`conservarTapas()`, antes de `saveMyHistory()`).
+  - 🔴 Con el dueño: 0 lecturas, 0 escrituras y 0 pedidos. Una `local_` suya le ganaría a los JSON del repo.
+  - ⚠️ `history-data.js` no puede importar estos módulos: varias suites lo cargan con un loader que reemplaza lo que no conocen.
+- **`#covers`** pide los datos primero y pregunta por el dueño solo si no vino nada. **`#wthree`** al revés: primero si es el dueño. Con los datos primero, al
+  dueño con la lectura caída le pedía `history-stats.json` dos veces. El resultado es el mismo para los dos.
+- **Textos**: el candado, el import y la nota de la nube dicen quién ve qué; el 403 de la nube trae el id de la cuenta. Las miles van con
+  `toLocaleString('es-ES')`: «1830», sin punto hasta cinco cifras, como en toda la app.
+
+**Lo que NO resuelve** (tanda siguiente): «Álbumes escuchados» desde cero, crear la playlist de W-Three desde la app, el «anothertwo» de Sync Mirror, la base de
+colores del mosaico (`#debug`), la lluvia y el mapa para otros, y el cupo: la app no sabe lo que gastan los demás.
+
+**No medido:** el oEmbed de verdad con cientos de pedidos seguidos (solo 91, desde Python), el 403 real y una cuenta real.
+
 ## ☁️ La nube trae sola lo que falta (tanda 170, v=404)
 
 Un navegador unido se pone al día al abrir, sin preguntar. Uno nuevo: entrar a Spotify, pegar la dirección y «Conectar». Lo que quitas en un
@@ -7009,6 +7044,7 @@ fila sobrevivió así desde que se armó la tabla.
 | `#mapa-artistas` (v=315) | **1 `/me`** (+1 del arranque = **2**) · **0 Last.fm** · **0 CDN** | ídem | `render()` → `loadArtistTracks()` + `loadArtistSimilares()` → `loadOne` → `getCurrentUserId` (memoizado: las dos comparten el `/me`); los dos JSON salen del propio Pages (`data/`) o de IndexedDB | **fijo**, no escala con nada | **medida en el banco el 2026-10-18** (`tests/banco/mapa-artistas.html`, Spotify simulada, grafo inventado): abrir = 1 `/me` además del del arranque y 0 de lo demás, también al volver (0 `/me` más); 0 rutas sin simular, 0 hosts externos. En vivo, no |
 | ↳ **al tocar, arrastrar, hacer zoom, buscar o «Mostrar 50 más»** (v=315): **0** | — | **0** | ninguno: todo sale de lo cargado | — | **medida en el banco el 2026-10-18**: 0 peticiones a cualquier host. «Ver ficha» abre la ficha de artista y cuesta lo que cueste la ficha |
 | `#covers` | **1 `/me` + 1 + ceil(W/100)** = **33** | **2** | `isOwner()`/`loadListenedAlbums()` → `getCurrentUserId` · + 1 `/playlists/{id}?fields=snapshot_id` + págs. de `/playlists/{id}/items` | nº de pistas de «w three» | 🔴 **corregida el 2026-10-08, leída del código.** Decía **32** y se le olvidaba el `/me` propio |
+| ↳ **«Buscar tapas»** (v=405, solo quien importó su ZIP): **0 a la API**; 1 `open.spotify.com/oembed` por tapa que falta, de a una, con 400 ms de pausa | — | — | `buscarTapas()` (`features/tapas-propias.js`) | tapas que faltan de `listened` | **medida en el banco el 2026-12-26**. oEmbed no es la API: no gasta cupo. No medido: cientos seguidos contra el de verdad |
 | `#lluvia` (v=358) | **1 `/me`** (+1 del arranque = **2**) · **0** de todo lo demás | ídem | `render()` → `loadDaysLocal()` → `loadOne` → `getCurrentUserId`; los dos JSON (`history-days-local.json`, de `loadOne()`, y `lluvia-mar-del-plata.json`, de `leerLluvia()`) salen del propio Pages, y ninguno es Spotify, Open-Meteo ni un CDN | **fijo**, no escala con nada | **medida en el banco el 2026-11-05** (`tests/banco/lluvia.html`, Spotify simulada, datos inventados): abrir = 1 `/me` y 0 de lo demás, 0 rutas sin simular, 0 hosts externos desde que se abre; un amigo, 1 `/me` y ninguno de los dos JSON |
 | ↳ `#lluvia`: tocar un día, «Mostrar 25 más» y el panel del día (v=368) | **0** | **0** | el detalle por día sale de IndexedDB (`loadDays()`, la primera vez que se toca un día, y queda en memoria); la lista y la cabecera salen de `history-days-local.json`, ya leído al abrir. Abrir no lee el detalle | **fijo** | **medida en el banco el 2026-11-14** (`tests/banco/lluvia-dia.html`, Spotify simulada, datos inventados): «Mostrar 25 más» = 0, tocar un día = 0 a la simulada, 0 `/data/`, 0 hosts externos; el detalle, 1 lectura de IndexedDB en el primer toque y 0 en el segundo |
 | `#decadas` (v=394) | **1 `/me`** (+1 del arranque = **2**) · **0** de todo lo demás | ídem | `render()` → `getCurrentUserId()`; el historial y `anios-discos.json` son del propio Pages; los me gusta y las discografías, de IndexedDB. Desplegar una década, «Mostrar 10 más» y «Sin año» = **0**; tocar un disco cuesta lo de su ficha | **fijo**, no escala con nada | **medida en el banco el 2026-12-24** (`tests/banco/decadas.html`, Spotify simulada, datos inventados) |
@@ -7405,7 +7441,7 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#repaso-likes` (v=389) | ✅ | — (la caché de me gusta solo suma la marca de «otra edición»; sin ella, una línea lo dice y todas las faltantes van marcadas) | anda con solo el login: tus playlists y `contains` son de Spotify | **medida en el banco el 2026-12-17** con un usuario inventado que no es el owner |
 | `#billboard` (v=392) | ✅ | historial (`days`, o `artistTracks` de respaldo) y caché de me gusta, los dos **opcionales**: son el filtro | anda, pero sin historial no descarta lo que ya escuchaste y sin me gusta no descarta lo que ya te gusta; dos líneas lo dicen | con historial y me gusta, **medida en el banco el 2026-12-23** (un usuario que no es el owner); sin ellos, solo la regla en Node: la vista, **leída del código** |
 | `#menos-salteas` (v=342) | — | **historial** (`skip` v5 con completas y saltos, y `years` para la línea base); caché de me gusta opcional para los nombres | sin datos, candado de `#records`; con BYOH viejo o sin `skip`, pide volver a importar; si falta un nombre, enseña «Sin nombre en tus datos» | **leída de la sección v=342 el 2026-10-28** |
-| `#mosaico` | — | **base de colores** (`mosaico_colores_v1`), y antes **el caché de likes**: sin él el catálogo da **0 portadas** (ver el censo de arriba) | «Todavía no hay base de colores»; se construye en `#debug` (que no está en el menú), sin cuota de Spotify | leída del código **y medida el 2026-10-07** |
+| `#mosaico` | — (v=405: igual; las tapas buscadas en `#covers` no arman la base) | **base de colores** (`mosaico_colores_v1`), y antes **el caché de likes**: sin él el catálogo da **0 portadas** (ver el censo de arriba) | «Todavía no hay base de colores»; se construye en `#debug` (que no está en el menú), sin cuota de Spotify | leída del código **y medida el 2026-10-07** |
 | `#search` | — | caché de likes | cartel: «No hay likes cacheados» + link al Dashboard | leída del código |
 | `#byartist` | — | caché de likes | cartel con botón de carga | leída del código |
 | `#genre` | — | caché de likes · los géneros, de MusicBrainz (v=400, sin clave); stats.fm opcional | cartel | leída del código |
@@ -7417,8 +7453,8 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#follow-artists` | — | base + caché de likes + scope `user-follow-modify` | «No hay discografías guardadas en este navegador» | leída del código |
 | `#listened` | — | **playlist «listened albums»** elegida | pantalla de «no configurada» con selector | leída del código |
 | ↳ «🧹 Limpiar biblioteca» (v=398) | con su playlist y sus me gusta, igual que Ian | la playlist + **caché de likes** | sin me gusta cargados, el aviso y ninguna lista | medida en el banco (usuario inventado, que no es el owner) |
-| `#wthree` | — | **ser Ian** (candado por adelantado) + playlist «w three» | bloqueada SIEMPRE: ⚠️ **BYOH no la abre** (ver abajo) | leída del código |
-| `#covers` | — | **ser Ian** (candado por adelantado) | bloqueada SIEMPRE: ⚠️ **BYOH no la abre** (ver abajo) | leída del código |
+| `#wthree` | — | **historial** (`stats`, `listened`) + playlist «w three» | **desde v=405 se abre con BYOH**; sin una playlist con ese nombre, el selector dice qué es la lista. Sin historial, cartel de bloqueo | **medida en el banco el 2026-12-26** (`otra-persona`), con una cuenta inventada |
+| `#covers` | — | **historial** (`listened`, y `albumes` para buscar las tapas) · caché de me gusta opcional: de ahí salen tapas sin pedir nada | **desde v=405 se abre con BYOH**: enseña los discos con tapa y un botón busca las que faltan (oEmbed, sin cupo). Sin historial, cartel de bloqueo | **medida en el banco el 2026-12-26** (`otra-persona`), con una cuenta inventada |
 | `#wrapped` | — | **historial**; sin él cae a `renderLite` (2 × `/me/top`) | Wrapped lite, más pobre pero anda | leída del código |
 | `#records` | — | **historial** | cartel de bloqueo | leída del código |
 | `#calendario` | — | **historial** (`years[].days`) para la grilla · el **detalle por día** para el panel | cartel de bloqueo, el mismo de `#records` con su botón de importar. Con BYOH la grilla sale de SU `stats` y el detalle lo obtiene solo (`saveMyHistory()` guarda `days`). El owner carga el detalle con la importación «solo el detalle»; sin él, el panel enseña los minutos del día y ofrece cargarlo | **leída del código y probada en el banco el 2026-10-10** |
@@ -7432,6 +7468,9 @@ cuesta una carga de likes.** Lo que no puede es usar las tuyas.
 | `#skips` | — | **historial** (`skip`, versión ≥ 4) · stats.fm opcional | cartel de bloqueo | leída del código |
 
 ### ⚠️ Dos candados distintos, y la diferencia es la respuesta a la pregunta
+
+> 🟩 **Desde v=405 (tanda 171) ya no hay dos**: `#covers` y `#wthree` se abren con el historial importado, como las otras. Lo de abajo, y los dos
+> puntos del resumen que las dan por cerradas, valen hasta v=404.
 
 Las seis vistas de historial **no se cierran todas igual**, y mezclarlas daba una
 respuesta falsa:

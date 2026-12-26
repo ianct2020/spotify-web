@@ -146,11 +146,12 @@ decir('· util/nube.js');
   ok(N.conexionVigente(t, null, Date.parse('2026-11-08T00:00:00Z')) === null, 'conexionVigente: sin uid de ahora → null');
   const d = new Date(2026, 10, 2, 23, 59);
   ok(N.nombreDeCopia(d.toISOString()) === C.nombreArchivo(d) && N.nombreDeCopia(d.toISOString()) === 'fonoteca-copia-2026-11-02.json', `nombreDeCopia = el nombre de «Exportar todo» con la fecha local de la copia (${N.nombreDeCopia(d.toISOString())})`);
-  ok(N.TEXTOS.NOTA === 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.', 'la nota de lo que lleva');
+  // T171 (v=405): la nota dice de quién es la cuenta de Cloudflare, y el 403 trae el id de Spotify.
+  ok(N.TEXTOS.NOTA === 'La copia lleva lo mismo que «Exportar todo» y se guarda en la cuenta de Cloudflare de quien montó ese Worker, que puede leerla. No lleva tu sesión de Spotify.', 'la nota de lo que lleva');
   // T157: la última se trae con su botón; el archivo queda para una anterior.
   ok(N.TEXTOS.PARA_CARGAR === 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.','la línea de «Importar todo»');
   ok(N.TEXTOS.RED === 'No se ha podido hablar con tu Worker.', 'el texto de sin red');
-  ok(N.TEXTOS.PERMITIDOS === 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).', 'el texto del 403');
+  ok(N.TEXTOS.PERMITIDOS === 'Tu cuenta de Spotify no está en la lista de ese Worker (PERMITIDOS).', 'el texto del 403');
   ok(N.TEXTOS.CADUCADA === 'La conexión con tu Worker ha caducado: vuelve a conectar.', 'el texto del 401');
   ok(N.textoTodaviaNoAparece('8 nov 2026, 12:00') === 'La que acabas de guardar (8 nov 2026, 12:00) todavía no aparece: puede tardar un minuto.', 'el texto de «todavía no aparece»');
   ok(N.textoConectado(UID, '08 dic 2026') === `Conectado como ${UID} hasta el 08 dic 2026`, 'el texto de conectado');
@@ -196,7 +197,7 @@ decir('· conectarNube');
   ok(red.llamadas.filter((l) => l.host === 'api.spotify.com').length <= 1, `a lo sumo 1 /me de Spotify desde el navegador (el memo de getCurrentUserId: ${red.llamadas.filter((l) => l.host === 'api.spotify.com').length})`);
   // Los errores de /sesion: ningún token guardado.
   const casos = [
-    ['403', 403, N.TEXTOS.PERMITIDOS],
+    ['403', 403, `${N.TEXTOS.PERMITIDOS} Pásale este id a quien lo montó: ${UID}`],   // T171: con el id
     ['401 de Spotify', { status: 401, cuerpo: { error: 'spotify-rechazo' } }, N.TEXTOS.SPOTIFY_RECHAZO],
     ['502', { status: 502, cuerpo: { error: 'spotify-no-contesta' } }, N.TEXTOS.SPOTIFY_NO_CONTESTA],
     ['500 sin configuración', { status: 500, cuerpo: { error: 'falta-configuracion' } }, N.TEXTOS.CONFIG],

@@ -231,7 +231,8 @@ try {
   const E = abrirMarco('amigo-sin', 'E'); marcos.push(['E', E]);
   await arrancado(E, 'el marco E');
   await abrirVista(E, 'que pinte el cartel', () => $(E, '#menos-salteas-content .olm-card'));
-  afirmar(/Necesito tu historial/.test(texto($(E, '.olm-card'))) && /Las que menos te saltas usa el Extended Streaming History/.test(texto($(E, '.olm-card'))),
+  // T171 (v=405): el candado dice «se calcula con tu historial de Spotify».
+  afirmar(/Necesito tu historial/.test(texto($(E, '.olm-card'))) && /Las que menos te saltas se calcula con tu historial de Spotify/.test(texto($(E, '.olm-card'))),
     `PUERTA 4: sin datos, el cartel de bloqueo de #records: «${texto($(E, '.olm-card')).slice(0, 160)}»`);
   afirmar($(E, '.olm-card [data-open-import]'), 'PUERTA 4: con su botón de importar');
   sinFugas(E, 'PUERTA 4 (sin datos)');

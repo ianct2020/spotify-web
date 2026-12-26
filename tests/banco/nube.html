@@ -57,7 +57,7 @@ const afirmar = (c, msg) => { if (!c) throw new Error(msg); };
 
 // Los textos, escritos a mano (no se importan de la app: el banco no puede darle la razón a la app con sus propios textos).
 const T = {
-  NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en tu cuenta de Cloudflare. No lleva tu sesión de Spotify.',
+  NOTA: 'La copia lleva lo mismo que «Exportar todo» y se guarda en la cuenta de Cloudflare de quien montó ese Worker, que puede leerla. No lleva tu sesión de Spotify.',
   PARA_CARGAR: 'Para volver a una copia anterior, bájala y usa «Importar todo» con el archivo.',   // T157
   SIN_UNIR: 'Este navegador todavía no se guarda solo. Si ya tienes una copia, tráela; si no, guarda la primera.',
   UNIDO: /^Se guarda y se trae sola\. Al día el .+\.$/,   // T170
@@ -65,7 +65,7 @@ const T = {
   FRANJA: 'Se ha traído lo que faltaba de tu otro navegador. Ya cuenta en esta pestaña, pero recárgala para que todas las vistas lo enseñen.',   // T170
   FALTA: /^La copia del .+ tiene cosas que aquí faltan\. Tráela primero: no borra nada, y después ya podrás guardar\.$/,
   ME_GUSTA: 'Tus 40 me gusta también vuelven: este navegador no tiene ninguno.',
-  PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de tu Worker (PERMITIDOS).',
+  PERMITIDOS: 'Tu cuenta de Spotify no está en la lista de ese Worker (PERMITIDOS). Pásale este id a quien lo montó: ',   // T171: y el id
   RED: 'No se ha podido hablar con tu Worker.',
   SECRETO: 'No se ha subido la copia: llevaba un dato de tu sesión de Spotify, y eso no puede salir del navegador.',
   TODAVIA: /^La que acabas de guardar \(.+\) todavía no aparece: puede tardar un minuto\.$/,
@@ -363,7 +363,7 @@ try {
       await abrirModal(f);
       const n0 = win(f).__red.length;
       await conectar(f, { esperar: 'error' });
-      afirmar(msg(f) === T.PERMITIDOS, `el texto del 403 («${msg(f)}»)`);
+      afirmar(msg(f).startsWith(T.PERMITIDOS) && msg(f).length > T.PERMITIDOS.length, `el texto del 403 («${msg(f)}»)`);
       afirmar(JSON.stringify(delWorker(f, n0)) === JSON.stringify(['POST /sesion']), `1 POST /sesion (${delWorker(f, n0).join(', ')})`);
       afirmar(!Object.keys(localStorage).some((k) => k.startsWith('fonoteca_nube_token_v1')), `ningún token en localStorage (${Object.keys(lsNube()).join(', ') || '—'})`);
       afirmar(!visible($(f, '#nube-acciones')) && !/^Conectado/.test(estado(f)), 'ni «Conectado» ni los botones de guardar');

@@ -1,0 +1,120 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco otra persona — la app entera, en un iframe</title>
+<link rel="stylesheet" href="/css/theme.css">
+<link rel="stylesheet" href="/css/components.css">
+<link rel="stylesheet" href="/css/main.css">
+<style>*,*::before,*::after{animation:none!important;transition:none!important}</style>
+</head><body>
+<div id="app"></div>
+<script type="module">
+// ── Un iframe del banco `otra-persona.html` (tanda 171) ──────────────────────
+//
+// La app ENTERA contra la Spotify y el oEmbed simulados. `?uid=` es la cuenta (`owner` es `HISTORY_OWNER_ID`);
+// `?me=403` contesta 403 y `?me=429` un 429 y después 403; `?sinperfil=1` no deja el perfil guardado; `?hash=` la vista
+// de arranque; `?w3=1` deja elegida la playlist de W-Three.
+// 🔴 Los JSON de historial del repo NO se piden al servidor: los contesta este caso, con lo inventado.
+// `window.__oembed` responde (por defecto, la tapa del disco); `window.__pedidosOembed` anota.
+
+import { instalarRedSimulada, esperarReal } from '/banco/simulado.mjs';
+import { TOTAL, SIN_TAPA, HISTORIAL, LIKES, LISTA_W3, pista, tapa } from '/banco/otra-persona-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+window.__errores = [];
+window.addEventListener('error', (e) => { if (!(e.target instanceof HTMLImageElement)) window.__errores.push('error: ' + (e.message || e)); });
+window.addEventListener('unhandledrejection', (e) => window.__errores.push('rechazo: ' + String(e.reason?.message || e.reason)));
+const errorOriginal = console.error.bind(console);
+console.error = (...a) => { window.__errores.push('console.error: ' + a.map(String).join(' ').slice(0, 300)); errorOriginal(...a); };
+window.__avisos = [];
+const avisoOriginal = console.warn.bind(console);
+console.warn = (...a) => { window.__avisos.push(a.map((x) => String(x?.message || x)).join(' ').slice(0, 300)); avisoOriginal(...a); };
+
+// Las tapas del CDN no se bajan: el `src` puesto por código va a un cuadrado de color, y la dirección pedida queda en `data-pedida`.
+const srcReal = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, 'src');
+const cuadro = (u) => { const h = parseInt(u.slice(-20, -18), 10) * 29 % 360; return `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="300" height="300"><rect width="300" height="300" fill="hsl(${h} 45% 42%)"/><circle cx="150" cy="150" r="${60 + h / 6}" fill="hsl(${(h + 150) % 360} 55% 60%)"/></svg>`)}`; };
+Object.defineProperty(HTMLImageElement.prototype, 'src', {
+  ...srcReal,
+  set(v) { if (/^https:\/\/[^/]*(scdn\.co|spotifycdn\.com)\//.test(v)) { this.dataset.pedida = v; srcReal.set.call(this, cuadro(v)); } else srcReal.set.call(this, v); },
+});
+
+const { HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const { processStreamingHistory } = await import('/js/history-processor.js');
+const UID = q.get('uid') === 'owner' ? HISTORY_OWNER_ID : q.get('uid');
+const sim = instalarRedSimulada();
+window.__sim = sim;
+let vecesMe = 0;
+sim.ruta('GET', /^\/me$/, async () => {
+  vecesMe++;
+  if (q.get('me') === '429' && vecesMe === 1) return { __status: 429, body: { error: { status: 429, message: 'API rate limit exceeded' } } };
+  if (q.get('me')) return { __status: 403, body: { error: { status: 403, message: 'Check settings on developer.spotify.com/dashboard, the user may not be registered.' } } };
+  return { id: UID, display_name: 'Banco' };
+});
+const pagina = (items) => ({ url: u }) => { const o = +(u.searchParams.get('offset') || 0), l = +(u.searchParams.get('limit') || 50); return { items: items.slice(o, o + l), total: items.length, next: o + l < items.length ? 'mas' : null, offset: o, limit: l }; };
+const LISTA = { ...LISTA_W3, owner: { id: UID, display_name: 'Banco' }, public: true, collaborative: false, images: [], snapshot_id: 's1', tracks: { total: 3 }, items: { total: 3 } };
+const PISTAS_W3 = [1, 2, 3].map((t) => ({ added_at: '2024-01-01T00:00:00Z', item: { ...LIKES[0].track, type: 'track', id: pista(1, t), uri: `spotify:track:${pista(1, t)}`, name: `Tema ${t} del 1` } }));
+sim.ruta('GET', /^\/me\/tracks/, pagina(LIKES));
+sim.ruta('GET', /^\/me\/albums/, pagina([]));
+sim.ruta('GET', /^\/me\/playlists/, pagina(q.get('sinlista') ? [] : [LISTA]));
+sim.ruta('GET', /^\/me\/following/, () => ({ artists: { items: [], total: 0, next: null, cursors: {} } }));
+sim.ruta('GET', /^\/me\/top/, pagina([]));
+sim.ruta('GET', /^\/me\/library\/contains/, ({ url: u }) => (u.searchParams.get('uris') || '').split(',').map(() => false));
+sim.ruta('GET', /^\/search/, () => ({ albums: { items: [], total: 0 }, tracks: { items: [], total: 0 }, artists: { items: [], total: 0 }, playlists: { items: [], total: 0 } }));
+sim.ruta('GET', /^\/playlists\//, () => LISTA);
+sim.ruta('GET', /^\/playlists\/[^/]+\/items/, pagina(PISTAS_W3));
+
+if (q.get('sinperfil')) { localStorage.removeItem('fonoteca_last_user_id'); localStorage.removeItem('fonoteca_perfil_v1'); }
+else {
+  localStorage.setItem('fonoteca_last_user_id', UID);
+  localStorage.setItem('fonoteca_perfil_v1', JSON.stringify({ id: UID, display_name: 'Banco' }));
+}
+for (const [k, v] of [['wthree_playlist_id', LISTA_W3.id], ['wthree_playlist_name', LISTA_W3.name]]) {
+  if (q.get('w3')) localStorage.setItem(`${k}__${UID}`, v); else localStorage.removeItem(`${k}__${UID}`);
+}
+
+const r = await processStreamingHistory([HISTORIAL.map((x) => ({ ...x }))]);
+const DATOS = {
+  'history-stats': r.stats, 'history-track-plays': r.trackPlays, 'history-listened-albums': r.listened, 'history-skip-stats': r.skipStats,
+  'history-track-detail': r.detail, 'history-records': r.records, 'history-artist-tracks': r.artistTracks, 'history-artist-similares': { version: 1, artists: {} },
+  'history-days': r.days, 'listening-history': { albums: r.albumes?.albums || [] },
+};
+window.__pedidosData = [];
+window.__pedidosOembed = [];
+window.__oembed ??= (id) => {
+  const d = +id.slice(5, 7);
+  return d >= 1 && d <= TOTAL && d !== SIN_TAPA ? { status: 200, body: { thumbnail_url: tapa(d) } } : { status: 404, body: {} };
+};
+const deLaSimulada = window.fetch;
+const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json' } });
+window.fetch = async (entrada, opciones) => {
+  const abs = new URL(typeof entrada === 'string' ? entrada : (entrada.href || entrada.url), location.href);
+  if (abs.origin === location.origin && abs.pathname.startsWith('/data/')) {
+    window.__pedidosData.push(abs.pathname);
+    const n = abs.pathname.slice(6).replace('.json', '');
+    if (n in DATOS) return json(DATOS[n]);
+  }
+  if (abs.hostname === 'open.spotify.com' && abs.pathname === '/oembed') {
+    const id = abs.href.split('spotify:track:')[1];
+    window.__pedidosOembed.push(id);
+    const x = await window.__oembed(id, window.__pedidosOembed.length);
+    return json(x.body, x.status);
+  }
+  return deLaSimulada(entrada, opciones);
+};
+
+// El login no sale de acá: la navegación a Spotify se anota y se frena.
+window.__navegaciones = [];
+window.navigation?.addEventListener('navigate', (e) => {
+  if (new URL(e.destination.url).origin === location.origin) return;
+  window.__navegaciones.push(e.destination.url);
+  e.preventDefault();
+});
+
+location.hash = q.get('hash') || '#home';
+await import('/js/app.js');
+if (q.get('me')) await esperarReal(() => document.querySelector('.login-card'), { que: 'la pantalla del fallo', vueltas: 4000 });
+else await esperarReal(() => document.getElementById('my-history-btn') && (q.get('hash') || document.querySelector('.home-card')), { que: 'que la app arranque', vueltas: 4000 });
+window.__listo = true;
+if (q.get('foto')) {
+  await esperarReal(() => document.querySelector(q.get('foto')), { que: 'lo que se fotografía', vueltas: 4000 });
+  document.documentElement.dataset.foto = 'listo';
+}
+</script>
+</body></html>

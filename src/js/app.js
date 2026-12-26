@@ -1,4 +1,4 @@
-import { isLoggedIn, loginWithSpotify, logout } from './auth.js';
+import { isLoggedIn, loginWithSpotify, entrarConOtraCuenta, logout } from './auth.js';
 import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js';
 import { getValidToken } from './auth.js';
 import { cacheClearAll } from './storage.js';
@@ -37,7 +37,9 @@ import { render as renderGeneros } from './features/generos.js';
 import { render as renderMapaArtistas } from './features/mapa-artistas.js';
 import { render as renderLluvia } from './features/lluvia.js';
 import { openImportHistory } from './features/import-history.js';
-import { bindOwnerLockedButtons } from './features/history-data.js';
+import { bindOwnerLockedButtons, esCuentaDelDueno } from './features/history-data.js';
+import { montarPrimerosPasos } from './features/primeros-pasos.js';
+import { vigilarRuta } from './util/vigencia-ruta.js';
 import { render as renderZeroPlays } from './features/zero-plays.js';
 import { render as renderSkips } from './features/skips.js';
 import { render as renderSearchLikes } from './features/search-likes.js';
@@ -155,13 +157,13 @@ function perfilDeEmergencia() {
     const crudo = localStorage.getItem(PERFIL_CACHE_KEY);
     if (crudo) {
       const p = JSON.parse(crudo);
-      if (p && p.id) return p;
+      if (p && p.id) return { ...p, deEmergencia: true };   // (T171) la identidad es la guardada, sin confirmar
     }
   } catch { /* sigue por el id pelado */ }
   try {
     const id = localStorage.getItem(LAST_USER_KEY);
     // Sin nombre ni avatar, pero con id: alcanza para arrancar y para prefKey().
-    if (id) return { id, display_name: id, images: [] };
+    if (id) return { id, display_name: id, images: [], deEmergencia: true };
   } catch { /* nada */ }
   return null;
 }
@@ -275,6 +277,26 @@ async function testConnection() {
   return res;
 }
 
+// (T171) `/me` da 403: la cuenta no está entre las que el dueño autorizó en el panel de Spotify (en modo de desarrollo son cinco).
+// Hasta v=404 se enseñaba el JSON crudo, en inglés. El crudo va a la consola.
+async function mostrarSinPermiso(res) {
+  console.warn('[init] /me da 403:', await res.text().catch(() => ''));
+  document.getElementById('app').innerHTML = `
+    <div class="login-screen">
+      <div class="login-card" data-sin-permiso>
+        <h2 style="margin-bottom:12px">Esta cuenta todavía no tiene permiso</h2>
+        <p style="margin-bottom:8px">Fonoteca solo funciona con las cuentas que su dueño ha autorizado en Spotify. Pásale el correo de tu cuenta de Spotify, tal cual figura en tu perfil, y vuelve a probar cuando te haya añadido.</p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px">
+          <button class="btn btn-primary" id="sin-permiso-reintentar">Volver a probar</button>
+          <button class="btn btn-secondary" id="sin-permiso-otra">Entrar con otra cuenta</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('sin-permiso-reintentar').onclick = () => location.reload();
+  document.getElementById('sin-permiso-otra').onclick = () => entrarConOtraCuenta();
+}
+
 function showRateLimitScreen() {
   const WAIT = 300;
   document.getElementById('app').innerHTML = `
@@ -330,6 +352,8 @@ function showRateLimitScreen() {
         statusEl.textContent = 'Token vencido, re-logueando...';
         logout(); // solo borra las keys de auth (NO tus ocultos/config/prefs)
         location.reload();
+      } else if (res.status === 403) {
+        await mostrarSinPermiso(res);
       } else if (res.ok) {
         statusEl.textContent = 'Conectado, cargando...';
         const profile = await res.json();
@@ -400,6 +424,10 @@ async function init() {
       showRateLimitScreen();
       return;
     }
+    if (res.status === 403) {
+      await mostrarSinPermiso(res);
+      return;
+    }
     if (!res.ok) {
       throw new Error(`Spotify ${res.status}: ${await res.text()}`);
     }
@@ -438,7 +466,7 @@ function showLogin() {
       <div class="login-card">
         <img class="login-icon" src="assets/favicon.svg" alt="Fonoteca">
         <h1>Fonoteca</h1>
-        <p>Administrá tu biblioteca de Spotify: sync, deduplicación, likes huérfanas, tracks zombi, y más.</p>
+        <p>Administra tu biblioteca de Spotify: sync, deduplicación, likes huérfanas, tracks zombi, y más.</p>
         <button class="btn btn-primary login-btn" id="login-btn">Conectar con Spotify</button>
 
         <div class="login-features">
@@ -448,7 +476,7 @@ function showLogin() {
           </div>
           <div class="login-feature">
             <div class="login-feature-title">Dedupe</div>
-            <div class="login-feature-desc">Limpiá duplicados por playlist</div>
+            <div class="login-feature-desc">Limpia duplicados por playlist</div>
           </div>
           <div class="login-feature">
             <div class="login-feature-title">Huérfanas</div>
@@ -488,7 +516,16 @@ function refrescarPerfilEnBarra(profile) {
   }
 }
 
+// (T171) La cuenta de esta carga, para lo que se MUESTRA (nunca para entregar un dato). `confirmada`: la dijo `/me`; con el
+// arranque degradado es la guardada, y ahí no sale la tarjeta de «Primeros pasos».
+let sesion = { uid: null, confirmada: false };
+// Las dos vistas que solo tienen datos del dueño: su clima y su mapa horneado. A otra persona no se le ofrecen ni en el menú ni en
+// el inicio; las rutas siguen registradas y `HOME_SECTIONS`, entera.
+const SOLO_DEL_DUENO = new Set(['mapa-artistas', 'lluvia']);
+const seOfrece = (hash) => !SOLO_DEL_DUENO.has(hash) || esCuentaDelDueno(sesion.uid);
+
 function showApp(profile) {
+  sesion = { uid: profile.id, confirmada: !profile.deEmergencia };
   const avatar = profile.images?.[0]?.url || '';
   const avatarHtml = avatar
     ? `<img class="sidebar-avatar" src="${avatar}" alt="">`
@@ -529,12 +566,12 @@ function showApp(profile) {
           <a class="nav-link" data-route="generos" href="#generos">
             <span class="nav-link-icon">${ICONS.generos}</span> Tus géneros
           </a>
-          <a class="nav-link" data-route="mapa-artistas" href="#mapa-artistas">
+          ${seOfrece('mapa-artistas') ? `<a class="nav-link" data-route="mapa-artistas" href="#mapa-artistas">
             <span class="nav-link-icon">${ICONS.mapaartistas}</span> Mapa de artistas
-          </a>
-          <a class="nav-link" data-route="lluvia" href="#lluvia">
+          </a>` : ''}
+          ${seOfrece('lluvia') ? `<a class="nav-link" data-route="lluvia" href="#lluvia">
             <span class="nav-link-icon">${ICONS.lluvia}</span> Cuando llueve
-          </a>
+          </a>` : ''}
           <a class="nav-link" data-route="decadas" href="#decadas">
             <span class="nav-link-icon">${ICONS.decadas}</span> Tu década
           </a>
@@ -939,7 +976,7 @@ function renderHome(container) {
     <div class="home-section">
       <div class="sidebar-section-title" style="margin-bottom:12px">${sec.title}</div>
       <div class="home-grid">
-        ${sec.items.map(it => `
+        ${sec.items.filter(it => seOfrece(it.hash)).map(it => `
           <a href="#${it.hash}" class="card home-card" data-route="${it.hash}" title="${escapeHtml(it.desc)}">
             <div class="home-card-icon">${it.icon}</div>
             <h3 class="home-card-name">${it.name}</h3>
@@ -954,6 +991,10 @@ function renderHome(container) {
     ${pageHeader({ title: 'Bienvenido' })}
     ${sections}
   `;
+  // (T171) Sin esperarla: el inicio ya está pintado. Con el dueño no se llama, y no se lee nada.
+  if (sesion.confirmada && !esCuentaDelDueno(sesion.uid)) {
+    montarPrimerosPasos(container, { uid: sesion.uid, ruta: vigilarRuta() }).catch(e => console.warn('[primeros pasos]', e));
+  }
 }
 
 

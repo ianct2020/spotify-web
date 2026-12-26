@@ -13,7 +13,7 @@
 // llegada del mensaje). El aviso SE QUEDA, como red para eso y para las vistas que siguen pintando lo de antes, y dice
 // lo que es cierto ahora.
 
-import { escucharCopiaImportada } from '../util/canal-copia.js?v=404';
+import { escucharCopiaImportada } from '../util/canal-copia.js?v=405';
 
 const AVISO_ID = 'aviso-copia';
 const DE_OTRA_PESTANA = 'Se ha cargado una copia en otra pestaña. Lo que trajo ya cuenta en esta, pero recárgala para que todas las vistas lo enseñen.';

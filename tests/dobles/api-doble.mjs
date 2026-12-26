@@ -98,6 +98,9 @@ export async function getCurrentUserId() {
   return d().me;
 }
 
+// T171 (v=405): lo importa `features/tapas-propias.js`, que ahora entra por `import-history.js`. Sin me gusta cargados.
+export async function getBestAvailableLikes() { return { items: d().likes || [], source: d().likes ? 'full' : 'empty' }; }
+
 export async function spotifyFetch(path) {
   d().llamadas.push(path);
   // Antes de cualquier otra cosa: si el pedido es inválido, la API de verdad no

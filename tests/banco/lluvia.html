@@ -172,7 +172,8 @@ try {
   const D2 = abrirMarco('amigo-sin', 'D2'); marcos.push(['D2', D2]);
   await arrancado(D2, 'el marco D2');
   const d2 = await abrirLluvia(D2, 'el cartel', () => $(D2, '#lluvia-content .olm-card'));
-  afirmar(/Necesito tu historial/.test(texto($(D2, '.olm-card'))) && /Cuando llueve usa el Extended Streaming History/.test(texto($(D2, '.olm-card'))), `PUERTA D: sin historial, el cartel de #records: «${texto($(D2, '.olm-card')).slice(0, 120)}»`);
+  // T171 (v=405): el candado dice «se calcula con tu historial de Spotify».
+  afirmar(/Necesito tu historial/.test(texto($(D2, '.olm-card'))) && /Cuando llueve se calcula con tu historial de Spotify/.test(texto($(D2, '.olm-card'))), `PUERTA D: sin historial, el cartel de #records: «${texto($(D2, '.olm-card')).slice(0, 120)}»`);
   afirmar($(D2, '.olm-card [data-open-import]'), 'PUERTA D: con su botón de importar');
   afirmar(d2.data.length === 0, 'PUERTA D: y no pide ninguno de los dos JSON');
   sinFugas(D2, 'PUERTA D (sin historial)');

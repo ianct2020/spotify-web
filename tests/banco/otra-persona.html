@@ -1,0 +1,298 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco otra persona — entra, carga lo suyo y lo usa</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (tanda 171) ────────────────────────────────────────
+//
+// La app ENTERA (`otra-persona-caso.html`, uno por iframe) con una cuenta INVENTADA, contra la Spotify y el oEmbed simulados.
+//
+//   A. 403 en `/me`, al arrancar y en «Reintentar»: el texto, los dos botones, ningún JSON; «Entrar con otra cuenta» sale con
+//      `show_dialog=true`; `callback.html?error=access_denied`;
+//   B. recién llegada: la tarjeta con los tres pasos, 0 pedidos de más, el menú sin lluvia ni mapa de artistas, «Ocultar»;
+//   C. importa su historial por la pantalla de verdad: las tapas de los me gusta, el botón trae el resto, siguen al recargar, el
+//      Wrapped enseña la del disco del año y W-Three abre y cruza; parar, y salir de la vista;
+//   D. las 34 vistas, sin historial y con él: ninguna queda con la ruedita, ninguna tira, ninguna pide un JSON de historial;
+//   E. el dueño: sin tarjeta, con las dos vistas en el menú, y los pedidos de `#home`, `#covers` y `#wthree` iguales a los de a881914e.
+//
+// Cada puerta corre aunque la anterior falle, y al final se dicen todas. `?solo=D` corre una.
+
+import { esperarReal, anclar } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { HISTORIAL, LIKES, TOTAL, CON_LIKE, tapa, nombre } from '/banco/otra-persona-datos.mjs';
+
+const SOLO = new URLSearchParams(location.search).get('solo');
+const rojos = [], dichos = [];
+let puertaActual = '';
+const afirmar = (c, msg) => { if (!c) rojos.push(`${puertaActual}: ${msg}`); };
+const progreso = (t) => { document.getElementById('progreso').textContent = t; };
+const VUELTAS = 5000;
+const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const reloj = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let n = 0;
+async function abrirMarco(uid, extra = '', { ancho = 1366, alto = 591 } = {}) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto;
+  f.src = `/banco/otra-persona-caso.html?uid=${encodeURIComponent(uid)}${extra}&n=${++n}`;
+  document.getElementById('marcos').replaceChildren(f);   // uno por vez: comparten localStorage
+  await arrancado(f);
+  return f;
+}
+const arrancado = (f) => esperarReal(() => win(f)?.__listo, { que: 'que arranque el marco', vueltas: VUELTAS });
+const win = (f) => f.contentWindow;
+const $ = (f, s) => f.contentDocument?.querySelector(s);
+const $$ = (f, s) => [...(f.contentDocument?.querySelectorAll(s) || [])];
+const texto = (el) => (el?.textContent || '').replace(/\s+/g, ' ').trim();
+const api = (f) => win(f).__sim.reg.llamadas.map((l) => `${l.metodo} ${l.ruta}`);
+const hasta = (cond, que, vueltas = 1200) => esperarReal(cond, { que, vueltas });
+async function irA(f, hash, que, cond) { win(f).location.hash = hash; await hasta(cond, que); }
+async function recargar(f) { win(f).__listo = false; const w = win(f); w.location.reload(); await hasta(() => win(f)?.__listo === true && f.contentDocument.readyState === 'complete', 'que recargue'); }
+/** La tarjeta, como afirmación: si no sale, la puerta se corta con un assert en rojo y no con una espera agotada. */
+async function tarjeta(f, cuando) {
+  let hay = true;
+  try { await hasta(() => $(f, '#primeros-pasos'), 'la tarjeta', 300); } catch { hay = false; }
+  afirmar(hay, `la tarjeta «Primeros pasos» sale ${cuando}`);
+  return hay;
+}
+async function puerta(id, fn) {
+  if (SOLO && SOLO !== id) return;
+  puertaActual = id; progreso(id);
+  const antes = rojos.length;
+  try { await fn(); } catch (e) { rojos.push(`${id}: ${e.message}`); }
+  if (rojos.length === antes) dichos.push(id);
+}
+
+const { idbSetCached, idbDel } = await import('/js/idb.js');
+const { localKey, HISTORY_OWNER_ID } = await import('/js/features/history-data.js');
+const { OWNER_KEYS } = await import('/js/history-keys.js');
+const { processStreamingHistory } = await import('/js/history-processor.js');
+const TTL = 100 * 365 * 24 * 60;
+const TIPOS = { stats: 'stats', trackPlays: 'plays', listened: 'listened', skipStats: 'skip', detail: 'detail', records: 'records', artistTracks: 'artistTracks', days: 'days', albumes: 'albumes' };
+async function sembrar(uid) {
+  const r = await anclar(processStreamingHistory([HISTORIAL.map((x) => ({ ...x }))]));
+  for (const [k, t] of Object.entries(TIPOS)) if (r[k]) await anclar(idbSetCached(localKey(uid, t), r[k], TTL));
+}
+const ponerLikes = () => anclar(idbSetCached('all_liked_tracks', LIKES, null));
+const olvidarListas = () => localStorage.removeItem('spc_all_user_playlists');   // la dejó en caché el marco anterior
+const sacarLikes = () => anclar(idbDel('all_liked_tracks'));
+
+const VISTAS = ['dashboard', 'wrapped', 'records', 'calendario', 'mapa', 'puertas', 'menos-salteas', 'generos', 'mapa-artistas', 'lluvia', 'decadas', 'covers', 'search', 'listened', 'mosaico', 'smart', 'byartist', 'wthree', 'genre', 'similar', 'rabbit', 'recs', 'discover-artists', 'follow-artists', 'new-releases', 'billboard', 'sync', 'dedupe', 'zombies', 'versions', 'zeroplays', 'sin-clasificar', 'skips', 'repaso-likes'];
+// Los de `/data/` que NO son el historial del dueño, a mano: los años de los discos, las listas de Billboard y el clima.
+const PUBLICOS = /^\/data\/(anios-discos\.json|lluvia-mar-del-plata\.json|billboard\/.*)$/;
+
+try {
+  await sacarLikes();
+
+  // E va primera: así las cachés del navegador están vacías, igual que cuando se midió contra a881914e.
+  await puerta('E', async () => {
+    for (const k of Object.values(OWNER_KEYS)) await anclar(idbDel(k));
+    for (const t of Object.values(TIPOS)) await anclar(idbDel(localKey(HISTORY_OWNER_ID, t)));
+    await ponerLikes();
+    const f = await abrirMarco('owner', '&w3=1');
+    await reloj(1500);
+    afirmar(!$(f, '#primeros-pasos'), 'el dueño no ve la tarjeta');
+    afirmar($(f, '.nav-link[href="#lluvia"]') && $(f, '.nav-link[href="#mapa-artistas"]') && $(f, '.home-card[href="#lluvia"]') && $(f, '.home-card[href="#mapa-artistas"]'), 'y tiene las dos vistas, en el menú y en el inicio');
+    const pedidos = {};
+    let a0 = 0, d0 = 0;
+    const corte = (que) => { pedidos[que] = { api: api(f).slice(a0), data: win(f).__pedidosData.slice(d0).sort() }; a0 = api(f).length; d0 = win(f).__pedidosData.length; };
+    corte('home');
+    await irA(f, '#covers', 'las tapas del dueño', () => $(f, '#covers-content') && !$(f, '#covers-content .spinner'));
+    await reloj(1500);
+    afirmar(!$(f, '#covers-tapas'), 'sin la línea de las tapas');
+    corte('covers');
+    await irA(f, '#wthree', 'el W-Three del dueño', () => /Sin picks|Completos/i.test(texto($(f, '#wthree-content'))));
+    await reloj(1500);
+    corte('wthree');
+    afirmar(!win(f).__pedidosOembed.length && !win(f).__sim.reg.externas.length, '0 a oEmbed y 0 afuera');
+    olvidarListas();
+    const g = await abrirMarco('owner', '&sinlista=1&hash=%23wthree');
+    await hasta(() => /Elige tu playlist/.test(texto($(g, '#wthree-content'))), 'el selector del dueño');
+    pedidos.elegir = { api: api(g), data: win(g).__pedidosData.slice().sort() };
+    // Medidos con este mismo banco contra a881914e (v=404).
+    const V404 = {
+      home: {"api":["GET /me"],"data":[]},
+      covers: {"api":["GET /me","GET /playlists/listaW3inventada000000?fields=snapshot_id","GET /playlists/listaW3inventada000000/items?limit=100&offset=0"],"data":["/data/history-listened-albums.json","/data/history-track-plays.json"]},
+      wthree: {"api":["GET /playlists/listaW3inventada000000?fields=snapshot_id","GET /me/playlists?limit=50&offset=0"],"data":["/data/history-stats.json"]},
+      elegir: {"api":["GET /me","GET /me","GET /me/playlists?limit=50&offset=0"],"data":[]},
+    };
+    document.documentElement.dataset.pedidos = JSON.stringify(pedidos);
+    for (const k of Object.keys(pedidos)) afirmar(igual(pedidos[k], V404[k]), `los pedidos de #${k}, los de a881914e: ${JSON.stringify(pedidos[k])}`);
+  });
+
+  await puerta('A', async () => {
+    const mirar = (f, donde) => {
+      const t = texto($(f, '.login-card'));
+      afirmar(/^Esta cuenta todavía no tiene permiso/.test(t), `${donde}: el título («${t.slice(0, 90)}»)`);
+      afirmar(/Pásale el correo de tu cuenta de Spotify, tal cual figura en tu perfil, y vuelve a probar cuando te haya añadido\./.test(t), `${donde}: el texto`);
+      afirmar(!/[{}]|developer\.spotify|registered/.test(t), `${donde}: ningún JSON a la vista`);
+      afirmar(igual($$(f, '.login-card button').map(texto), ['Volver a probar', 'Entrar con otra cuenta']), `${donde}: los dos botones`);
+      afirmar(win(f).__avisos.some((a) => /registered/.test(a)), `${donde}: el error crudo, a la consola`);
+    };
+    let f = await abrirMarco('t171-sin-permiso', '&me=429&sinperfil=1');
+    const btn = $(f, '#retry-btn');
+    btn.disabled = false; btn.click();
+    await hasta(() => !$(f, '#countdown-text') || /Error/.test(texto($(f, '#retry-status'))), 'que «Reintentar» conteste');
+    mirar(f, 'en «Reintentar»');
+    f = await abrirMarco('t171-sin-permiso', '&me=403');
+    mirar(f, 'al arrancar');
+    win(f).localStorage.setItem('spotify_marca_ajena', 'sigue');
+    $$(f, '.login-card button')[1].click();
+    if (texto($$(f, '.login-card button')[1]) !== 'Entrar con otra cuenta') return;
+    await hasta(() => win(f).__navegaciones.length, 'que salga al login');
+    const u = new URL(win(f).__navegaciones[0]);
+    afirmar(u.hostname === 'accounts.spotify.com' && u.searchParams.get('show_dialog') === 'true', `sale con show_dialog=true (${u.hostname}, ${u.searchParams.get('show_dialog')})`);
+    afirmar(!localStorage.getItem('sp_access_token') && !localStorage.getItem('sp_refresh_token'), 'y sin la sesión de antes');
+    afirmar(localStorage.getItem('spotify_marca_ajena') === 'sigue', 'sin tocar lo demás');
+    localStorage.removeItem('spotify_marca_ajena');
+    const c = document.createElement('iframe');
+    c.src = '/callback.html?error=access_denied';
+    document.getElementById('marcos').replaceChildren(c);
+    await hasta(() => $(c, '#callback-status a'), 'que callback.html conteste');
+    afirmar(/^No has dado permiso a Fonoteca en Spotify\./.test(texto($(c, '#callback-status'))), `callback.html: «${texto($(c, '#callback-status'))}»`);
+    afirmar(/index\.html$/.test($(c, '#callback-status a').getAttribute('href')), 'con el enlace para volver');
+  });
+
+  await puerta('B', async () => {
+    await sacarLikes();
+    let f = await abrirMarco('t171-recien-llegada');
+    if (!(await tarjeta(f, 'al entrar por primera vez'))) return;
+    await reloj(1500);
+    afirmar(igual($$(f, '#primeros-pasos li').map((l) => l.dataset.estado), ['falta', 'falta', 'falta']), 'los tres pasos, por hacer');
+    afirmar($(f, '#main-content .home-section')?.previousElementSibling?.id === 'primeros-pasos', 'arriba de todo');
+    afirmar(igual(api(f), ['GET /me']), `0 pedidos de más en el inicio (${api(f).join(' · ')})`);
+    afirmar(!win(f).__pedidosData.length && !win(f).__sim.reg.externas.length, 'ni JSON del repo ni nada afuera');
+    afirmar(!$(f, 'a[href="#lluvia"]') && !$(f, 'a[href="#mapa-artistas"]'), 'ni «Cuando llueve» ni «Mapa de artistas», en el menú ni en el inicio');
+    afirmar($$(f, '.nav-link').length === VISTAS.length - 2, `el resto del menú sigue (${$$(f, '.nav-link').length})`);
+    f = await abrirMarco('t171-recien-llegada', '', { ancho: 390, alto: 844 });
+    if (!(await tarjeta(f, 'a 390 px'))) return;
+    afirmar(f.contentDocument.documentElement.scrollWidth <= 390, `a 390 px no desborda (${f.contentDocument.documentElement.scrollWidth})`);
+    $(f, '[data-ocultar-pasos]').click();
+    afirmar(!$(f, '#primeros-pasos') && localStorage.getItem('primeros_pasos_oculto_v1__t171-recien-llegada') === '1', '«Ocultar» la saca y lo recuerda');
+    f = await abrirMarco('t171-recien-llegada');
+    await reloj(1500);
+    afirmar(!$(f, '#primeros-pasos'), 'y al volver no está');
+  });
+
+  await puerta('C', async () => {
+    const UID = 't171-con-lo-suyo';
+    await ponerLikes();
+    const f = await abrirMarco(UID, '&w3=1');
+    if (!(await tarjeta(f, 'con los me gusta cargados'))) return;
+    afirmar(igual($$(f, '#primeros-pasos li').map((l) => l.dataset.estado), ['hecho', 'falta', 'falta']), 'con los me gusta cargados, el primer paso está hecho');
+    $(f, '#primeros-pasos [data-open-import]').click();
+    await hasta(() => $(f, '#ih-file'), 'la ventana de importar');
+    const dt = new (win(f).DataTransfer)();
+    dt.items.add(new (win(f).File)([JSON.stringify(HISTORIAL)], 'Streaming_History_Audio_2023.json', { type: 'application/json' }));
+    win(f).__listo = false;
+    const vieja = win(f).__sim;
+    $(f, '#ih-file').files = dt.files;
+    $(f, '#ih-file').dispatchEvent(new (win(f).Event)('change'));
+    await hasta(() => win(f)?.__listo === true && win(f).__sim !== vieja, 'que importe y recargue');
+    if (!(await tarjeta(f, 'tras importar'))) return;
+    afirmar(igual($$(f, '#primeros-pasos li').map((l) => l.dataset.estado), ['hecho', 'hecho', 'falta']), 'falta solo el paso de las tapas');
+
+    const celdas = () => $$(f, '.cover-cell').length;
+    await irA(f, '#covers', 'que «Mis tapas» pinte', () => $(f, '#covers-tapas') || $(f, '.olm-card'));
+    afirmar(celdas() === CON_LIKE, `las tapas de los me gusta están (${celdas()})`);
+    afirmar(/^Faltan 8 tapas\. Se buscan en Spotify sin gastar tu cupo: menos de un minuto, y puedes parar cuando quieras\.$/.test(texto($(f, '#covers-tapas-txt'))), `la línea («${texto($(f, '#covers-tapas-txt'))}»)`);
+    afirmar(!win(f).__pedidosOembed.length, 'abrir no le pide nada a oEmbed');
+    // Parar
+    const enLaLista = () => api(f).filter((x) => /playlists/.test(x)).length;
+    const antes = api(f).length, lista0 = enLaLista();
+    $(f, '#covers-tapas-btn').click();
+    await hasta(() => /^2 de 8$/.test(texto($(f, '#covers-tapas-txt'))), 'que vaya por la segunda');
+    afirmar(texto($(f, '#covers-tapas-btn')) === 'Parar', 'el botón dice «Parar»');
+    $(f, '#covers-tapas-btn').click();
+    await hasta(() => /Búsqueda parada/.test(texto($(f, '#covers-tapas-txt'))), 'que pare');
+    afirmar(celdas() === CON_LIKE + 2 && /Faltan 6 tapas/.test(texto($(f, '#covers-tapas-txt'))), `parar repinta con las 2 nuevas (${celdas()})`);
+    // Salir de la vista la detiene
+    $(f, '#covers-tapas-btn').click();
+    await hasta(() => win(f).__pedidosOembed.length === 3, 'que pida la siguiente');
+    await irA(f, '#home', 'el inicio', () => $(f, '.home-card'));
+    const alSalir = win(f).__pedidosOembed.length;
+    await reloj(3000);
+    afirmar(win(f).__pedidosOembed.length === alSalir, 'salir de la vista detiene la búsqueda');
+    afirmar(!$(f, '#covers-tapas') && $(f, '.home-card'), 'y no pinta nada en la vista nueva');
+    // El 429 corta
+    const bueno = win(f).__oembed;
+    win(f).__oembed = () => ({ status: 429, body: {} });
+    await irA(f, '#covers', 'que «Mis tapas» vuelva', () => $(f, '#covers-tapas-btn'));
+    $(f, '#covers-tapas-btn').click();
+    await hasta(() => /ha dejado de contestar/.test(texto($(f, '#covers-tapas-txt'))), 'que diga que se cortó');
+    win(f).__oembed = bueno;
+    // El resto
+    $(f, '#covers-tapas-btn').click();
+    await hasta(() => /Búsqueda terminada/.test(texto($(f, '#covers-tapas-txt'))), 'que termine');
+    afirmar(celdas() === TOTAL - 1, `todas menos la que no tiene (${celdas()})`);
+    afirmar(/1 disco que no tiene tapa/.test(texto($(f, '#covers-tapas-txt'))) && !$(f, '#covers-tapas-btn'), 'dice la que no tiene, y el botón se va');
+    afirmar(new Set(win(f).__pedidosOembed).size === TOTAL - CON_LIKE, `ocho discos distintos preguntados (${new Set(win(f).__pedidosOembed).size})`);
+    // La vista se abrió una vez más (tras salir): esa pregunta por la lista de W-Three es la de siempre. Repintar no suma.
+    afirmar(api(f).length - antes === 1 && enLaLista() - lista0 === 1, `y buscar no pide nada a la API (${api(f).slice(antes).join(' · ')})`);
+
+    await recargar(f);
+    await irA(f, '#covers', 'que «Mis tapas» pinte tras recargar', () => $(f, '.cover-cell') || $(f, '.olm-card'));
+    await reloj(500);
+    afirmar(celdas() === TOTAL - 1 && !$(f, '#covers-tapas'), `al recargar siguen, y ya no hay línea (${celdas()})`);
+    await irA(f, '#wrapped', 'que el Wrapped pinte', () => texto($(f, '#main-content')).includes(nombre(1)));
+    afirmar($(f, '#main-content').innerHTML.includes('aaaa01'), 'el Wrapped enseña la tapa del disco del año');
+    await irA(f, '#wthree', 'que W-Three pinte', () => /Sin picks|Completos/i.test(texto($(f, '#wthree-content'))) || $(f, '.olm-card'));
+    const w = texto($(f, '#wthree-content'));
+    afirmar(!$(f, '.olm-card') && w.includes(nombre(2)) && /12 detectados en tu historial|álbumes del top historial/.test(w), `W-Three abre y cruza con su historial («${w.slice(0, 160)}»)`);
+    await irA(f, '#home', 'el inicio', () => $(f, '.home-card'));
+    await reloj(1500);
+    afirmar(!$(f, '#primeros-pasos'), 'con los tres pasos hechos, la tarjeta no sale');
+    afirmar(!win(f).__errores.length, `sin errores (${win(f).__errores.join(' · ')})`);
+
+    await sacarLikes();
+    await sembrar('t171-sin-likes');
+    olvidarListas();
+    const g = await abrirMarco('t171-sin-likes', '&sinlista=1&hash=%23covers');
+    await hasta(() => $(g, '#covers-tapas') || $(g, '.olm-card') || /Todavía no hay/.test(texto($(g, '#covers-content'))), '«Mis tapas» sin ninguna tapa');
+    afirmar(/^Faltan 12 tapas/.test(texto($(g, '#covers-tapas-txt'))) && !/Todavía no hay álbumes/.test(texto($(g, '#covers-content'))), `sin ninguna tapa sale la línea («${texto($(g, '#covers-content')).slice(0, 90)}»)`);
+    await irA(g, '#wthree', 'el selector de W-Three', () => /Elige tu playlist/.test(texto($(g, '#wthree-content'))) || $(g, '.olm-card'));
+    afirmar(/Es una lista con tus tres canciones preferidas de cada álbum\. Si no tienes una, créala vacía en Spotify y vuelve\./.test(texto($(g, '#wthree-content'))), 'W-Three dice qué es la lista');
+  });
+
+  await puerta('D', async () => {
+    await sacarLikes();
+    for (const [uid, con] of [['t171-paseo-sin', false], ['t171-paseo-con', true]]) {
+      if (con) { await sembrar(uid); await ponerLikes(); }
+      const f = await abrirMarco(uid);
+      const donde = con ? 'con historial' : 'sin historial';
+      let bien = 0;
+      for (const v of VISTAS) {
+        progreso(`D ${donde}: ${v}`);
+        const e0 = win(f).__errores.length, d0 = win(f).__pedidosData.length, r0 = rojos.length;
+        win(f).location.hash = `#${v}`;
+        const main = () => $(f, '#main-content');
+        // La vista está cuando el menú la marca; las dos que otra persona no tiene en el menú, un rato después de pedirla.
+        const enMenu = $(f, `.nav-link[data-route="${v}"]`);
+        try {
+          if (enMenu) await hasta(() => enMenu.classList.contains('active'), `que el menú marque #${v}`, 700); else await reloj(300);
+          await hasta(() => main() && texto(main()).length > 10 && !main().querySelector('.spinner'), `#${v} (${donde}) sin ruedita`, 700);
+        } catch (e) { rojos.push(`D: ${e.message.slice(0, 110)} · «${texto(main()).slice(0, 80)}»`); }
+        await reloj(400);
+        const err = win(f).__errores.slice(e0);
+        afirmar(!err.length, `#${v} (${donde}) tira: ${err.join(' · ').slice(0, 200)}`);
+        const priv = win(f).__pedidosData.slice(d0).filter((u) => !PUBLICOS.test(u));
+        afirmar(!priv.length, `#${v} (${donde}) pidió ${priv.join(' · ')}`);
+        afirmar(!/Página no encontrada/.test(texto(main())), `#${v} (${donde}) existe`);
+        if (rojos.length === r0) bien++;
+      }
+      afirmar(!win(f).__sim.reg.escrituras.length, `${donde}: 0 escrituras en la cuenta`);
+      afirmar(!win(f).__pedidosOembed.length, `${donde}: 0 pedidos a oEmbed`);
+      document.documentElement.dataset[con ? 'con' : 'sin'] = `${bien} de ${VISTAS.length}`;
+    }
+  });
+
+  document.documentElement.dataset.resumen = `verdes: ${dichos.join(' ')} · reloj virtual=${Math.round(performance.now())} ms`;
+  if (rojos.length) fallar(new Error(`${rojos.length} asserts en rojo\n  · ${rojos.join('\n  · ')}`));
+  else {
+    progreso(`${dichos.join(' ')} · las 34 vistas: sin historial ${document.documentElement.dataset.sin || '—'}, con él ${document.documentElement.dataset.con || '—'}`);
+    listo();
+  }
+} catch (e) { fallar(e); }
+</script>
+</body></html>

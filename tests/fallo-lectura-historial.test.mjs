@@ -58,7 +58,13 @@ console.log(`src bajo prueba: ${RAIZ_SRC}`);
 let bien = 0, mal = 0;
 function ok(c, nombre) { console.log(`  ${c ? '✓' : '✗'} ${nombre}`); c ? bien++ : mal++; }
 const candado = () => hd.ownerLockedMessage(TITULO);
-const esElDeSiempre = (h) => sha(h) === SHA_CANDADO_351;
+// T171 (v=405): tres textos del candado cambiaron (T171, §6). Se devuelven a los de antes: todo lo demás, igual al byte.
+const T171 = [
+  [' se calcula con tu historial de Spotify</div>', ' usa el Extended Streaming History — el de Ian queda oculto</div>'],
+  ['Pídele el historial a Spotify', 'Pedile el historial a Spotify'],
+  ['Se procesa <strong>en tu navegador</strong>. Solo sale en las copias que guardas tú.', 'Todo se procesa <strong>en tu navegador</strong> — tus datos nunca salen de tu compu.'],
+];
+const esElDeSiempre = (h) => T171.every(([hoy]) => h.includes(hoy)) && sha(T171.reduce((s, [hoy, antes]) => s.replace(hoy, antes), h)) === SHA_CANDADO_351;
 const esElNuevo = (h) => /No se ha podido leer tu historial/.test(h) && /Recarga la página para volver a intentarlo/.test(h) && !/data-open-import/.test(h) && /class="olm-card"/.test(h);
 const desc = (h) => esElDeSiempre(h) ? 'el de siempre (importar)' : esElNuevo(h) ? 'el nuevo' : `otro (${h.slice(0, 80).replace(/\s+/g, ' ')}…)`;
 async function llamar(fn) { try { return { r: await fn(), tiro: null }; } catch (e) { return { r: undefined, tiro: e }; } }

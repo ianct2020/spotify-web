@@ -187,6 +187,7 @@ export const CENSO = [
     ['skips_group_ids', 'features/skips.js:633', 'un arreglo activado en #skips'],
     ['skips_nearfull_fwd', 'features/skips.js:633', 'un arreglo activado en #skips'],
     ['skips_close_ok', 'features/skips.js:633', 'un arreglo activado en #skips'],
+    ['primeros_pasos_oculto_v1', 'features/primeros-pasos.js', 'la tarjeta «Primeros pasos» del inicio, ocultada'],
   ].map(([k, quien, que]) => e('ls', k, 'preferencia', true, quien, que, { porUsuario: 'pref', fusion: TUYA })),
   e('ls', 'versions_dry_run', 'preferencia', true, '(se pone a mano; versions.js:79 solo la lee)', 'el modo ensayo de #versions', { fusion: TUYA }),
   // (tanda 123) La dirección del Worker de la copia en la nube: una preferencia, entra (sin el token no sirve para nada).

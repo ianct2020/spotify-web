@@ -9,9 +9,9 @@
 //
 // `artistaPrincipal` la usan la regla y el horneado: cambiarla cambia qué filas del Hot 100 se juntan, y hay que volver a hornear.
 
-import { normText, titleMatches, artistMatches, artistIsSame, limpiaParaQuery, tokensDeVersion, tituloBase, similarity } from './track-match.js?v=404';
-import { songKey } from './song-identity.js?v=404';
-import { marcadoresDeVersion } from './likes-de-la-obra.js?v=404';
+import { normText, titleMatches, artistMatches, artistIsSame, limpiaParaQuery, tokensDeVersion, tituloBase, similarity } from './track-match.js?v=405';
+import { songKey } from './song-identity.js?v=405';
+import { marcadoresDeVersion } from './likes-de-la-obra.js?v=405';
 
 export const ESCUCHAS_PARA_SACAR = 3;
 export const DECADAS = [1950, 1960, 1970, 1980, 1990, 2000, 2010, 2020];

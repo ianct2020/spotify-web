@@ -396,7 +396,8 @@ try {
   const E2 = abrirMarco('amigo-sin', 'E2'); marcos.push(['E2', E2]);
   await arrancado(E2, 'el marco E2');
   await abrirMapa(E2, 'el cartel de bloqueo', () => $(E2, '#mapa-artistas-content .olm-card'));
-  afirmar(/Mapa de artistas usa el Extended Streaming History/.test(texto($(E2, '.olm-card'))), `PUERTA E: sin historial, el cartel de siempre: «${texto($(E2, '.olm-card')).slice(0, 120)}»`);
+  // T171 (v=405): el candado dice «se calcula con tu historial de Spotify».
+  afirmar(/Mapa de artistas se calcula con tu historial de Spotify/.test(texto($(E2, '.olm-card'))), `PUERTA E: sin historial, el cartel de siempre: «${texto($(E2, '.olm-card')).slice(0, 120)}»`);
   afirmar(!$(E2, 'canvas'), 'PUERTA E: sin canvas');
 
   // ── F · 1366 y 390: nada desborda ──────────────────────────────────────────

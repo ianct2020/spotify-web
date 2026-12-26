@@ -130,8 +130,9 @@ ok(sha(sinT154(css)) === sha(deLaBase('src/css/main.css')), `main.css, con la re
 // T155 (v=391): components.css suma SOLO el bloque `.modal-nube`, al final. Se compara sin él.
 const sinT155 = (s) => s.replace(/\n\/\* ── «Nube…» del ⚙ del Dashboard \(tanda 123\)[\s\S]*$/, '');
 // T169 (v=403): wthree.js suma SOLO reflejar en el modal el me gusta de la L (`likeanadido`), con el pintado del botón extraído. Se fija por su sha256;
+// T171 (v=405): suma SOLO la guarda («¿hay datos?») y la línea de `showSetup()` que dice qué es la lista.
 // hasta v=402 era el de BASE. El bloque de components.css de la T169 va después del de la T155: `sinT155` corta los dos.
-ok(sha(leer('src/js/features/wthree.js')) === '3ef9417dc0f2d59532e14de0dd34dba83a43da5314849f3811508e3a5dbf217a', 'src/js/features/wthree.js, el sha256 de T169');
+ok(sha(leer('src/js/features/wthree.js')) === '249e4dab04ad1783fb98e1627f698a03c549491f6947ff0339ebb7148265f508', 'src/js/features/wthree.js, el sha256 de T169');
 for (const f of ['src/css/components.css', 'src/css/theme.css', 'src/js/ui/theme-panel.js']) {
   ok(sha(f === 'src/css/components.css' ? sinT155(leer(f)) : leer(f)) === sha(deLaBase(f)), `${f} igual que en ${BASE} byte a byte`);
 }

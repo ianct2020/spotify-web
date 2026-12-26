@@ -1,57 +1,59 @@
-import { isLoggedIn, loginWithSpotify, logout } from './auth.js?v=404';
-import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=404';
-import { getValidToken } from './auth.js?v=404';
-import { cacheClearAll } from './storage.js?v=404';
-import { idbClearAll } from './idb.js?v=404';
-import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=404';
-import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=404';
-import { showToast } from './ui/toast.js?v=404';
-import { pageHeader, escapeHtml } from './ui/components.js?v=404';
-import { installCrashGuard } from './ui/crash-guard.js?v=404';
-import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=404';
-import { getStack } from './ui/modal-stack.js?v=404';
-import { installBackToTop } from './ui/back-to-top.js?v=404';
-import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=404';
-import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=404';
+import { isLoggedIn, loginWithSpotify, entrarConOtraCuenta, logout } from './auth.js?v=405';
+import { spotifyFetch, onRateLimit, revisarCambioDeUsuario } from './api.js?v=405';
+import { getValidToken } from './auth.js?v=405';
+import { cacheClearAll } from './storage.js?v=405';
+import { idbClearAll } from './idb.js?v=405';
+import { CONSERVAR_CLAVES, CONSERVAR_PREFIJOS, LO_QUE_SE_CONSERVA } from './util/limpiar-cache.js?v=405';
+import { registerRoute, initRouter, rutasRegistradas } from './router.js?v=405';
+import { showToast } from './ui/toast.js?v=405';
+import { pageHeader, escapeHtml } from './ui/components.js?v=405';
+import { installCrashGuard } from './ui/crash-guard.js?v=405';
+import { auditarOcultos, leerIncidencias } from './util/hidden-sync.js?v=405';
+import { getStack } from './ui/modal-stack.js?v=405';
+import { installBackToTop } from './ui/back-to-top.js?v=405';
+import { applyStoredTheme, openThemePanel } from './ui/theme-panel.js?v=405';
+import { escucharAvisoDeCopia } from './ui/aviso-copia.js?v=405';
 
-import { render as renderSync } from './features/sync.js?v=404';
-import { render as renderDedupe } from './features/dedupe.js?v=404';
-import { render as renderDupalbums } from './features/duplicate-albums.js?v=404';
-import { render as renderZombies } from './features/zombies.js?v=404';
-import { render as renderVersions } from './features/versions.js?v=404';
-import { render as renderDashboard } from './features/dashboard.js?v=404';
-import { render as renderSmart } from './features/smart.js?v=404';
-import { render as renderSimilar } from './features/similar-artists.js?v=404';
-import { render as renderRabbit } from './features/rabbit-hole.js?v=404';
-import { render as renderByGenre } from './features/by-genre.js?v=404';
-import { render as renderByArtist } from './features/by-artist.js?v=404';
-import { render as renderRecs } from './features/recommendations.js?v=404';
-import { render as renderListened } from './features/listened.js?v=404';
-import { render as renderWrapped } from './features/wrapped.js?v=404';
-import { render as renderRecords } from './features/records.js?v=404';
-import { render as renderCalendario } from './features/calendario.js?v=404';
-import { render as renderMapa } from './features/mapa.js?v=404';
-import { render as renderPuertas } from './features/puertas.js?v=404';
-import { render as renderMenosSalteas } from './features/menos-salteas.js?v=404';
-import { render as renderGeneros } from './features/generos.js?v=404';
-import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=404';
-import { render as renderLluvia } from './features/lluvia.js?v=404';
-import { openImportHistory } from './features/import-history.js?v=404';
-import { bindOwnerLockedButtons } from './features/history-data.js?v=404';
-import { render as renderZeroPlays } from './features/zero-plays.js?v=404';
-import { render as renderSkips } from './features/skips.js?v=404';
-import { render as renderSearchLikes } from './features/search-likes.js?v=404';
-import { render as renderWthree } from './features/wthree.js?v=404';
-import { render as renderCovers } from './features/covers.js?v=404';
-import { render as renderMosaico } from './features/mosaico.js?v=404';
-import { render as renderDiscoverArtists } from './features/discover-artists.js?v=404';
-import { render as renderFollowArtists } from './features/follow-artists.js?v=404';
-import { render as renderNewReleases } from './features/new-releases.js?v=404';
-import { render as renderSinClasificar } from './features/sin-clasificar.js?v=404';
-import { render as renderRepasoLikes } from './features/repaso-likes.js?v=404';
-import { render as renderBillboard } from './features/billboard.js?v=404';
-import { render as renderDecadas } from './features/decadas.js?v=404';
-import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=404';
+import { render as renderSync } from './features/sync.js?v=405';
+import { render as renderDedupe } from './features/dedupe.js?v=405';
+import { render as renderDupalbums } from './features/duplicate-albums.js?v=405';
+import { render as renderZombies } from './features/zombies.js?v=405';
+import { render as renderVersions } from './features/versions.js?v=405';
+import { render as renderDashboard } from './features/dashboard.js?v=405';
+import { render as renderSmart } from './features/smart.js?v=405';
+import { render as renderSimilar } from './features/similar-artists.js?v=405';
+import { render as renderRabbit } from './features/rabbit-hole.js?v=405';
+import { render as renderByGenre } from './features/by-genre.js?v=405';
+import { render as renderByArtist } from './features/by-artist.js?v=405';
+import { render as renderRecs } from './features/recommendations.js?v=405';
+import { render as renderListened } from './features/listened.js?v=405';
+import { render as renderWrapped } from './features/wrapped.js?v=405';
+import { render as renderRecords } from './features/records.js?v=405';
+import { render as renderCalendario } from './features/calendario.js?v=405';
+import { render as renderMapa } from './features/mapa.js?v=405';
+import { render as renderPuertas } from './features/puertas.js?v=405';
+import { render as renderMenosSalteas } from './features/menos-salteas.js?v=405';
+import { render as renderGeneros } from './features/generos.js?v=405';
+import { render as renderMapaArtistas } from './features/mapa-artistas.js?v=405';
+import { render as renderLluvia } from './features/lluvia.js?v=405';
+import { openImportHistory } from './features/import-history.js?v=405';
+import { bindOwnerLockedButtons, esCuentaDelDueno } from './features/history-data.js?v=405';
+import { montarPrimerosPasos } from './features/primeros-pasos.js?v=405';
+import { vigilarRuta } from './util/vigencia-ruta.js?v=405';
+import { render as renderZeroPlays } from './features/zero-plays.js?v=405';
+import { render as renderSkips } from './features/skips.js?v=405';
+import { render as renderSearchLikes } from './features/search-likes.js?v=405';
+import { render as renderWthree } from './features/wthree.js?v=405';
+import { render as renderCovers } from './features/covers.js?v=405';
+import { render as renderMosaico } from './features/mosaico.js?v=405';
+import { render as renderDiscoverArtists } from './features/discover-artists.js?v=405';
+import { render as renderFollowArtists } from './features/follow-artists.js?v=405';
+import { render as renderNewReleases } from './features/new-releases.js?v=405';
+import { render as renderSinClasificar } from './features/sin-clasificar.js?v=405';
+import { render as renderRepasoLikes } from './features/repaso-likes.js?v=405';
+import { render as renderBillboard } from './features/billboard.js?v=405';
+import { render as renderDecadas } from './features/decadas.js?v=405';
+import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js?v=405';
 import './features/like-del-preview.js';   // (v=403) la letra L: agrega a me gusta el preview que suena
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
@@ -155,13 +157,13 @@ function perfilDeEmergencia() {
     const crudo = localStorage.getItem(PERFIL_CACHE_KEY);
     if (crudo) {
       const p = JSON.parse(crudo);
-      if (p && p.id) return p;
+      if (p && p.id) return { ...p, deEmergencia: true };   // (T171) la identidad es la guardada, sin confirmar
     }
   } catch { /* sigue por el id pelado */ }
   try {
     const id = localStorage.getItem(LAST_USER_KEY);
     // Sin nombre ni avatar, pero con id: alcanza para arrancar y para prefKey().
-    if (id) return { id, display_name: id, images: [] };
+    if (id) return { id, display_name: id, images: [], deEmergencia: true };
   } catch { /* nada */ }
   return null;
 }
@@ -275,6 +277,26 @@ async function testConnection() {
   return res;
 }
 
+// (T171) `/me` da 403: la cuenta no está entre las que el dueño autorizó en el panel de Spotify (en modo de desarrollo son cinco).
+// Hasta v=404 se enseñaba el JSON crudo, en inglés. El crudo va a la consola.
+async function mostrarSinPermiso(res) {
+  console.warn('[init] /me da 403:', await res.text().catch(() => ''));
+  document.getElementById('app').innerHTML = `
+    <div class="login-screen">
+      <div class="login-card" data-sin-permiso>
+        <h2 style="margin-bottom:12px">Esta cuenta todavía no tiene permiso</h2>
+        <p style="margin-bottom:8px">Fonoteca solo funciona con las cuentas que su dueño ha autorizado en Spotify. Pásale el correo de tu cuenta de Spotify, tal cual figura en tu perfil, y vuelve a probar cuando te haya añadido.</p>
+        <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:24px">
+          <button class="btn btn-primary" id="sin-permiso-reintentar">Volver a probar</button>
+          <button class="btn btn-secondary" id="sin-permiso-otra">Entrar con otra cuenta</button>
+        </div>
+      </div>
+    </div>
+  `;
+  document.getElementById('sin-permiso-reintentar').onclick = () => location.reload();
+  document.getElementById('sin-permiso-otra').onclick = () => entrarConOtraCuenta();
+}
+
 function showRateLimitScreen() {
   const WAIT = 300;
   document.getElementById('app').innerHTML = `
@@ -330,6 +352,8 @@ function showRateLimitScreen() {
         statusEl.textContent = 'Token vencido, re-logueando...';
         logout(); // solo borra las keys de auth (NO tus ocultos/config/prefs)
         location.reload();
+      } else if (res.status === 403) {
+        await mostrarSinPermiso(res);
       } else if (res.ok) {
         statusEl.textContent = 'Conectado, cargando...';
         const profile = await res.json();
@@ -354,7 +378,7 @@ function showRateLimitScreen() {
 // 🔴 Solo con `/me` contestado: en el modo degradado no se sabe de verdad de quién es la sesión, y no se arranca.
 const NUBE_PRIMERA_MS = 10 * 1000, NUBE_CADA_MS = 30 * 60 * 1000;
 function arrancarNube(uid) {
-  const vuelta = () => import('./api/nube-auto.js?v=404').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
+  const vuelta = () => import('./api/nube-auto.js?v=405').then((m) => m.cicloDeNube({ uid })).catch((e) => console.warn('[nube] no se pudo dar la vuelta', e));
   const desocupada = () => (typeof requestIdleCallback === 'function' ? requestIdleCallback(vuelta, { timeout: 10000 }) : vuelta());
   setTimeout(() => { desocupada(); setInterval(desocupada, NUBE_CADA_MS); }, NUBE_PRIMERA_MS);
 }
@@ -400,6 +424,10 @@ async function init() {
       showRateLimitScreen();
       return;
     }
+    if (res.status === 403) {
+      await mostrarSinPermiso(res);
+      return;
+    }
     if (!res.ok) {
       throw new Error(`Spotify ${res.status}: ${await res.text()}`);
     }
@@ -438,7 +466,7 @@ function showLogin() {
       <div class="login-card">
         <img class="login-icon" src="assets/favicon.svg" alt="Fonoteca">
         <h1>Fonoteca</h1>
-        <p>Administrá tu biblioteca de Spotify: sync, deduplicación, likes huérfanas, tracks zombi, y más.</p>
+        <p>Administra tu biblioteca de Spotify: sync, deduplicación, likes huérfanas, tracks zombi, y más.</p>
         <button class="btn btn-primary login-btn" id="login-btn">Conectar con Spotify</button>
 
         <div class="login-features">
@@ -448,7 +476,7 @@ function showLogin() {
           </div>
           <div class="login-feature">
             <div class="login-feature-title">Dedupe</div>
-            <div class="login-feature-desc">Limpiá duplicados por playlist</div>
+            <div class="login-feature-desc">Limpia duplicados por playlist</div>
           </div>
           <div class="login-feature">
             <div class="login-feature-title">Huérfanas</div>
@@ -488,7 +516,16 @@ function refrescarPerfilEnBarra(profile) {
   }
 }
 
+// (T171) La cuenta de esta carga, para lo que se MUESTRA (nunca para entregar un dato). `confirmada`: la dijo `/me`; con el
+// arranque degradado es la guardada, y ahí no sale la tarjeta de «Primeros pasos».
+let sesion = { uid: null, confirmada: false };
+// Las dos vistas que solo tienen datos del dueño: su clima y su mapa horneado. A otra persona no se le ofrecen ni en el menú ni en
+// el inicio; las rutas siguen registradas y `HOME_SECTIONS`, entera.
+const SOLO_DEL_DUENO = new Set(['mapa-artistas', 'lluvia']);
+const seOfrece = (hash) => !SOLO_DEL_DUENO.has(hash) || esCuentaDelDueno(sesion.uid);
+
 function showApp(profile) {
+  sesion = { uid: profile.id, confirmada: !profile.deEmergencia };
   const avatar = profile.images?.[0]?.url || '';
   const avatarHtml = avatar
     ? `<img class="sidebar-avatar" src="${avatar}" alt="">`
@@ -529,12 +566,12 @@ function showApp(profile) {
           <a class="nav-link" data-route="generos" href="#generos">
             <span class="nav-link-icon">${ICONS.generos}</span> Tus géneros
           </a>
-          <a class="nav-link" data-route="mapa-artistas" href="#mapa-artistas">
+          ${seOfrece('mapa-artistas') ? `<a class="nav-link" data-route="mapa-artistas" href="#mapa-artistas">
             <span class="nav-link-icon">${ICONS.mapaartistas}</span> Mapa de artistas
-          </a>
-          <a class="nav-link" data-route="lluvia" href="#lluvia">
+          </a>` : ''}
+          ${seOfrece('lluvia') ? `<a class="nav-link" data-route="lluvia" href="#lluvia">
             <span class="nav-link-icon">${ICONS.lluvia}</span> Cuando llueve
-          </a>
+          </a>` : ''}
           <a class="nav-link" data-route="decadas" href="#decadas">
             <span class="nav-link-icon">${ICONS.decadas}</span> Tu década
           </a>
@@ -939,7 +976,7 @@ function renderHome(container) {
     <div class="home-section">
       <div class="sidebar-section-title" style="margin-bottom:12px">${sec.title}</div>
       <div class="home-grid">
-        ${sec.items.map(it => `
+        ${sec.items.filter(it => seOfrece(it.hash)).map(it => `
           <a href="#${it.hash}" class="card home-card" data-route="${it.hash}" title="${escapeHtml(it.desc)}">
             <div class="home-card-icon">${it.icon}</div>
             <h3 class="home-card-name">${it.name}</h3>
@@ -954,6 +991,10 @@ function renderHome(container) {
     ${pageHeader({ title: 'Bienvenido' })}
     ${sections}
   `;
+  // (T171) Sin esperarla: el inicio ya está pintado. Con el dueño no se llama, y no se lee nada.
+  if (sesion.confirmada && !esCuentaDelDueno(sesion.uid)) {
+    montarPrimerosPasos(container, { uid: sesion.uid, ruta: vigilarRuta() }).catch(e => console.warn('[primeros pasos]', e));
+  }
 }
 
 
@@ -1169,7 +1210,7 @@ async function montarBaseMosaico() {
   const parar = document.getElementById('debug-mosaico-parar');
   let mod;
   try {
-    mod = await import('./features/mosaico-colores.js?v=404');
+    mod = await import('./features/mosaico-colores.js?v=405');
   } catch (err) {
     estado.textContent = `No he podido cargar el módulo: ${err.message}`;
     return;
