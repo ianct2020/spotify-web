@@ -66,6 +66,7 @@ sesión: tiene las reglas y el índice. **El detalle de todo (cada tanda, lo med
 - **Sacar álbumes guardados** va siempre por `util/limpiar-biblioteca.js`, con su registro antes.
 - **Me gusta en caché**: quien los lee o escribe mira `hayLikesDeOtro()` y `epocaDeLikes()`. `source === 'empty'` es «no están
   cargados», no «cero me gusta».
+- **Un me gusta sin álbum no se mete en la caché**: con solo el id, `anadirLikePorId()` relee la entrada entera; si no aparece, no se inventa.
 - **Claves de `localStorage` o IndexedDB nuevas**: van con `prefKey()` si son de la cuenta, y **siempre** en el `CENSO` de
   `util/copia-completa.js` (si no, la copia no las lleva). Si «Limpiar caché» no se las puede llevar, en `util/limpiar-cache.js`.
 - **El detalle por día es lo único que un import reemplaza**: gana el `generated_at` más nuevo, en `planDeImport()`.

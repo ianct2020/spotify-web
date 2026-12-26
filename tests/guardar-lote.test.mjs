@@ -341,9 +341,11 @@ let apiBase = '';
 try { apiBase = execFileSync('git', ['-C', REPO, 'show', `${BASE}:src/js/api.js`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
 ok(!!apiBase, `api.js de ${BASE} legible`);
 const SHA_GL_T146 = '04c194f5a96b7c932bc1fc9944f8a4e7c38d2a6de9a5ddb26ddddbf7d917f0e0';
-const SHA_API_T146 = '4ea01665114bfb037a8d847a746b6b5d672a8249740865cf48b150d598caf902';
+// T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. El de T146 era
+// 4ea01665114bfb037a8d847a746b6b5d672a8249740865cf48b150d598caf902.
+const SHA_API_T169 = '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad';
 { const gl = texto(comun, 'guardarLanzamiento'); ok(!!gl && sha(gl) === SHA_GL_T146, `guardarLanzamiento: el sha256 de T146 (${gl ? sha(gl).slice(0, 12) : 'no está'}…)`); }
-ok(sha(readFileSync(join(SRC, 'api.js'), 'utf8')) === SHA_API_T146, 'api.js: el sha256 de T146');
+ok(sha(readFileSync(join(SRC, 'api.js'), 'utf8')) === SHA_API_T169, 'api.js: el sha256 de T169');
 
 // 10) Lectura estática de las dos vistas y de la función.
 decir('\n10. lectura estática');

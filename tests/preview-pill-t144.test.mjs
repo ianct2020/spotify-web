@@ -330,7 +330,9 @@ for (const f of readdirSync(join(RAIZ, 'src/css')).filter((n) => n.endsWith('.cs
   igual(`8 src/css/${f} como en ${BASE}${f === 'components.css' ? ' (sin la regla de la T144)' : f === 'main.css' ? ' (sin el bloque de la T149 y con las reglas de antes de la T151 y la T154)' : ' byte a byte'}`, sha(hoy), sha(deBase(`src/css/${f}`)));
 }
 // T167 (v=399): el JSONP de Deezer se mudó a `api/deezer.js`; hasta v=398 era el archivo de e29048b (685a323e…).
-igual('8 api/preview-providers.js byte a byte (T167)', sha(readFileSync(join(RAIZ, 'src/js/api/preview-providers.js'))), '25e36f09c7008f50cefe01b5abaa46c6277858fbffa6764237216fae9a7b2fd9');
+// T169 (v=403): `getPreview()` devuelve además `pista` (el id y los artistas) y acepta `pistaId`. El de T167 era
+// 25e36f09c7008f50cefe01b5abaa46c6277858fbffa6764237216fae9a7b2fd9.
+igual('8 api/preview-providers.js byte a byte (T169)', sha(readFileSync(join(RAIZ, 'src/js/api/preview-providers.js'))), '55ae148d2fd3e2466214b5223a3981e0e88d8920f91b57bf8d13d2a6484cfa07');
 const textoHoy = readFileSync(join(RAIZ, 'src/js/ui/preview-player.js'), 'utf8');
 const textoBase = deBase('src/js/ui/preview-player.js').toString('utf8');
 const motivo = (t) => t.match(/const MOTIVO_MEDIA = \{[^}]*\};/)?.[0] ?? null;

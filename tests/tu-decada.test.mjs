@@ -7,6 +7,7 @@
 //
 // `RAIZ_T160=/otra/copia node tests/tu-decada.test.mjs` lo corre contra otra copia (así se midió el rojo).
 
+import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -206,7 +207,10 @@ await caso('7 la vista', () => {
 // T158: salieron de esta lista `scripts/gen-stats.py` y los tres JSON del historial que se rehornearon sin los artistas
 // excluidos (`history-track-plays`, `history-stats` y `history-listened-albums`). Lo demás sigue fijo.
 // T159: salió también `src/js/history-processor.js` (el horario por artista: `totals[a][8]` y `horas`).
-for (const f of ['src/js/api.js', 'src/js/util/album-key.js', 'src/js/util/edition-suffix.js', 'src/js/util/mb-pais.js', 'src/js/util/mapa-escaneo.js']) {
+// T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. Se fija por su sha256;
+// hasta v=402 era el de BASE.
+ok(createHash('sha256').update(leer('src/js/api.js')).digest('hex') === '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad', '7i src/js/api.js, el sha256 de T169', 'cambió');
+for (const f of ['src/js/util/album-key.js', 'src/js/util/edition-suffix.js', 'src/js/util/mb-pais.js', 'src/js/util/mapa-escaneo.js']) {
   let antes = null;
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
   ok(antes !== null && leer(f) === antes, `7i ${f} byte a byte como en ${BASE}`, antes === null ? 'git show falló' : 'cambió');

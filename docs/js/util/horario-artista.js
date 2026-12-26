@@ -4,7 +4,7 @@
 // Entra `totals[artista][8]` y `horas` de `history-artist-tracks` (v4): 24 enteros cada uno, las reproducciones válidas
 // por hora UTC, del artista y de todo el historial. El pipeline manda `null` si el artista tiene menos de 20.
 
-import { diaEnHoraLocal } from './hora-local.js?v=402';
+import { diaEnHoraLocal } from './hora-local.js?v=403';
 
 const VENTANA = 4; // horas seguidas de la frase
 

@@ -1,18 +1,18 @@
-import { getValidToken, refreshAccessToken } from './auth.js?v=402';
-import { cacheGet, cacheGetRaw, cacheGetTimestamp, cacheSet, cacheClear, prefKey, migratePrefKey } from './storage.js?v=402';
-import { idbDel, idbDelByPrefix, idbGetCached, idbGetCachedRaw, idbGetTimestamp, idbSetCached, idbGet, idbAllKeys, idbEntriesByPrefix, idbSetVarios } from './idb.js?v=402';
-import { OWNER_KEY_LIST } from './history-keys.js?v=402';
-import { OCULTOS_ITEMS_PREFIX } from './util/ocultos-items-clave.js?v=402';
-import { showToast } from './ui/toast.js?v=402';
-import { artistIsSame, limpiaParaQuery } from './util/track-match.js?v=402';
-import { contadorCuota, cuotaDeEndpoint } from './util/cuota.js?v=402';
-import { exportarEtiquetas, importarEtiquetas } from './api/lastfm.js?v=402';
-import { leerNavegador, armarCopia, serializar, contieneSecreto, CENSO } from './util/copia-completa.js?v=402';
-import { leerCopia, planDeImport, segundaRed, importEscribio, TEXTOS as TEXTOS_IMPORT } from './util/copia-importar.js?v=402';
-import { MARCA_DESDE_COPIA, leerMarca, marcaTrasImport } from './util/ocultos-desde-copia.js?v=402';
-import { avisarCopiaImportada } from './util/canal-copia.js?v=402';
-import { BORRADOS_LOG_MAX } from './util/topes-registros.js?v=402';
-import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './util/likes-de-otro.js?v=402';
+import { getValidToken, refreshAccessToken } from './auth.js?v=403';
+import { cacheGet, cacheGetRaw, cacheGetTimestamp, cacheSet, cacheClear, prefKey, migratePrefKey } from './storage.js?v=403';
+import { idbDel, idbDelByPrefix, idbGetCached, idbGetCachedRaw, idbGetTimestamp, idbSetCached, idbGet, idbAllKeys, idbEntriesByPrefix, idbSetVarios } from './idb.js?v=403';
+import { OWNER_KEY_LIST } from './history-keys.js?v=403';
+import { OCULTOS_ITEMS_PREFIX } from './util/ocultos-items-clave.js?v=403';
+import { showToast } from './ui/toast.js?v=403';
+import { artistIsSame, limpiaParaQuery } from './util/track-match.js?v=403';
+import { contadorCuota, cuotaDeEndpoint } from './util/cuota.js?v=403';
+import { exportarEtiquetas, importarEtiquetas } from './api/lastfm.js?v=403';
+import { leerNavegador, armarCopia, serializar, contieneSecreto, CENSO } from './util/copia-completa.js?v=403';
+import { leerCopia, planDeImport, segundaRed, importEscribio, TEXTOS as TEXTOS_IMPORT } from './util/copia-importar.js?v=403';
+import { MARCA_DESDE_COPIA, leerMarca, marcaTrasImport } from './util/ocultos-desde-copia.js?v=403';
+import { avisarCopiaImportada } from './util/canal-copia.js?v=403';
+import { BORRADOS_LOG_MAX } from './util/topes-registros.js?v=403';
+import { LIKES_DE_OTRO_KEY, hayLikesDeOtro } from './util/likes-de-otro.js?v=403';
 
 const BASE = 'https://api.spotify.com/v1';
 const MIN_RETRY_WAIT = 5000;
@@ -1011,7 +1011,7 @@ async function importarCopiaCompleta(texto, { ahora = new Date() } = {}) {
     plan.rechazo = { motivo: 'roto', texto: `El archivo no es un JSON válido (${e?.message || e}).` };
     return { plan };
   }
-  const { motivoSinImportCompleto } = await import('./features/history-data.js?v=402');
+  const { motivoSinImportCompleto } = await import('./features/history-data.js?v=403');
   const motivoOwner = await motivoSinImportCompleto();
   const uid = motivoOwner === 'identidad' ? null : _cachedUserId;
   const leido = await leerParaImportar();
@@ -1767,9 +1767,9 @@ async function saveToLibrary(ids) {
 // El mismo criterio que su gemelo, por la misma razón (una caché con pistas de
 // menos es infinitamente mejor que ninguna, y la escritura en Spotify ya se
 // hizo igual).
-async function addToLikesCache(items) {
-  // (v=348) La época, antes del primer `await` (ver `epocaDeLikes`).
-  const epoca = epocaDeLikes();
+// (v=403, tanda 169) `epoca` se puede pasar: `anadirLikePorId()` la toma antes de su primer pedido, no al llegar acá.
+async function addToLikesCache(items, epoca = epocaDeLikes()) {
+  // (v=348) La época, antes del primer `await` (ver `epocaDeLikes`): el valor por defecto se evalúa al llamar.
   const nuevos = (items || []).filter(it => it?.track?.id);
   if (nuevos.length === 0) return;
   try {
@@ -1807,6 +1807,37 @@ async function anadirLikes(tracks, opciones = {}) {
   await saveToLibrary(ids);
   await addToLikesCache(limpios);
   return { anadidos: ids.length, origen: opciones.origen || null };
+}
+
+// ── Añadir UNA pista de la que solo se sabe el id (v=403, tanda 169) ────────
+//
+// Es la letra L sobre el preview que suena. `anadirLikes()` no sirve acá: guarda en la caché la entrada que le pasan, y casi
+// ninguna vista conoce el álbum del tema. 🔴 Un me gusta SIN álbum no se mete en la caché: queda mal para siempre, porque
+// `syncLikesIncremental()` compara totales, le dan iguales y no lo corrige nunca. Y `GET /tracks/{id}` da 403. Por eso se
+// relee el principio de `/me/tracks`, donde la entrada viene completa. Si no aparece, o la lectura falla, no se inventa: el
+// me gusta YA está hecho en Spotify, así que no se tira; el total no cuadra y la trae la próxima sincronización.
+//
+// Primero pregunta si ya está. Si esa pregunta falla, TIRA y no escribe. Tres pedidos con la caché cargada, dos sin ella.
+const RELECTURA_DEL_LIKE = 20;
+async function anadirLikePorId(id) {
+  if (!id) throw new Error('falta el id de la canción');
+  // La época, antes del primer `await` (ver `epocaDeLikes`): si la cuenta cambia en el medio, no se escribe en la otra.
+  const epoca = epocaDeLikes();
+  const yaEstaba = (await checkLibraryContains([id])).get(id);
+  if (epoca !== epocaDeLikes()) throw new Error('la cuenta ha cambiado mientras tanto');
+  if (yaEstaba) return { anadido: false, yaEstaba: true };
+  await saveToLibrary([id]);
+  try {
+    if (await leerLikesCacheados()) {
+      const recientes = await getRecentLikes(RELECTURA_DEL_LIKE);
+      const entrada = recientes.find(it => it?.track?.id === id);
+      if (entrada?.track?.album) await addToLikesCache([entrada], epoca);
+      else console.warn(`[likes] ${id} añadido, pero la relectura no lo trae todavía: entra en la caché en la próxima sincronización`);
+    }
+  } catch (e) {
+    console.warn(`[likes] ${id} añadido, pero no pude releerlo: entra en la caché en la próxima sincronización.`, e.message);
+  }
+  return { anadido: true, yaEstaba: false };
 }
 
 // Guardar un ÁLBUM en la biblioteca (el disco entero como unidad, que es lo que
@@ -2262,6 +2293,7 @@ export {
   unfollowPlaylist,
   saveToLibrary,
   anadirLikes,
+  anadirLikePorId,
   saveAlbumsToLibrary,
   removeAlbumsFromLibrary,
   albumsInLibrary,

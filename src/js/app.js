@@ -52,6 +52,7 @@ import { render as renderRepasoLikes } from './features/repaso-likes.js';
 import { render as renderBillboard } from './features/billboard.js';
 import { render as renderDecadas } from './features/decadas.js';
 import { pieCuotaHtml, montarPieCuota } from './ui/cuota-pie.js';
+import './features/like-del-preview.js';   // (v=403) la letra L: agrega a me gusta el preview que suena
 
 // ── Arranque degradado cuando /me está rate-limiteado (v=173) ────────────────
 //

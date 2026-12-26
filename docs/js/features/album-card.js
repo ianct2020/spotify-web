@@ -11,32 +11,32 @@
 // tus me gusta" en cada fila y previews que prueban contra TODOS los artistas
 // del track.
 
-import { escapeHtml, confirmModal } from '../ui/components.js?v=402';
-import { showToast } from '../ui/toast.js?v=402';
-import { openArtistCard, knownArtist } from './artist-card.js?v=402';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=402';
-import { getBestAvailableLikes, getAlbumTracks, anadirLikes } from '../api.js?v=402';
-import { albumKey } from '../util/album-key.js?v=402';
-import { indexarLikes, likesDeLaObra, cancionesDeLaObra, cruzarConTracklist, textoOtraEdicion } from '../util/likes-de-la-obra.js?v=402';
+import { escapeHtml, confirmModal } from '../ui/components.js?v=403';
+import { showToast } from '../ui/toast.js?v=403';
+import { openArtistCard, knownArtist } from './artist-card.js?v=403';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=403';
+import { getBestAvailableLikes, getAlbumTracks, anadirLikes } from '../api.js?v=403';
+import { albumKey } from '../util/album-key.js?v=403';
+import { indexarLikes, likesDeLaObra, cancionesDeLaObra, cruzarConTracklist, textoOtraEdicion } from '../util/likes-de-la-obra.js?v=403';
 // `limpiaParaQuery` ya no se importa acá: desde v=219 la aplica el resolutor,
 // que es quien arma la query. Es a propósito — cuando la limpieza era tarea del
 // llamador, `wthree.js` se olvidaba del apóstrofo y nadie se enteraba. El
 // antecedente: hasta v=153 el import FALTABA en este archivo y cada ficha
 // tiraba un ReferenceError que el catch convertía en «no pude resolver el
 // álbum», o sea un error de programación con cara de resultado normal.
-import { resolveAlbumId } from '../util/album-resolver.js?v=402';
-import { indiceIdsDeAlbum, idLocalDelAlbum } from '../util/album-id-local.js?v=402';
-import { pedirYCachear } from '../util/cache-solo-exitos.js?v=402';
-import { skelTracklist } from '../ui/skeleton.js?v=402';
-import { firstArtistName, resolveArtistName } from '../util/artist-name.js?v=402';
-import { coverUrl } from '../util/cover-size.js?v=402';
-import { lookupAlbumStats } from '../util/album-stats.js?v=402';
-import { falloDeLecturaDelHistorial, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=402';
-import { fmtDia } from '../util/fecha.js?v=402';
-import { getPreview } from '../api/preview-providers.js?v=402';
-import { togglePreview, playingKey } from '../ui/preview-player.js?v=402';
-import { openTrackCard } from './track-card.js?v=402';
-import { iconoPlay, iconoPausa, iconoPuntos } from '../ui/icons.js?v=402';
+import { resolveAlbumId } from '../util/album-resolver.js?v=403';
+import { indiceIdsDeAlbum, idLocalDelAlbum } from '../util/album-id-local.js?v=403';
+import { pedirYCachear } from '../util/cache-solo-exitos.js?v=403';
+import { skelTracklist } from '../ui/skeleton.js?v=403';
+import { firstArtistName, resolveArtistName } from '../util/artist-name.js?v=403';
+import { coverUrl } from '../util/cover-size.js?v=403';
+import { lookupAlbumStats } from '../util/album-stats.js?v=403';
+import { falloDeLecturaDelHistorial, AVISO_HISTORIAL_ILEGIBLE } from './history-data.js?v=403';
+import { fmtDia } from '../util/fecha.js?v=403';
+import { getPreview } from '../api/preview-providers.js?v=403';
+import { togglePreview, playingKey } from '../ui/preview-player.js?v=403';
+import { openTrackCard } from './track-card.js?v=403';
+import { iconoPlay, iconoPausa, iconoPuntos } from '../ui/icons.js?v=403';
 
 // Mismo corazón que la tracklist de W-Three (features/wthree.js).
 const HEART_SVG = `<svg viewBox="0 0 24 24" width="11" height="11" fill="currentColor" aria-hidden="true"><path d="M12 21s-7.5-4.6-9.5-9A5 5 0 0 1 12 6.5 5 5 0 0 1 21.5 12c-2 4.4-9.5 9-9.5 9z"/></svg>`;
@@ -111,6 +111,16 @@ async function loadLikesMemo() {
   if (_likesMemo) return _likesMemo;
   return Array.isArray(res?.items) ? res.items : (Array.isArray(res) ? res : []);
 }
+
+// (v=403, tanda 169) Una pista entró en me gusta por la letra L (`features/like-del-preview.js`). Los memos quedan viejos haya o
+// no una ficha abierta; y cada ficha abierta la refleja como si la hubiera añadido su botón. Es UN listener para todas: la
+// ficha se anota acá al pintarse y se borra al cerrarse (`onClose`), así ninguna cerrada queda escuchando.
+const fichasAbiertas = new Map();   // overlay → reflejar(ids)
+document.addEventListener('likeanadido', (e) => {
+  _likesMemo = null;
+  _idsMemo = null;
+  for (const reflejar of fichasAbiertas.values()) reflejar([e.detail?.id]);
+});
 
 // ¿Sabemos de verdad qué hay en me gusta? (v=267)
 //
@@ -332,7 +342,11 @@ export function openAlbumCard(entrada) {
     id: modalId,
     // (v=373) Al cerrarse ESTA ficha (aunque queden otras debajo y no salga `modalstackempty`), su cola de
     // «siguiente» se va. Sin cola de esta ficha, el player no hace nada.
-    onClose: () => document.dispatchEvent(new CustomEvent('previewcola', { detail: { duena: overlay } })),
+    // (v=403) Y deja de enterarse de los me gusta que agrega la L.
+    onClose: () => {
+      fichasAbiertas.delete(overlay);
+      document.dispatchEvent(new CustomEvent('previewcola', { detail: { duena: overlay } }));
+    },
     html: `
     <div class="modal card-modal album-modal" style="max-width:820px;width:min(820px,94vw)">
       <div class="card-modal-head-simple">
@@ -553,7 +567,9 @@ async function hydrateLikes(overlay, a) {
     `}
   `;
 
-  wireAnadirLikes(holder, matched, a, { conocidos, completo });
+  const reflejar = wireAnadirLikes(holder, matched, a, { conocidos, completo });
+  // Si se cerró mientras cargaba, su `onClose` ya pasó: no se anota.
+  if (reflejar && overlay.isConnected) fichasAbiertas.set(overlay, reflejar);
 
   // Click en una fila → ficha de canción apilada.
   holder.querySelectorAll('.album-modal-like-row').forEach(row => {
@@ -674,9 +690,10 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
   const btnNo = holder.querySelector('#alb-anadir-cancelar');
   // Guardas de null como las del resto del archivo: `routeteardown` cierra la
   // pila de modales y una ficha a medio hidratar se queda sin nodos.
-  if (!barra || !btnOk || !btnNo) return;
+  if (!barra || !btnOk || !btnNo) return null;
 
   const marcadas = new Set();
+  let escribiendo = false;   // (v=403) una L a mitad de «Añadiendo…» no puede volver a habilitar el botón
 
   // ⚠️ La barra RESERVA su sitio desde el principio y solo se vuelve invisible
   // (`is-vacia` → `visibility: hidden`), nunca `display: none`.
@@ -695,6 +712,7 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
   // hueco sería un hueco a secas.
   const pintarBarra = () => {
     const n = marcadas.size;
+    if (escribiendo) return;
     barra.classList.toggle('is-vacia', n === 0);
     btnOk.disabled = false;
     btnOk.textContent = n === 1 ? 'Añadir 1 a me gusta' : `Añadir ${n.toLocaleString('es-ES')} a me gusta`;
@@ -738,6 +756,40 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
     });
   });
 
+  // (v=403) En una función: la usan el botón, después de escribir, y la letra L.
+  // La ficha lo refleja al instante, sin recargar y sin pedir nada: la fila
+  // pasa a corazón lleno y pierde su botón, igual que #wthree al revés.
+  const reflejar = (ids) => {
+    const filas = matched.filter(t => t.id && ids.includes(t.id));
+    if (!filas.length) return;
+    for (const t of filas) {
+      t.liked = true;
+      marcadas.delete(t.id);
+      const btn = holder.querySelector(`.album-modal-like-add[data-add-id="${t.id}"]`);
+      const fila = btn?.closest('.album-modal-like-row');
+      fila?.classList.remove('album-modal-like-row-marcada', 'album-modal-like-row-off');
+      const span = document.createElement('span');
+      span.className = 'album-modal-like-heart';
+      span.title = 'Está en tus me gusta';
+      span.setAttribute('aria-label', 'En tus me gusta');
+      span.innerHTML = HEART_SVG;
+      btn?.replaceWith(span);
+    }
+    pintarBarra();
+
+    // El contador de arriba. Después de añadir SÍ se sabe algo de este disco
+    // —estas pistas— aunque la caché siguiera fría, así que el renglón pasa a
+    // contar lo que se acaba de hacer en vez de seguir diciendo «no sé».
+    const nLikedAhora = matched.filter(t => t.liked).length;
+    const totalAhora = completo ? matched.length : (a.totalTracks || null);
+    const titulo = holder.querySelector('.album-modal-likes-title');
+    if (titulo) {
+      titulo.textContent = totalAhora
+        ? `${nLikedAhora} de ${totalAhora} pista${totalAhora === 1 ? '' : 's'} en tus me gusta`
+        : `${nLikedAhora} pista${nLikedAhora === 1 ? '' : 's'} en tus me gusta`;
+    }
+  };
+
   btnNo.onclick = (e) => { e.preventDefault(); e.stopPropagation(); desmarcarTodas(); };
 
   btnOk.onclick = async (e) => {
@@ -766,6 +818,7 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
 
     btnOk.disabled = true;
     btnOk.textContent = 'Añadiendo…';
+    escribiendo = true;
     const entradas = filas.map(t => ({
       added_at: new Date().toISOString(),
       // La forma de la caché de me gusta, con el álbum adentro: sin `album`
@@ -788,10 +841,12 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
     try {
       await anadirLikes(entradas, { origen: 'ficha de álbum' });
     } catch (err) {
+      escribiendo = false;
       showToast('No se pudieron añadir a me gusta: ' + err.message, 'error');
       pintarBarra();
       return;
     }
+    escribiendo = false;
     showToast(
       n === 1
         ? `«${filas[0].name}» ya está en tus me gusta`
@@ -799,34 +854,7 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
       'success',
     );
 
-    // La ficha lo refleja al instante, sin recargar y sin pedir nada: la fila
-    // pasa a corazón lleno y pierde su botón, igual que #wthree al revés.
-    for (const t of filas) {
-      t.liked = true;
-      marcadas.delete(t.id);
-      const btn = holder.querySelector(`.album-modal-like-add[data-add-id="${t.id}"]`);
-      const fila = btn?.closest('.album-modal-like-row');
-      fila?.classList.remove('album-modal-like-row-marcada', 'album-modal-like-row-off');
-      const span = document.createElement('span');
-      span.className = 'album-modal-like-heart';
-      span.title = 'Está en tus me gusta';
-      span.setAttribute('aria-label', 'En tus me gusta');
-      span.innerHTML = HEART_SVG;
-      btn?.replaceWith(span);
-    }
-    pintarBarra();
-
-    // El contador de arriba. Después de añadir SÍ se sabe algo de este disco
-    // —estas pistas— aunque la caché siguiera fría, así que el renglón pasa a
-    // contar lo que se acaba de hacer en vez de seguir diciendo «no sé».
-    const nLikedAhora = matched.filter(t => t.liked).length;
-    const totalAhora = completo ? matched.length : (a.totalTracks || null);
-    const titulo = holder.querySelector('.album-modal-likes-title');
-    if (titulo) {
-      titulo.textContent = totalAhora
-        ? `${nLikedAhora} de ${totalAhora} pista${totalAhora === 1 ? '' : 's'} en tus me gusta`
-        : `${nLikedAhora} pista${nLikedAhora === 1 ? '' : 's'} en tus me gusta`;
-    }
+    reflejar(filas.map(t => t.id));
 
     // ⚠️ El memo del módulo queda VIEJO: `anadirLikes` ya metió las pistas en
     // la caché de IndexedDB, pero `_likesMemo` es la copia en memoria que leyó
@@ -839,6 +867,7 @@ function wireAnadirLikes(holder, matched, a, { conocidos, completo }) {
   };
 
   pintarBarra();
+  return reflejar;
 }
 
 // Reset del cache al cambiar de user u otro invalidador (no lo enganchamos

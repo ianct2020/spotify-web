@@ -1,5 +1,33 @@
 # spotify-web — Notas técnicas
 
+## La ficha de álbum sin cortar, flechas y L en el preview (tanda 169, v=403)
+
+**La ficha.** Con muchas pistas o la ventana baja, «Cancelar / Añadir N a me gusta» quedaba cortado: la ficha entera scrolleaba y la barra vive al final.
+Desde 820 px **scrollea solo la lista de pistas** y la barra queda debajo, fuera del scroll (al final de `components.css`; `main.css` no se tocó).
+
+- 🔴 **No es `sticky`**: taparía la última fila. Y el hueco de la barra sigue reservado sin nada marcado (`is-vacia`): si apareciera de golpe, las filas
+  saltarían y el segundo clic caería en otra pista. Medido: 0 px al marcar. Debajo de 820 px no cambia nada.
+
+**Las flechas.** ← y → mueven 5 s el preview que suena, en el `keydown` de `document` del player. No hacen nada en un campo, con Ctrl, Alt, Meta o Mayús,
+con el embed ni si otro ya usó la tecla (`defaultPrevented`): por eso `#calendario` sigue pasando de día.
+
+**La L** agrega a me gusta el tema del pill. **Nunca quita.** El player solo avisa (`previewlike`); lo hace `features/like-del-preview.js`, y al terminar sale
+`likeanadido`, que escuchan la ficha de álbum y el modal de W-Three.
+
+- **Dónde vive el id**: `getPreview()` devuelve `pista: { id, artists }`, el del tema **pedido**, no el del archivo de iTunes o Deezer. Las vistas que a propósito
+  no mandan `spotifyId` (portadas, los top temas de la ficha de artista, el preview de un álbum en Descubrir) pasan `pistaId`, que no entra en la clave de caché ni abre el embed.
+- 🔴 **Sin id lo dice y no adivina.** Pasa en `#records` (`history-records.json` no trae ids) y con el hit de un artista (`getArtistTopPreview()`).
+- **La misma canción de otro disco** no se agrega de una: avisa cuál tienes y pide otra L. Dos «Intro» del mismo artista tienen la misma identidad.
+- 🔴 **Por qué relee y no usa `anadirLikes()`**: esa mete en la caché la entrada que le dan, y acá solo hay id, nombre y artistas. Un me gusta sin álbum
+  quedaría mal para siempre: la sincronización compara totales, le dan iguales y no lo corrige. `anadirLikePorId()` relee los 20 últimos y mete la entrada entera; si no aparece, no inventa una.
+- `likeanadido` sale también cuando Spotify dice que ya estaba y la caché no lo sabía: el corazón se llena, porque es cierto.
+- Dos L sobre el mismo tema en vuelo son una; sobre dos temas van en fila, para que no se pisen al escribir la caché.
+
+**No medido**: si la Spotify de verdad devuelve el me gusta recién hecho en la relectura, y las teclas con audio de verdad.
+
+Guardas: `tests/preview-teclas-t169.test.mjs` (contra v=402, 43 rojos de 99; verde, 99 de 99) y el banco `ficha-y-teclas` (contra v=402, 13 rojos; con la tanda,
+5 de 5 verdes: con 0 rojas en 5, la tasa puede ser hasta 3/5).
+
 ## Billboard reconoce mejor lo que contesta Spotify (tanda 163, v=402)
 
 `#billboard` dejaba afuera temas que Spotify sí había contestado y elegía alguno de otro. Todo el cambio está en `util/billboard.js`: lo ya buscado
@@ -6951,6 +6979,7 @@ fila sobrevivió así desde que se armó la tabla.
 | `#wthree` | **45** `/playlists/{id}/items` | **~15** | snapshot + págs. de «w three» + **la playlist de ocultos entera** | pistas de la playlist **y nº de ocultos** | **medida en vivo el 2026-10-04** |
 | ↳ y el código lo explica | 1 + ceil(W/100) **+ 2 + ceil(H/100)** | ídem | `31` de «w three» + **14 de ocultos** = los 45 medidos | ídem | leída del código |
 | ↳ **al confirmar «Añadir N a me gusta»** en el modal de un álbum (v=385): **`ceil(N/40)` `PUT /me/library?uris=`**, 0 lecturas. «Cancelar», Escape o clic afuera: **0**. Abrir el modal cuesta lo mismo que en v=384 (el tracklist) | — | — | `anadirLikes()` (`api.js`): el `PUT` de a 40 y la caché de me gusta al día, sin pedir nada | **N** = pistas marcadas | **medida en el banco el 2026-12-07** (`tests/banco/wthree-me-gusta.html`, puertas A, C y D): confirmar 1 pista = exactamente 1 `PUT /me/library?uris=spotify%3Atrack%3A<id>`; «Cancelar» = 0; abrir `#wthree` y el modal, las mismas peticiones que con 6d453c2 |
+| ↳ **la L sobre un preview** (v=403, en cualquier vista): **3** con la caché de me gusta cargada, **2** sin ella; **1** si ya estaba en Spotify; **0** si ya está en la caché, si no se sabe el id o si pide otra L. Las flechas: **0** | — | — | `anadirLikePorId()` (`api.js`): `GET /me/library/contains` + `PUT /me/library?uris=` + `GET /me/tracks?limit=20` | fijo (un tema por L) | **medida el 2026-12-25** en `preview-teclas-t169` y en el banco `ficha-y-teclas` (puerta C) |
 | `#genre` | **1 `/me`** (+1 del arranque = **2**) | ídem | `renderStartScreen()` → `cargarEtiquetas(await getCurrentUserId())` (v=312: las etiquetas viven en IndexedDB por usuario) | **fijo** | **medida en el banco el 2026-10-16** (`tests/banco/generos-cache.html`, Spotify, Last.fm, MusicBrainz y stats.fm simulados): abrir = 2 `GET /me` (el del arranque y el de la vista) y nada más; contra el `src/` de v=311, 1. **0** a los tres terceros. En vivo, no · **v=400 (tanda 168)**: abrir, igual; «Analizar» = 1 a MusicBrainz por artista sin género, hasta 3 (banco `sin-lastfm`) |
 | ↳ lo que decía antes: **0/0**, «confirmada el 2026-10-08: su `getCurrentUserId()` está en `handleExport()` (`:252`), que cuelga de un botón» | | | era cierto hasta v=311 | | |
 | **Descubrir** | | | | | |

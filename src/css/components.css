@@ -2598,3 +2598,21 @@ body.con-aviso-copia { padding-top: 46px; }
 .modal-nube .nube-para-cargar,
 .modal-nube .nube-vacia,
 .modal-nube .nube-nota { margin: 0; color: var(--color-text-secondary); font-size: 13px; line-height: 1.45; }
+
+/* ── La ficha de álbum: scrollea la lista, no la ficha (v=403, tanda 169) ─────
+   Con muchas pistas, o con la ventana baja, «Cancelar / Añadir N a me gusta» quedaba cortado abajo: la ficha entera
+   scrolleaba y la barra vive al final de esa columna. Desde 820 px scrollea SOLO la lista de pistas, y la barra queda
+   debajo, fuera del scroll. No es `sticky`: taparía la última fila. Y su hueco sigue reservado sin nada marcado
+   (`is-vacia`): si apareciera de golpe, las filas saltarían y el segundo clic caería en otra pista.
+   La columna de la tapa scrollea sola si no entra. Por debajo de 820 px no cambia nada.
+   Va acá y no en `main.css`: con dos clases gana igual, aunque `main.css` cargue después. */
+@media (min-width: 820px) {
+  .modal.album-modal { display: flex; flex-direction: column; max-height: calc(100vh - 48px); overflow: hidden; }
+  .album-modal .card-modal-head-simple { flex-shrink: 0; }
+  .album-modal .album-modal-cols { flex: 0 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); align-items: stretch; }
+  .album-modal .album-modal-col-info { position: static; min-height: 0; overflow-y: auto; }
+  .album-modal .album-modal-col-tracks { display: flex; flex-direction: column; min-height: 0; }
+  .album-modal .album-modal-likes { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+  .album-modal .album-modal-likes > * { flex-shrink: 0; }
+  .album-modal .album-modal-likes > .album-modal-likes-list { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
+}

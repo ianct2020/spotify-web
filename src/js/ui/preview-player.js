@@ -103,7 +103,7 @@ function ensurePill() {
     <div class="preview-pill-main">
       <div class="preview-pill-label"></div>
       <div class="preview-pill-provider"></div>
-      <div class="preview-pill-progress" role="slider" tabindex="0" aria-label="Avance del preview" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-disabled="true" hidden>
+      <div class="preview-pill-progress" title="← y → saltan 5 segundos · L añade a me gusta" role="slider" tabindex="0" aria-label="Avance del preview" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-disabled="true" hidden>
         <span class="preview-pill-time-va">0:00</span>
         <span class="preview-pill-progress-bar"><span class="preview-pill-progress-fill"></span></span>
         <span class="preview-pill-time-falta"></span>
@@ -630,8 +630,18 @@ function playEmbed(key, { url, label, provider }) {
   emit();
 }
 
+// (v=403, tanda 169) Qué canción de Spotify es la que suena, para la letra L. Va con su `key`: solo vale si esa es la que
+// está puesta (ver `pedirLike()`).
+let pistaPuesta = null;   // { key, id, name, artists }
+
 function playPreview(key, result) {
   if (!result || !result.url) return;
+  pistaPuesta = {
+    key,
+    id: result.pista?.id || null,
+    name: result.trackName || result.label || '',
+    artists: result.pista?.artists || [result.trackArtist].filter(Boolean),
+  };
   if (result.type === 'embed') playEmbed(key, result);
   else playAudio(key, result);
 }
@@ -859,8 +869,46 @@ document.addEventListener('previewchange', (e) => {
   if (key && !cola.esMia(key)) soltarCola();
 });
 
+// ── ← → y L sobre el preview que suena (v=403, tanda 169) ────────────────────
+//
+// ← y → saltan 5 s sin tener que tocar antes la barra. Es el mismo `fijarTiempo()`: en pausa sigue en pausa y no se emite
+// ningún `previewchange`. Con la barra enfocada no se salta dos veces: su `keydown` corta con `stopPropagation()`. ↑, ↓,
+// Inicio y Fin siguen siendo solo de la barra: afuera scrollean la página.
+//
+// L pide agregar a me gusta la canción que suena. Acá solo sale el evento `previewlike` (`{ id, name, artists }`): quien le
+// habla a Spotify es `features/like-del-preview.js`, porque este módulo no importa `api.js`. `id` es `null` si la vista que
+// lo lanzó no lo sabía; adivinarlo no es trabajo de nadie.
+//
+// `teclaLibre()` es la ÚNICA pregunta de «¿esta tecla es para el preview?», para las dos. No lo es si otro ya la usó
+// (`defaultPrevented`: las flechas entre días de `#calendario`), con Ctrl, Alt o Meta, a mitad de una composición, o con el
+// foco en un campo. Un `<input>` cuenta como campo salvo la casilla y los botones: los de rango y los de opción usan flechas.
+const INPUT_QUE_NO_ES_CAMPO = new Set(['checkbox', 'button', 'submit', 'reset', 'image']);
+function teclaLibre(e) {
+  if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing) return false;
+  const el = e.target;
+  const tag = String(el?.tagName || '').toUpperCase();
+  if (tag === 'TEXTAREA' || tag === 'SELECT' || el?.isContentEditable) return false;
+  return tag !== 'INPUT' || INPUT_QUE_NO_ES_CAMPO.has(String(el.type || '').toLowerCase());
+}
+
+function saltarConFlecha(e) {
+  // Mayús + flecha es de seleccionar texto; la L, en cambio, la acepta (Bloq Mayús).
+  if (e.shiftKey || !teclaLibre(e) || !barraActiva() || !duracionValida() || arrastre) return;
+  e.preventDefault();
+  fijarTiempo((audio.currentTime || 0) + (e.key === 'ArrowRight' ? SALTO_TECLA_S : -SALTO_TECLA_S));
+}
+
+function pedirLike(e) {
+  // `.loading`: mientras busca otro tema, el guardado es el anterior.
+  if (e.repeat || !teclaLibre(e) || !currentKey || pistaPuesta?.key !== currentKey || pill?.classList.contains('loading')) return;
+  const { id, name, artists } = pistaPuesta;
+  document.dispatchEvent(new CustomEvent('previewlike', { detail: { id, name, artists } }));
+}
+
 document.addEventListener('keydown', (e) => {
   if (e.key === 'MediaTrackNext') pedirSiguiente('teclado');
+  else if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') saltarConFlecha(e);
+  else if (e.key === 'l' || e.key === 'L') pedirLike(e);
 });
 
 function botonAdelante(via) {

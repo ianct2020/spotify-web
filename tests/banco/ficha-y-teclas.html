@@ -1,0 +1,206 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>banco ficha-y-teclas — la ficha de álbum sin cortar, y ← → L sobre el preview</title>
+<style>html,body{margin:0;background:#111;color:#eee;font:13px system-ui}iframe{border:0;display:block}</style>
+</head><body>
+<pre id="progreso"></pre>
+<div id="marcos"></div>
+<script type="module">
+// ── Qué prueba este banco (v=403, tanda 169) ─────────────────────────────────
+//
+// La app ENTERA (`ficha-y-teclas-caso.html`), con la Spotify y el iTunes simulados, un disco INVENTADO y el `<audio>` doblado.
+//
+//   A. la ficha con 30 pistas a 1366 × 591 y con 10 a 1366 × 647: se marca la primera; «Añadir 1 a me gusta» se ve entero (los
+//      cuatro bordes y el centro, con `elementFromPoint`), la primera fila no se movió y la última se alcanza sin que nada la tape.
+//   B. con el foco en la página, → y ← mueven el tiempo 5 s; en un campo de texto no lo mueven ni se prevenen.
+//   C. la L: `contains`, `PUT` y `me/tracks`, en ese orden; la fila queda con el corazón lleno y sin marcar, el contador sube y la
+//      barra se vacía; otra L no pide nada; al reabrir la ficha el corazón sigue lleno. Y ningún DELETE.
+//   D. en `#calendario`, → pasa de día y no mueve el preview.
+//   E. el modal de `#wthree` (el caso de la 149, `wthree-me-gusta-caso.html`): la L pasa la fila al botón de quitar y el contador sube.
+//
+// ⚠️ Las teclas son `KeyboardEvent` sintéticos: que un campo «escriba» no se ve, se ve que nadie previene la tecla.
+// ⚠️ NO puede probar (es «no medido»): las teclas con audio de verdad, ni si la Spotify real devuelve el me gusta recién hecho.
+// `?medir=1` vuelca lo que ve sin afirmar. `?tabla=1` solo mide la ficha en los tamaños del informe.
+
+import { esperarReal } from '/banco/simulado.mjs';
+import { fallar, listo } from '/banco/esperar.mjs';
+import { SIN_LIKE, DISCO_1 } from '/banco/wthree-me-gusta-datos.mjs';
+
+const q = new URLSearchParams(location.search);
+const MEDIR = q.get('medir') === '1';
+const rojos = [];
+const afirmar = (c, msg) => { if (c) return; if (MEDIR) { rojos.push(msg); return; } throw new Error('BANCO: ' + msg); };
+const VUELTAS = 2000;   // 16 s virtuales: menos que el tope del banco, así el que falla dice qué esperaba
+const espera = (cond, que) => esperarReal(cond, { que, vueltas: VUELTAS });
+
+function marco(ancho, alto, url) {
+  const f = document.createElement('iframe');
+  f.width = ancho; f.height = alto; f.src = url;
+  document.getElementById('marcos').appendChild(f);
+  return { f, get w() { return f.contentWindow; }, get d() { return f.contentDocument; }, $: (s) => f.contentDocument.querySelector(s), $$: (s) => [...f.contentDocument.querySelectorAll(s)] };
+}
+const caso = async (ancho, alto, n) => {
+  const m = marco(ancho, alto, `/banco/ficha-y-teclas-caso.html?n=${n}`);
+  await espera(() => m.w?.__listo, 'que arranque la app');
+  return m;
+};
+const caja = (el) => { const r = el.getBoundingClientRect(); return { t: Math.round(r.top), b: Math.round(r.bottom) }; };
+/** ¿Se ve entero y se puede apretar? Los cuatro bordes (2 px adentro) y el centro. Las esquinas no: son redondeadas. */
+function entero(m, el) {
+  const r = el.getBoundingClientRect();
+  const x0 = (r.left + r.right) / 2, y0 = (r.top + r.bottom) / 2;
+  return [[x0, r.top + 2], [x0, r.bottom - 2], [r.left + 2, y0], [r.right - 2, y0], [x0, y0]]
+    .every(([x, y]) => el.contains(m.d.elementFromPoint(x, y)));
+}
+/** Abre la ficha, marca la primera pista y mira. */
+async function ficha(m) {
+  await m.w.__abrir();
+  await espera(() => !m.d.getAnimations().some((a) => a.effect?.getComputedTiming().endTime < 5000 && a.playState === 'running'), 'que la ficha termine de entrar');
+  const filas = m.$$('.album-modal-like-row');
+  const antes = filas[0].getBoundingClientRect().top;
+  m.$('.album-modal-like-add').click();
+  const barra = m.$('.album-modal-anadir'), boton = m.$('#alb-anadir-confirmar');
+  // ⚠️ `.btn` tiene `transition: all`: su `visibility` llega un rato después que la de la barra.
+  await espera(() => m.w.getComputedStyle(boton).visibility === 'visible' && boton.textContent === 'Añadir 1 a me gusta', 'que la barra se vea');
+  const out = { modal: caja(m.$('.album-modal')), barra: caja(barra), boton: entero(m, boton) && entero(m, m.$('#alb-anadir-cancelar')), salto: Math.round((filas[0].getBoundingClientRect().top - antes) * 100) / 100, visibles: filas.filter((f) => entero(m, f)).length };
+  const ultima = filas[filas.length - 1];
+  ultima.scrollIntoView({ block: 'nearest' });
+  out.ultima = entero(m, ultima);
+  return out;
+}
+const texto = (r) => `modal ${r.modal.t}–${r.modal.b}, barra ${r.barra.t}–${r.barra.b}, botón ${r.boton ? 'entero' : 'CORTADO'}, salto ${r.salto}, enteras ${r.visibles}, última ${r.ultima ? 'sí' : 'NO'}`;
+const tecla = (m, key, en = m.d.body) => { const e = new m.w.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }); en.dispatchEvent(e); return e; };
+const notas = [];
+
+try {
+  if (q.get('tabla') === '1') {
+    for (const [w, h, n] of [[1366, 768, 10], [1366, 768, 30], [1366, 647, 10], [1366, 591, 10], [1366, 591, 30], [800, 591, 30], [390, 844, 30]]) {
+      const m = await caso(w, h, n);
+      notas.push(`${w}×${h}, ${n}: ${texto(await ficha(m))}`);
+      m.f.remove();
+    }
+    // La columna de la tapa con las cinco acciones de Descubrir y el pill abierto, a 591.
+    const m = await caso(1366, 591, 30);
+    await m.w.__abrirYSonar(0);
+    await espera(() => m.$('.preview-pill.show.is-playing'), 'que suene');
+    const { openAlbumCard } = await m.w.eval("import('/js/features/album-card.js')");
+    openAlbumCard({ name: 'Otro Disco Inventado', artist: 'Banda Ficha Inventada', albumId: 'otrodiscoinventado0001', plays: 120, min: 300, acciones: ['Guardar álbum', 'Añadir pistas a mis likes', 'Añadir a playlist…', 'Escuchado', 'Ocultar'].map((label) => ({ label, onClick() {} })) });
+    const arriba = () => m.$$('.album-modal').pop();
+    await espera(() => arriba().querySelector('.album-modal-like-add'), 'la segunda ficha');
+    await espera(() => !m.d.getAnimations().some((a) => a.effect?.getComputedTiming().endTime < 5000 && a.playState === 'running'), 'que entre');
+    arriba().querySelector('.album-modal-like-add').click();
+    const ok = arriba().querySelector('#alb-anadir-confirmar');
+    await espera(() => m.w.getComputedStyle(ok).visibility === 'visible', 'su barra');
+    const info = arriba().querySelector('.album-modal-col-info');
+    const acc = [...arriba().querySelectorAll('[data-alb-accion]')].map((b) => { b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(), i = info.getBoundingClientRect(); const quien = m.d.elementFromPoint((r.left + r.right) / 2, r.bottom - 2); return entero(m, b) ? 'sí' : `NO(${Math.round(r.top)}–${Math.round(r.bottom)}, columna ${Math.round(i.top)}–${Math.round(i.bottom)}, encima ${quien?.className || quien?.tagName})`; });
+    notas.push(`con el pill y cinco acciones a 591: «Añadir» ${entero(m, ok) ? 'entero' : 'TAPADO'}, acciones ${acc.join('/')}, la columna de la tapa scrollea ${info.scrollHeight - info.clientHeight} px`);
+  } else {
+    // ── A ──
+    const chico = await caso(1366, 591, 30);
+    const a30 = await ficha(chico);
+    notas.push(`A 591/30: ${texto(a30)}`);
+    const medio = await caso(1366, 647, 10);
+    const a10 = await ficha(medio);
+    notas.push(`A 647/10: ${texto(a10)}`);
+    for (const [k, r] of [['591/30', a30], ['647/10', a10]]) {
+      afirmar(r.boton, `A ${k}: «Cancelar» y «Añadir 1 a me gusta» se ven enteros (${texto(r)})`);
+      afirmar(r.salto === 0, `A ${k}: la primera fila no se movió (${r.salto} px)`);
+      afirmar(r.ultima, `A ${k}: la última fila se alcanza y nada la tapa`);
+    }
+    medio.f.remove();
+
+    // ── B ── (la pista 1 queda marcada de A)
+    const m = chico;
+    await m.w.__abrirYSonar(0);
+    await espera(() => m.$('.preview-pill.show.is-playing') && !m.$('.preview-pill-progress').hasAttribute('aria-disabled'), 'que suene');
+    const audio = m.w.__audio;
+    audio.currentTime = 12; tecla(m, 'ArrowRight'); const der = audio.currentTime;
+    audio.currentTime = 12; const izqEv = tecla(m, 'ArrowLeft'); const izq = audio.currentTime;
+    const campo = m.d.createElement('input'); campo.type = 'text'; m.d.body.appendChild(campo); campo.focus();
+    audio.currentTime = 12;
+    const enCampo = ['ArrowRight', 'ArrowLeft', 'l'].map((k) => tecla(m, k, campo).defaultPrevented);
+    notas.push(`B: 12 → ${der}, 12 ← ${izq}, en el campo ${audio.currentTime}`);
+    afirmar(der === 17 && izq === 7 && izqEv.defaultPrevented, `B: desde 12, → 17 y ← 7 (${der}, ${izq})`);
+    afirmar(audio.currentTime === 12 && enCampo.every((x) => !x), `B: en un campo de texto no hace nada (${audio.currentTime}, ${enCampo})`);
+    campo.remove();
+
+    // ── C ──
+    const reg = m.w.__sim.reg;
+    const desde = (n) => reg.llamadas.slice(n).filter((l) => l.ruta.startsWith('/')).map((l) => `${l.metodo} ${l.ruta.split('?')[0]}`);
+    const contador = () => m.$('.album-modal-likes-title').textContent;
+    const c0 = contador();
+    let n0 = reg.llamadas.length;
+    tecla(m, 'l');
+    if (!MEDIR) await espera(() => m.$('.toast'), 'C: el aviso de la L');
+    else await new Promise((r) => setTimeout(r, 2000));
+    const fila = m.$('.album-modal-like-row');
+    const c1 = desde(n0);
+    notas.push(`C: ${c1.join(', ')} · «${c0}» → «${contador()}» · «${m.$('.toast span')?.textContent}»`);
+    afirmar(c1.join() === 'GET /me/library/contains,PUT /me/library,GET /me/tracks', `C: los pedidos de la L (${c1})`);
+    afirmar(m.$('.toast')?.classList.contains('toast-success') && m.$('.toast span')?.textContent === '«Pista inventada número 1» ya está en tus me gusta', 'C: el aviso, verde y con el nombre');
+    afirmar(fila.querySelector('span.album-modal-like-heart') && !fila.querySelector('.album-modal-like-add') && !fila.classList.contains('album-modal-like-row-marcada'), 'C: la fila queda con el corazón lleno y sin marcar');
+    afirmar(c0.startsWith('1 de 30') && contador().startsWith('2 de 30'), `C: el contador sube (${c0} → ${contador()})`);
+    afirmar(m.$('.album-modal-anadir').classList.contains('is-vacia'), 'C: la barra se vacía');
+    n0 = reg.llamadas.length;
+    const avisos0 = m.$$('.toast').length;
+    tecla(m, 'l');
+    if (!MEDIR) await espera(() => m.$$('.toast').length > avisos0, 'C: el segundo aviso');
+    afirmar(desde(n0).length === 0, `C: otra L no pide nada (${desde(n0)})`);
+    m.$('.album-modal [data-close-modal]').click();
+    await espera(() => !m.$('.album-modal'), 'C: que se cierre la ficha');
+    await m.w.__abrir();
+    afirmar(m.$('.album-modal-like-row span.album-modal-like-heart') && contador().startsWith('2 de 30'), `C: al reabrirla sigue lleno (${contador()})`);
+    m.$('.album-modal [data-close-modal]').click();
+
+    // ── D ── el preview se lanza con el player de la app: `#calendario` no tiene ▶ propio, y el cambio de ruta lo cortaría.
+    m.w.location.hash = '#calendario';
+    await espera(() => m.$$('.cal-anual i[data-dia]').length === 60, 'D: la grilla del calendario');
+    const player = await m.w.eval("import('/js/ui/preview-player.js')");
+    await player.togglePreview('banco:cal', async () => ({ url: '/banco/cal.m4a', provider: 'itunes', type: 'audio', label: 'Tema inventado', trackName: 'Tema inventado' }));
+    await espera(() => m.$('.preview-pill.show.is-playing'), 'D: que suene');
+    audio.currentTime = 12;
+    const celda = m.$('.cal-anual i[data-dia="10"]'); celda.focus();
+    tecla(m, 'ArrowRight', celda);
+    const dia = m.d.activeElement?.dataset?.dia;
+    notas.push(`D: del día 10 al ${dia}, el preview en ${audio.currentTime}`);
+    afirmar(dia === '11' && audio.currentTime === 12, `D: → pasa de día y no mueve el preview (día ${dia}, ${audio.currentTime})`);
+    tecla(m, 'ArrowRight');
+    afirmar(audio.currentTime === 17, `D: fuera de la grilla, → sí mueve el preview (${audio.currentTime})`);
+
+    // ── E ──
+    const w = marco(1366, 768, '/banco/wthree-me-gusta-caso.html');
+    await espera(() => w.w?.__listo, 'E: que arranque la app');
+    const nueva = { added_at: new Date().toISOString(), track: { id: SIN_LIKE.id, uri: `spotify:track:${SIN_LIKE.id}`, name: SIN_LIKE.name, track_number: 4, artists: [{ id: 'x', name: 'Artista t149inventada' }], album: { id: DISCO_1.id, name: DISCO_1.name, images: [] } } };
+    w.w.__sim.ruta('GET', /^\/me\/library\/contains/, () => [false]);
+    w.w.__sim.ruta('GET', /^\/me\/tracks/, () => ({ items: [nueva], next: null, total: 5 }));
+    w.w.location.hash = '#wthree';
+    const filaDisco = () => w.$$('#wthree-content .wthree-album-row').find((x) => x.textContent.includes(DISCO_1.name));
+    await espera(filaDisco, 'E: la lista de W-Three');
+    filaDisco().click();
+    await espera(() => w.$('.wt-like-btn'), 'E: el modal con su corazón hueco');
+    const meta0 = w.$('#wt-meta').textContent;
+    w.$('.wt-like-btn').click();
+    const p2 = await w.w.eval("import('/js/ui/preview-player.js')");
+    await p2.togglePreview(`wt:${SIN_LIKE.id}`, async () => ({ url: 'about:blank', provider: 'spotify-embed', type: 'embed', label: SIN_LIKE.name, trackName: SIN_LIKE.name, pista: { id: SIN_LIKE.id, artists: ['Artista t149inventada'] } }));
+    tecla(w, 'l');
+    if (!MEDIR) await espera(() => w.$('.toast-success') && !w.$('.wt-like-btn'), 'E: que la fila cambie');
+    else await new Promise((r) => setTimeout(r, 1500));
+    const meta1 = w.$('#wt-meta').textContent;
+    notas.push(`E: «${meta0}» → «${meta1}»`);
+    afirmar(w.$(`.wt-unlike-btn[data-unlike-id="${SIN_LIKE.id}"]`) && !w.$('.wthree-track-sumar') && w.$('#wt-like').hidden, 'E: la fila pasa al botón de quitar, sin marcar, y el pie se vacía');
+    afirmar(/♥ 3 en/.test(meta0) && /♥ 4 en/.test(meta1), `E: el contador sube (${meta0} → ${meta1})`);
+    w.$(`.wt-unlike-btn[data-unlike-id="${SIN_LIKE.id}"]`)?.click();
+    afirmar(!w.$('#wt-unlike').hidden, 'E: y ese botón de quitar anda');
+
+    const borrados = [...reg.escrituras, ...w.w.__sim.reg.escrituras].filter((e) => e.metodo === 'DELETE');
+    afirmar(borrados.length === 0, 'ningún DELETE');
+    const errores = [...m.w.__errores, ...w.w.__errores];
+    afirmar(errores.length === 0, `0 errores de consola: ${errores.join(' | ')}`);
+  }
+  const resumen = `${MEDIR ? `medido (fallarían ${rojos.length}: ${rojos.join(' | ')})` : 'ok'} · ${notas.join(' ;; ')} · NO MEDIDO: audio real, la Spotify real · reloj virtual=${Math.round(performance.now())} ms`;
+  document.documentElement.setAttribute('data-resumen', resumen);
+  document.getElementById('progreso').textContent = resumen;
+  listo(resumen);
+} catch (e) {
+  fallar(e);
+}
+</script>
+</body></html>

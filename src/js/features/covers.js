@@ -1150,7 +1150,8 @@ export async function render(container) {
         // Sin spotifyId a propósito: el embed no puede autoarrancar en un
         // iframe cross-origin, así que como hover no sirve para nada. Si no
         // hay audio de iTunes ni de Deezer, el hover se queda callado.
-        return await getPreview({ name: pista.name, artists: pista.artists });
+        // (v=403) `pistaId` no abre el embed: solo dice qué canción agrega la letra L.
+        return await getPreview({ name: pista.name, artists: pista.artists, pistaId: pista.id });
       });
     tooltip.querySelector('.ct-name').textContent = a.name || '—';
     tooltip.querySelector('.ct-artist').textContent = a.artist || '';

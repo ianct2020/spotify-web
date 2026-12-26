@@ -1145,7 +1145,8 @@ export async function getAlbumPreview(al, artistName) {
   const rep = await representativeTrack(al, artistName);
   const nombre = rep?.name || al.name;
   const artistas = rep?.artists?.length ? rep.artists : [artistName].filter(Boolean);
-  return await getPreview({ name: nombre, artists: artistas });
+  // (v=403) `pistaId` no abre el embed: solo dice qué canción agrega la letra L. Sin pista representativa, no hay id.
+  return await getPreview({ name: nombre, artists: artistas, pistaId: rep?.uri ? rep.uri.split(':').pop() : null });
 }
 
 /** La uri con la que se representa el álbum en la playlist de ocultos. */

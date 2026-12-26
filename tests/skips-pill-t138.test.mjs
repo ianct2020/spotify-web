@@ -218,9 +218,13 @@ async function tocar(grid, id) {
   // 1d6c071ea11df79f108dac98d82c435e053deb89a0f2ee4d3c91b2f985592f29.
   // T148 (v=384): la rama de clave nueva de `togglePreview` corta el audio anterior (`cortarAudioAnterior()`). El de T147 era
   // b3e2d1cf787b9cd33e1b6c7122c3130c946535c3da1acfb8491adeeb8c7a58c4.
-  igual('7i preview-player.js byte a byte (T148)', sha('src/js/ui/preview-player.js'), 'dac54f0dfdc438c2134620061a3e415d0a23b112d04d7944fc84da445942e27d');
+  // T169 (v=403): las flechas ← →, la L y el `title` de la barra. El de T148 era
+  // dac54f0dfdc438c2134620061a3e415d0a23b112d04d7944fc84da445942e27d.
+  igual('7i preview-player.js byte a byte (T169)', sha('src/js/ui/preview-player.js'), '50c30cdf575cc2cf44b2806a33395eb01b5a9cc26cadb994074c7e39692a1884');
   // T167 (v=399): el JSONP de Deezer se mudó a `api/deezer.js`; hasta v=398 era el de 6c2f87a (685a323e…).
-  igual('7j preview-providers.js byte a byte (T167)', sha('src/js/api/preview-providers.js'), '25e36f09c7008f50cefe01b5abaa46c6277858fbffa6764237216fae9a7b2fd9');
+  // T169 (v=403): `getPreview()` devuelve además `pista` (el id y los artistas) y acepta `pistaId`. El de T167 era
+  // 25e36f09c7008f50cefe01b5abaa46c6277858fbffa6764237216fae9a7b2fd9.
+  igual('7j preview-providers.js byte a byte (T169)', sha('src/js/api/preview-providers.js'), '55ae148d2fd3e2466214b5223a3981e0e88d8920f91b57bf8d13d2a6484cfa07');
   // T149 (v=385): main.css cambia SOLO por `.wt-like-btn` y `.wthree-track-sumar`. El anterior era 3f96a87858caf15a4fe6b67f2ba67a6430b6fc77083f4d2f5c25693849fecf07.
   // T151 (v=387): main.css cambia SOLO por la regla `.disco-chip.is-on` (el elegido con el tinte y el anillo por dentro). El anterior era 0e12cfec74133ce9ed6b1088366a3f3f411e3da7b43a96f6e49f62a8a9e20976.
   // T154 (v=390): main.css cambia SOLO por la regla `.wthree-track-like` (el ♥ lleno del modal de W-Three, a 3:1). El anterior era 8f4a7fb986f4ffbe5cfd6dbfc6b1b27cc7f7fdfce33e9bd69e677cbf8de1c098.

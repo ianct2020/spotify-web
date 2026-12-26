@@ -16,11 +16,11 @@
 // Las etiquetas entran con `count >= 1`: en MusicBrainz son votos. El corte de 5 de Last.fm es de una escala
 // de 0 a 100 y acá dejaría afuera a casi todos.
 
-import { coincidentes, limpiarTitulo } from './mb-pais.js?v=402';
-import { proximoPaso, idsDeGrabacion } from './mapa-paises.js?v=402';
-import { urlBusqueda, urlBusquedaConAlias, urlGrabacion } from './mapa-escaneo.js?v=402';
+import { coincidentes, limpiarTitulo } from './mb-pais.js?v=403';
+import { proximoPaso, idsDeGrabacion } from './mapa-paises.js?v=403';
+import { urlBusqueda, urlBusquedaConAlias, urlGrabacion } from './mapa-escaneo.js?v=403';
 // ⚠️ Import circular a propósito, como el de `generos-regla.js` con `generos-escaneo.js`: nadie usa lo del otro al cargarse.
-import { generosDeArtista } from './generos-regla.js?v=402';
+import { generosDeArtista } from './generos-regla.js?v=403';
 
 export const REGLA_MB = 1;
 

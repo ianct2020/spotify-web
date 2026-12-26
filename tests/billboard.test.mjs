@@ -15,6 +15,7 @@
 //
 // `RAIZ_T156=/otra/copia node tests/billboard.test.mjs` lo corre contra otra copia (así se midió el rojo contra 9426027).
 
+import { createHash } from 'node:crypto';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
@@ -335,7 +336,10 @@ comprobar('7j «Limpiar caché» conserva lo buscado, y lo dice', L.CONSERVAR_PR
 }
 
 // T158: `scripts/gen-stats.py` salió de esta lista (ahora filtra a los artistas excluidos). Los otros cuatro siguen fijos.
-for (const f of ['src/js/util/resolver-tema.js', 'src/js/util/track-match.js', 'src/js/util/song-identity.js', 'src/js/api.js']) {
+// T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. Se fija por su sha256;
+// hasta v=402 era el de BASE.
+comprobar('7k src/js/api.js, el sha256 de T169', createHash('sha256').update(leer('src/js/api.js')).digest('hex') === '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad', 'cambió');
+for (const f of ['src/js/util/resolver-tema.js', 'src/js/util/track-match.js', 'src/js/util/song-identity.js']) {
   let antes = null;
   try { antes = execFileSync('git', ['-C', AQUI, 'show', `${BASE}:${f}`], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 }); } catch { /* lo dice el assert */ }
   comprobar(`7k ${f} byte a byte como en ${BASE}`, antes !== null && leer(f) === antes, antes === null ? 'git show falló' : 'cambió');

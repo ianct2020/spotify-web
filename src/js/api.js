@@ -1767,9 +1767,9 @@ async function saveToLibrary(ids) {
 // El mismo criterio que su gemelo, por la misma razón (una caché con pistas de
 // menos es infinitamente mejor que ninguna, y la escritura en Spotify ya se
 // hizo igual).
-async function addToLikesCache(items) {
-  // (v=348) La época, antes del primer `await` (ver `epocaDeLikes`).
-  const epoca = epocaDeLikes();
+// (v=403, tanda 169) `epoca` se puede pasar: `anadirLikePorId()` la toma antes de su primer pedido, no al llegar acá.
+async function addToLikesCache(items, epoca = epocaDeLikes()) {
+  // (v=348) La época, antes del primer `await` (ver `epocaDeLikes`): el valor por defecto se evalúa al llamar.
   const nuevos = (items || []).filter(it => it?.track?.id);
   if (nuevos.length === 0) return;
   try {
@@ -1807,6 +1807,37 @@ async function anadirLikes(tracks, opciones = {}) {
   await saveToLibrary(ids);
   await addToLikesCache(limpios);
   return { anadidos: ids.length, origen: opciones.origen || null };
+}
+
+// ── Añadir UNA pista de la que solo se sabe el id (v=403, tanda 169) ────────
+//
+// Es la letra L sobre el preview que suena. `anadirLikes()` no sirve acá: guarda en la caché la entrada que le pasan, y casi
+// ninguna vista conoce el álbum del tema. 🔴 Un me gusta SIN álbum no se mete en la caché: queda mal para siempre, porque
+// `syncLikesIncremental()` compara totales, le dan iguales y no lo corrige nunca. Y `GET /tracks/{id}` da 403. Por eso se
+// relee el principio de `/me/tracks`, donde la entrada viene completa. Si no aparece, o la lectura falla, no se inventa: el
+// me gusta YA está hecho en Spotify, así que no se tira; el total no cuadra y la trae la próxima sincronización.
+//
+// Primero pregunta si ya está. Si esa pregunta falla, TIRA y no escribe. Tres pedidos con la caché cargada, dos sin ella.
+const RELECTURA_DEL_LIKE = 20;
+async function anadirLikePorId(id) {
+  if (!id) throw new Error('falta el id de la canción');
+  // La época, antes del primer `await` (ver `epocaDeLikes`): si la cuenta cambia en el medio, no se escribe en la otra.
+  const epoca = epocaDeLikes();
+  const yaEstaba = (await checkLibraryContains([id])).get(id);
+  if (epoca !== epocaDeLikes()) throw new Error('la cuenta ha cambiado mientras tanto');
+  if (yaEstaba) return { anadido: false, yaEstaba: true };
+  await saveToLibrary([id]);
+  try {
+    if (await leerLikesCacheados()) {
+      const recientes = await getRecentLikes(RELECTURA_DEL_LIKE);
+      const entrada = recientes.find(it => it?.track?.id === id);
+      if (entrada?.track?.album) await addToLikesCache([entrada], epoca);
+      else console.warn(`[likes] ${id} añadido, pero la relectura no lo trae todavía: entra en la caché en la próxima sincronización`);
+    }
+  } catch (e) {
+    console.warn(`[likes] ${id} añadido, pero no pude releerlo: entra en la caché en la próxima sincronización.`, e.message);
+  }
+  return { anadido: true, yaEstaba: false };
 }
 
 // Guardar un ÁLBUM en la biblioteca (el disco entero como unidad, que es lo que
@@ -2262,6 +2293,7 @@ export {
   unfollowPlaylist,
   saveToLibrary,
   anadirLikes,
+  anadirLikePorId,
   saveAlbumsToLibrary,
   removeAlbumsFromLibrary,
   albumsInLibrary,

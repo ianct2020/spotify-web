@@ -2,7 +2,7 @@
 // primer/último año, top tracks del artista, hover-play, y plays actuales
 // vía Stats.fm si aplica. Se abre desde cualquier feature con openArtistCard({ name }).
 
-import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js';
+import { loadHistoryStats, loadArtistTracks, trackIdOf, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js';
 import { escapeHtml } from '../ui/components.js';
 import { getPreview } from '../api/preview-providers.js';
 import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js';
@@ -195,10 +195,12 @@ function conectarPlayFilas(holder, temas, artista) {
     btn.dataset.previewKey = key;
     btn.dataset.tema = t.name || '(sin nombre)';
     pintarPlayFila(btn, playingKey() === key && isPlayingAudio());
+    // (v=403) `pistaId` no abre el embed: solo dice qué canción agrega la letra L. `t.uri` puede ser `null`.
+    const pistaId = trackIdOf(t.uri);
     // La fila entera abre la ficha de canción con su `onclick`: sin esto, el clic burbujea hasta ella.
     btn.onclick = async (e) => {
       e.stopPropagation();
-      const res = await togglePreview(key, () => getPreview({ name: t.name, artist: artista, artists: [artista] }));
+      const res = await togglePreview(key, () => getPreview({ name: t.name, artist: artista, artists: [artista], pistaId }));
       if (res !== null) return;
       btn.innerHTML = iconoPlay(12);
       btn.dataset.sonando = '0';

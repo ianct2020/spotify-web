@@ -2,26 +2,26 @@
 // primer/último año, top tracks del artista, hover-play, y plays actuales
 // vía Stats.fm si aplica. Se abre desde cualquier feature con openArtistCard({ name }).
 
-import { loadHistoryStats, loadArtistTracks, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=402';
-import { escapeHtml } from '../ui/components.js?v=402';
-import { getPreview } from '../api/preview-providers.js?v=402';
-import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=402';
-import { iconoPlay, iconoPausa } from '../ui/icons.js?v=402';
-import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=402';
-import { openTrackCard } from './track-card.js?v=402';
-import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=402';
-import { openModal, closeTop } from '../ui/modal-stack.js?v=402';
-import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=402';
-import { coverUrl } from '../util/cover-size.js?v=402';
-import { getArtistLikePreview } from '../util/artist-preview.js?v=402';
-import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=402';
-import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=402';
-import { horarioDeArtista } from '../util/horario-artista.js?v=402';
-import { albumsDeArtista } from '../util/artist-albums.js?v=402';
-import { openAlbumCard } from './album-card.js?v=402';
-import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=402';
-import { sinTildes } from '../util/texto.js?v=402';
-import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=402';
+import { loadHistoryStats, loadArtistTracks, trackIdOf, isOwner, falloDeLecturaDelHistorial, avisoHistorialIlegibleHtml } from './history-data.js?v=403';
+import { escapeHtml } from '../ui/components.js?v=403';
+import { getPreview } from '../api/preview-providers.js?v=403';
+import { togglePreview, playingKey, isPlayingAudio, attachHover } from '../ui/preview-player.js?v=403';
+import { iconoPlay, iconoPausa } from '../ui/icons.js?v=403';
+import { hasUsername, loadTopLifetime } from '../api/statsfm.js?v=403';
+import { openTrackCard } from './track-card.js?v=403';
+import { spotifyFetch, getBestAvailableLikes } from '../api.js?v=403';
+import { openModal, closeTop } from '../ui/modal-stack.js?v=403';
+import { firstArtistName, artistNames, resolveArtistName, looksLikeArtistChain } from '../util/artist-name.js?v=403';
+import { coverUrl } from '../util/cover-size.js?v=403';
+import { getArtistLikePreview } from '../util/artist-preview.js?v=403';
+import { skelCardBody, skelTrackRows, skelBox } from '../ui/skeleton.js?v=403';
+import { fmtDia, fmtDiaCorto } from '../util/fecha.js?v=403';
+import { horarioDeArtista } from '../util/horario-artista.js?v=403';
+import { albumsDeArtista } from '../util/artist-albums.js?v=403';
+import { openAlbumCard } from './album-card.js?v=403';
+import { limpiaParaQuery, artistIsSame } from '../util/track-match.js?v=403';
+import { sinTildes } from '../util/texto.js?v=403';
+import { pedirYCachear, CUALQUIER_RESPUESTA } from '../util/cache-solo-exitos.js?v=403';
 
 // Cache de imágenes de artistas resueltas por Spotify search. TTL 30 días.
 // Se persiste el hit y la falta (null) para no reintentar contra tracks
@@ -195,10 +195,12 @@ function conectarPlayFilas(holder, temas, artista) {
     btn.dataset.previewKey = key;
     btn.dataset.tema = t.name || '(sin nombre)';
     pintarPlayFila(btn, playingKey() === key && isPlayingAudio());
+    // (v=403) `pistaId` no abre el embed: solo dice qué canción agrega la letra L. `t.uri` puede ser `null`.
+    const pistaId = trackIdOf(t.uri);
     // La fila entera abre la ficha de canción con su `onclick`: sin esto, el clic burbujea hasta ella.
     btn.onclick = async (e) => {
       e.stopPropagation();
-      const res = await togglePreview(key, () => getPreview({ name: t.name, artist: artista, artists: [artista] }));
+      const res = await togglePreview(key, () => getPreview({ name: t.name, artist: artista, artists: [artista], pistaId }));
       if (res !== null) return;
       btn.innerHTML = iconoPlay(12);
       btn.dataset.sonando = '0';

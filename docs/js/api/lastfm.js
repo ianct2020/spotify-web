@@ -3,8 +3,8 @@
 // nuevas, de MusicBrainz (v=400, tanda 168: `util/generos-mb.js`). El archivo no se mudó porque lo importa media app.
 // La clave y el usuario de Last.fm que alguien haya cargado siguen en su `localStorage`: nadie los lee.
 
-import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=402';
-import { crearAlmacenGeneros, CLAVE_MIGRADO } from '../util/generos-artista.js?v=402';
+import { idbGet, idbSet, idbSetVarios, idbEntriesEnRango } from '../idb.js?v=403';
+import { crearAlmacenGeneros, CLAVE_MIGRADO } from '../util/generos-artista.js?v=403';
 
 // ── Las etiquetas de género por artista (v=312, tanda 60) ─────────────────────
 //

@@ -7,7 +7,7 @@
 //   si tenemos el spotifyId del track. Es fallback puro para no dejar el
 //   "sin preview" cuando ni iTunes ni Deezer tienen nada.
 //
-// API: getPreview({ name, artist, spotifyId? }) → { url, provider, type, label }
+// API: getPreview({ name, artist, spotifyId?, pistaId? }) → { url, provider, type, label, trackName, trackArtist, pista }
 //   con provider ∈ 'itunes' | 'deezer' | 'spotify-embed', type ∈ 'audio' | 'embed'.
 // Devuelve null si ningún proveedor sirvió.
 //
@@ -16,12 +16,12 @@
 // pasado el TTL. Los URLs de audio los cachea cada proveedor por su cuenta
 // (itunes.js ya lo hace; Deezer usa el suyo interno más abajo).
 
-import { findTrackPreview } from './itunes.js?v=402';
-import { deezerJsonp } from './deezer.js?v=402';
-import { pickBestMatch, artistMatches, artistList, preferredQueryArtists } from '../util/track-match.js?v=402';
+import { findTrackPreview } from './itunes.js?v=403';
+import { deezerJsonp } from './deezer.js?v=403';
+import { pickBestMatch, artistMatches, artistList, preferredQueryArtists } from '../util/track-match.js?v=403';
 // El `norm` de acá era una copia, cuerpo por cuerpo, del de iTunes. Desde el
 // paso 1 del plan de normalizadores los dos son el mismo.
-import { normProveedor as norm } from '../util/texto.js?v=402';
+import { normProveedor as norm } from '../util/texto.js?v=403';
 
 // v5 (v=185): la clave sube otra vez por lo mismo que subió a v4 —cambió
 // la COMPARACIÓN de títulos, no el proveedor— así que un 'none' o
@@ -152,7 +152,7 @@ async function tryDeezer(name, artist, estado = {}) {
 // Es "visual only" — el iframe reproduce por su cuenta con su propio UI de
 // Spotify. No es audio directo que podamos meter en <audio>. Lo devolvemos
 // como type:'embed' y preview-player.js lo mete en el pill como iframe.
-function spotifyEmbed(spotifyId, name, artist) {
+function spotifyEmbed(spotifyId, name, artist, pista) {
   return {
     url: `https://open.spotify.com/embed/track/${spotifyId}`,
     provider: 'spotify-embed',
@@ -160,12 +160,19 @@ function spotifyEmbed(spotifyId, name, artist) {
     label: `${name || ''}${artist ? ' — ' + artist : ''}`,
     trackName: name,
     trackArtist: artist,
+    pista,
   };
 }
 
 // ── API pública ──
 
-// getPreview({ name, artist, artists?, spotifyId? }) → resultado o null.
+// getPreview({ name, artist, artists?, spotifyId?, pistaId? }) → resultado o null.
+//
+// (v=403, tanda 169) `pista: { id, artists }` dice qué canción de Spotify se PIDIÓ, que es la que agrega la letra L. No es
+// la del archivo de iTunes o Deezer, que puede ser otra versión. El id es `spotifyId` o, si no vino, `pistaId`: el
+// parámetro de las vistas que a propósito no mandan `spotifyId` porque no quieren el embed. 🔴 `pistaId` no entra en la
+// clave de caché ni abre el embed. Sin ninguno de los dos, `id: null`: no se busca ni se adivina.
+//
 // `artist` puede ser un nombre o un array, y `artists` la lista entera del
 // track (los dos se juntan). Con varios, el match vale si pasa CUALQUIERA:
 // sin eso, un álbum acreditado a un alias («¥$») no matchea en ningún
@@ -190,8 +197,9 @@ function spotifyEmbed(spotifyId, name, artist) {
 // Desde v=149 el veredicto solo se cachea si TODOS los proveedores que se
 // probaron contestaron. Si alguno se cayó se sirve lo que haya (el embed, si
 // hay `spotifyId`) pero no se guarda nada: la próxima vez se vuelve a probar.
-async function getPreview({ name, artist, artists, spotifyId } = {}) {
+async function getPreview({ name, artist, artists, spotifyId, pistaId } = {}) {
   const lista = artistList({ artist, artists });
+  const pista = { id: spotifyId || pistaId || null, artists: lista };
   // Sin nombre no hay nada que buscar. Sin ARTISTA sí: no se puede verificar el
   // match contra iTunes/Deezer (y reproducir la canción equivocada es peor que
   // no reproducir nada), pero el embed de Spotify va por id y no necesita
@@ -200,7 +208,7 @@ async function getPreview({ name, artist, artists, spotifyId } = {}) {
   // el otro camino por el que una fila se queda sin ▶ (v=150).
   if (!name) return null;
   if (!lista.length) {
-    return spotifyId ? spotifyEmbed(spotifyId, name, '') : null;
+    return spotifyId ? spotifyEmbed(spotifyId, name, '', pista) : null;
   }
   const key = `p:${lista.map(norm).filter(Boolean).join('/')}|${norm(name)}${spotifyId ? '|' + spotifyId : ''}`;
   // El pill muestra SIEMPRE lo que pidió el usuario, nunca el título que
@@ -225,7 +233,7 @@ async function getPreview({ name, artist, artists, spotifyId } = {}) {
     }
     if (it) {
       setProvider(key, 'itunes');
-      return { url: it.url, provider: 'itunes', type: 'audio', label, trackName: name, trackArtist: lista[0] };
+      return { url: it.url, provider: 'itunes', type: 'audio', label, trackName: name, trackArtist: lista[0], pista };
     }
     if (cached === 'itunes') {
       // Estaba cacheado como iTunes pero ahora falla — dejamos que caigan
@@ -239,7 +247,7 @@ async function getPreview({ name, artist, artists, spotifyId } = {}) {
     if (estado.caido) alguienCaido = true;
     if (dz) {
       setProvider(key, 'deezer');
-      return { url: dz.url, provider: 'deezer', type: 'audio', label, trackName: name, trackArtist: lista[0] };
+      return { url: dz.url, provider: 'deezer', type: 'audio', label, trackName: name, trackArtist: lista[0], pista };
     }
   }
 
@@ -247,7 +255,7 @@ async function getPreview({ name, artist, artists, spotifyId } = {}) {
     // Solo se guarda el veredicto si nadie se cayó: si no, el embed queda
     // pegado 30 días por un rate limit que duró unos segundos.
     if (!alguienCaido) setProvider(key, 'spotify-embed');
-    return spotifyEmbed(spotifyId, name, lista[0]);
+    return spotifyEmbed(spotifyId, name, lista[0], pista);
   }
 
   if (!alguienCaido) setProvider(key, 'none');
@@ -264,7 +272,7 @@ async function getArtistTopPreview(artist) {
   if (cached === 'none') return null;
 
   if (cached === 'itunes' || !cached) {
-    const { findArtistTopPreview } = await import('./itunes.js?v=402');
+    const { findArtistTopPreview } = await import('./itunes.js?v=403');
     const it = await findArtistTopPreview(artist);
     if (it) {
       setProvider(key, 'itunes');

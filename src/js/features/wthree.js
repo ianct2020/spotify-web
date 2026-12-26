@@ -120,6 +120,20 @@ function likeNameKey(name, artist) {
   return `${n}||${ar}`;
 }
 
+// (v=403, tanda 169) Una pista entró en me gusta por la letra L (`features/like-del-preview.js`). El índice queda viejo haya o no
+// un modal abierto; el modal abierto (hay uno solo) la refleja como si la hubiera añadido su botón. Cerrado, no hace nada.
+let reflejarLikeAnadido = null;
+document.addEventListener('likeanadido', (e) => {
+  const habia = likedIndex || likedIndexPromise;
+  likedIndex = null;
+  likedIndexPromise = null;
+  if (reflejarLikeAnadido) {
+    reflejarLikeAnadido([e.detail?.id]).catch(err => console.warn('[wthree] no pude reflejar el me gusta:', err));
+  } else if (habia) {
+    ensureLikedIndex();   // la vista lo pide una sola vez por sesión: en `null`, la lista saldría sin filtrar
+  }
+});
+
 function ensureLikedIndex() {
   if (likedIndex) return Promise.resolve(likedIndex);
   if (likedIndexPromise) return likedIndexPromise;
@@ -736,6 +750,7 @@ async function openAlbumModal(a) {
 
   const overlay = openModal({
     id: modalId,
+    onClose: () => { reflejarLikeAnadido = null; },
     html: `
     <div class="modal wt-modal">
       <div class="wt-head">
@@ -904,6 +919,7 @@ async function openAlbumModal(a) {
   const quitar = wireQuitarLikes(overlay, body, trackData, a, metaEl, escritura);
   const anadir = wireAnadirLikesWthree(overlay, body, trackData, a, metaEl, escritura, quitar);
   escritura.repintar = () => { quitar.pintarBoton(); anadir?.pintarBoton(); };
+  if (overlay.isConnected) reflejarLikeAnadido = anadir?.reflejar || null;
 
   const orderPanel = overlay.querySelector('#wt-order-panel');
 
@@ -1395,19 +1411,29 @@ function wireAnadirLikesWthree(overlay, body, trackData, a, metaEl, escritura, q
     likedIndexPromise = null;
     if (boton.isConnected) {
       showToast(n === 1 ? `«${filas[0].name}» ya está en tus me gusta` : `${n} canciones añadidas a tus me gusta`, 'success');
+    }
+    await reflejar(filas.map(t => t.id));
+  };
+
+  // Lo que se ve después de añadir. (v=403) En una función: la usan el botón y la letra L (que puede dar con una fila sin botón
+  // de añadir: la «otra versión», o una recién quitada). Con el modal cerrado no toca su DOM; el índice se rehace igual.
+  async function reflejar(ids) {
+    const filas = trackData.filter(t => t.id && ids.includes(t.id) && !t.likedById);
+    if (boton.isConnected && filas.length) {
       // La fila pasa al MISMO botón de quitar que pinta `celdaCorazon` para un
       // like de esta pista, conectado a `wireQuitarLikes`.
       for (const t of filas) {
         t.liked = true;
         t.likedById = true;
         marcadas.delete(t.id);
-        const btn = body.querySelector(`.wt-like-btn[data-like-id="${t.id}"]`);
-        btn?.closest('.wthree-track')?.classList.remove('wthree-track-sumar');
-        if (!btn) continue;
+        const fila = body.querySelector(`.wthree-track-check[data-id="${t.id}"]`)?.closest('.wthree-track');
+        fila?.classList.remove('wthree-track-sumar');
+        const celda = fila?.querySelector('.wthree-track-like');
+        if (!celda) continue;
         const caja = document.createElement('div');
         caja.innerHTML = celdaCorazon(t);
         const nuevo = caja.firstElementChild;
-        btn.replaceWith(nuevo);
+        celda.replaceWith(nuevo);
         quitar?.conectar(nuevo);
       }
       escritura.repintar();
@@ -1422,10 +1448,10 @@ function wireAnadirLikesWthree(overlay, body, trackData, a, metaEl, escritura, q
     await ensureLikedIndex();
     const content = document.getElementById('wthree-content');
     if (content) renderBuckets(content);
-  };
+  }
 
   pintarBoton();
-  return { pintarBoton };
+  return { pintarBoton, reflejar };
 }
 
 // Devuelve `{ tracks, motivo }`. `motivo` es null si hay pistas; si no, dice POR

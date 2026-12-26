@@ -13,6 +13,7 @@
 //
 // 🔴 Todo INVENTADO.
 
+import { createHash } from 'node:crypto';
 import { register } from 'node:module';
 import { readFileSync, existsSync } from 'node:fs';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -39,7 +40,10 @@ const COMO_OWNER = process.env.T164_OWNER === '1';
 if (!COMO_OWNER) {
   decir('· lo estático');
   const base = (p) => execFileSync('git', ['-C', REPO, 'show', `92a58a7:${p}`], { encoding: 'utf8', maxBuffer: 1 << 26 });
-  for (const p of ['worker/index.js', 'src/js/api.js', 'worker/LEEME.md']) ok(fuente(p) === base(p), `${p}, byte a byte como en 92a58a7`);
+  // T169 (v=403): api.js suma SOLO `anadirLikePorId()` (la L del preview) y el parámetro `epoca` de `addToLikesCache()`. Se fija por su sha256;
+  // hasta v=402 era el de 92a58a7.
+  ok(createHash('sha256').update(fuente('src/js/api.js')).digest('hex') === '257d595751e6a5f371b0e3dd3f101706e5ba245b5eed14ef3f0c929de1bcdfad', 'src/js/api.js, el sha256 de T169');
+  for (const p of ['worker/index.js', 'worker/LEEME.md']) ok(fuente(p) === base(p), `${p}, byte a byte como en 92a58a7`);
   const C = await import(u('src/js/util/copia-completa.js'));
   const fila = C.CENSO.filter((c) => c.clave === 'fonoteca_nube_base_v1');
   ok(fila.length === 1 && fila[0].donde === 'ls' && fila[0].clase === 4 && fila[0].entra === false && fila[0].porUsuario === 'pref', 'la base está en el CENSO, clase 4, por usuario, y no entra');
